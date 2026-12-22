@@ -1,0 +1,24 @@
+{
+  "id": "architecture-growth-workshop-to-districts",
+  "title": "Architecture layout stays stable across seven growing revisions from workshop to districts",
+  "description": "On a seven-revision fixture repository that grows from a single workshop to courtyard, campus and districts, mainworks architecture layout run through the real launcher keeps every continuing component's placement identical across consecutive revisions, places each new component in the free slot of its district nearest its strongest neighbour, changes campus style at the documented thresholds, names the module and line counts behind each building's size class in panel data, and compacts placements only when --tidy is run.",
+  "tags": [
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "run seven-revision workshop-to-districts growth proof through mainworks CLI",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-growth-workshop-to-districts.test.ts",
+      "timeoutSeconds": 180
+    },
+    {
+      "kind": "command",
+      "name": "replay the Architecture world fixture through the launcher and the serve pass: workshop, courtyard, districts",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-world-growth.test.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

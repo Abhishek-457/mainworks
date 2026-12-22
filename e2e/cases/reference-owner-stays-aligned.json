@@ -1,0 +1,11 @@
+{
+  "id": "reference-owner-stays-aligned",
+  "title": "The Grill me reference design draws on the real install's data and reads as a Draft",
+  "description": "A real browser opens docs/references/owner-stays-aligned.html at 1440x900 and 390x844: it uses the dashboard's Night Yard tokens, surfaces and IBM Plex type, shows the Grill me question on the real feature 'Cut rework at the source' and item GY-5640 with its title in short and a real screenshot, the recommended answer before Keep, Change, Remove and Skip, the Kept, Change filed and Removal filed answers on real features and keys, the Change state with free text and a screenshot paste, and the empty queue whose menu entry has no count, and a banner that names the design without reading as a draft or asking for a decision (the owner approved it in chat on 12-11; the Goals page holds its state); nothing scrolls sideways and a full-page screenshot is kept at each width in test-results/screenshots/reference-owner-stays-aligned. A real control plane over a scratch repository whose main carries the file answers the Lead's `lead reference list` with one reference at docs/references/owner-stays-aligned.html in the Draft state for the goal Owner stays aligned.",
+  "tags": ["dashboard", "reference"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "the Grill me reference renders at 1440 and 390 px with the dashboard's styles and the install's real features, item keys and screenshot, and the Lead's list shows it as Draft", "run": "MAINWORKS_PLAYWRIGHT_NO_WEBSERVER=1 npm run test:browser -- browser-tests/reference-owner-stays-aligned.spec.ts", "timeoutSeconds": 420 }
+  ]
+}

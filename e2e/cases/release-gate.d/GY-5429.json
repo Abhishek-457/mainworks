@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a batch whose culprit stays in main is bisected and the culprit reverted while newest main still fails, and a bisect that cannot advance still ends in one run (GY-5429)",
+  "run": "test ! -e tests/batch-gate-reverts-culprit-while-newest-main-fails.test.ts || node --import tsx tests/helpers/run-tests.ts tests/batch-gate-reverts-culprit-while-newest-main-fails.test.ts",
+  "timeoutSeconds": 600
+}

@@ -1,0 +1,11 @@
+{
+  "id": "reviewer-prompts-pinned",
+  "title": "Reviewer prompts match their pinned SHA-256 digests on main",
+  "description": "tests/reviewer-size.test.ts renders every reviewer prompt variant and compares each to a pinned SHA-256 digest, so a prompt change lands only together with the digests it alters.",
+  "tags": ["review", "prompts"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    { "kind": "command", "name": "every reviewer prompt matches its pinned digest", "run": "node --import tsx tests/helpers/run-tests.ts tests/reviewer-size.test.ts", "timeoutSeconds": 120 }
+  ]
+}

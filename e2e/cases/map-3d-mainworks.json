@@ -1,0 +1,19 @@
+{
+  "id": "map-3d-mainworks",
+  "title": "The 3D Map draws this repository's served revision: one building per component in its district, sized by lines, shaped by role, links as roads, labels never overlapping",
+  "description": "On this repository's served revision (HEAD in a clone without a working tree): the loop's architecture pass posts the knowledge base to a real control plane, serve marks it served, and a WebGL browser on the built dashboard shows the 3D scene where every component appears once in its district, sized by lines and shaped by role (tower, warehouse, tanks, plant, depot, office, hut), with one road per linked pair. At default view every district sign shows, each district's largest buildings are named legibly and stand larger than a dot, the rest are named when near/hovered/selected, no road shows in the scene or the minimap until a building or district is hovered or selected; hovering or selecting a building or district shows its roads alone in the accent, they stay through live reads of the Map and overlays, and clearing hides them again in 3D and 2D, and no labels overlap at 1280x800 or 390x844. On a phone (390x844) the camera looks from higher up, so the base keeps its plan's shape, not a squashed strip, and only the districts are named. No label is under the minimap at either width with a side card open. No OverviewBrief / [data-map-brief] card floats over the Map at 1280x800 or 390x844 even when bottlenecks and human decisions arrive mid-view, while Overview (#home) continues to show them and updates live. A selected building keeps its name in view: the tallest on the base and src/merge-writer at 1280 and 390. Hover names a building and its purpose; click fills the side card; double-click flies to it; the minimap draws the same base; the 2D switch shows the same base from above with legible factory stations, whole lots, and no label under the minimap at 1280x800 and 390x844. Screenshots kept in test-results/screenshots/map-3d-mainworks; no sideways scroll.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "one building per component in its district, sized by lines, shaped by role, links as roads, labels apart and clear of the minimap, a tall selected building named, in a real browser with WebGL and screenshots",
+      "run": "npm run test:browser -- browser-tests/map-3d-mainworks.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

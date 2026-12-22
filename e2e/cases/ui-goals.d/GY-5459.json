@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a submitted item held out of the merge queue behind a reverted dependency reads Held on its Work row, its page and the Map's line until that dependency lands again (GY-5459)",
+  "run": "npm run test:browser -- browser-tests/held-behind-reverted-dependency.spec.ts",
+  "timeoutSeconds": 300
+}

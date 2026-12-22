@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "the test-case reads (GET /api/tests, GET /api/scenarios/library) open no work document, scan no run ledger and answer while the coordination lock is held, over the realistic seed (GY-5439)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/tests-read-indexed.test.ts",
+  "timeoutSeconds": 900
+}

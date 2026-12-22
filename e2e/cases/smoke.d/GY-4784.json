@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "warm image sends proceed per host, end after two minutes without a byte and bench their host while deploy builds stay independent; concurrent local serves get distinct free ports (GY-4770, GY-4839, GY-4797)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/image-send-per-host.test.ts tests/stalled-image-send-is-bounded.test.ts tests/e2e-serve-free-port.test.ts",
+  "timeoutSeconds": 120
+}

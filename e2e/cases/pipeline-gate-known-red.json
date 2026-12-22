@@ -1,0 +1,13 @@
+{
+  "id": "pipeline-gate-known-red",
+  "title": "A red catalog case never blocks the batch gate, which reverts the landing that broke smoke and stops the line until main verifies",
+  "description": "Run the real loop cycle against a real temporary Postgres control plane and a scratch bare Git remote: a catalog-only case red on the verified commit and the tip is filed once by the diagnostics, nothing is reverted and the tip verifies; a smoke case red only on the tip reverts its culprit; until the recut verifies main only a priority-0 head lands while a priority-2 head waits approved, then lands, and the deploy watch serves the verified tip.",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Gate a known red case and a smoke regression through the real loop",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/pipeline-gate-known-red.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

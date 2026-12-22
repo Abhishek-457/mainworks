@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "guide complete names the top review miss, an unhandled case (GY-5229)",
+  "run": "test ! -e bin/mainworks.mjs || node bin/mainworks.mjs guide complete | grep -q \"'unhandled case' (4 of the 8 review refusals\"",
+  "timeoutSeconds": 60
+}

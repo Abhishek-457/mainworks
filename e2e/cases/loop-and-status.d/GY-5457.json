@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "an unanswering agent registry costs the dispatch step its own 10 s wait, not the request's 30 s, so the step settles inside its timeout with slow writes, tick and Lead upkeep behind it (GY-5457)",
+  "run": "test ! -e tests/loop-step-bounded.test.ts || node --import tsx tests/helpers/run-tests.ts tests/loop-step-bounded.test.ts",
+  "timeoutSeconds": 180
+}

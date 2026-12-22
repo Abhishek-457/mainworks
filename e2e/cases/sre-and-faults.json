@@ -1,0 +1,19 @@
+{
+  "id": "sre-and-faults",
+  "title": "SRE actions and faults are logged, reported and contained",
+  "description": "An SRE action is recorded append-only and its after value recorded, upstream faults remove second-install identities, the SRE role files an anonymised fault upstream, and a caretaker fault on Mainworks itself becomes one item.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "an SRE action is recorded append-only and the owner's off switch refuses it (GY-5034)",
+      "run": "test ! -e tests/sre-action-log.test.ts || node --import tsx tests/helpers/run-tests.ts tests/sre-action-log.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

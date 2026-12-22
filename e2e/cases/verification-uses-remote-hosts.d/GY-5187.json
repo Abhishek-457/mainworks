@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "verify GY-N and a Builder session's npm run test:affected run on a ready test machine while this machine is at or over its cores, and here below them (GY-5187)",
+  "run": "test ! -e tests/verify-and-session-tests-use-test-machine.test.ts || node --import tsx tests/helpers/run-tests.ts tests/verify-and-session-tests-use-test-machine.test.ts",
+  "timeoutSeconds": 600
+}

@@ -1,0 +1,12 @@
+{
+  "id": "host-away-not-vanished",
+  "title": "A build machine with no fresh report stays away with its reason",
+  "description": "Add a prepared compute host, read its real probes, stop reports and fail its probe. Status and Workers retain the away machine with the last report time and probe error. Recovery clears away; removal removes the machine. The dashboard fits 390px and 1280px.",
+  "tags": ["dashboard", "hosts"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "Missing, stale, recovered and removed hosts through the status API", "run": "node --import tsx tests/helpers/run-tests.ts tests/host-away-not-vanished.test.ts", "timeoutSeconds": 300 },
+    { "kind": "command", "name": "The same away reason on the served dashboard at phone and desktop widths", "run": "npm run test:browser -- browser-tests/host-away-not-vanished.spec.ts", "timeoutSeconds": 420 }
+  ]
+}

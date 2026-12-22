@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import * as batchGate from '../src/batch-gate.js';
+import { flowNumbers } from '../src/flow-numbers.js';
+import * as executor from '../src/merge-writer/executor.js';
+import { flowItems } from '../src/server/flow.js';
+import { FlowLine } from '../web/pages/work.js';
+import { gatePortsFixture } from './helpers/gate-world.js';
+
+// GY-3849: the flow numbers list the five test files that most often failed a trial or release check
+// and passed on rerun, with the latest occurrence's first failing assertion line and when it last failed (GY-4069).
+const now = Date.parse('2026-11-25T12:00:00Z');
+const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+let seq = 0;
+const trial = (minutesAgo: number, flaked: Record<string, string | null> | null) => ({ work_id: 'a', seq: ++seq, kind: 'merge.trial', created_at: at(minutesAgo), stage: null, head: `h${minutesAgo}`, duration_ms: 60_000, flaked: !!flaked,
+  flakes: flaked && { files: Object.keys(flaked), tests: [], at: at(minutesAgo), assertions: Object.fromEntries(Object.entries(flaked).filter(([, line]) => line)) } });
+
+test('integration:flaky-checks-grouped — rerun-passed test files of the window are grouped: the top five by count, each with its latest assertion line', () => {
+  const ledger = [
+    trial(400, { 'tests/f1.test.ts': 'outside the window' }),
+    trial(90, { 'tests/f1.test.ts': 'older line', 'tests/f2.test.ts': 'two' }),
+    trial(80, { 'tests/f1.test.ts': 'newest line', 'tests/f3.test.ts': null, 'tests/f4.test.ts': 'four' }),
+    trial(70, null),
+    trial(60, { 'tests/f2.test.ts': 'two again', 'tests/f3.test.ts': null, 'tests/f4.test.ts': 'four' }),
+    trial(50, { 'tests/f5.test.ts': 'five', 'tests/f4.test.ts': 'four' }),
+    trial(40, { 'tests/f5.test.ts': 'five', 'tests/f1.test.ts': 'f1 last in a trial' }),
+    trial(30, { 'tests/f6.test.ts': 'six' }),
+  ];
+  const items = flowItems([{ id: 'a', key: 'GY-1', title: 'Change', stage: 'test', stageEnteredAt: at(100) } as any], ledger, new Map(), new Map(), now);
+  const flow = flowNumbers(items, 6, now, [{ file: 'tests/f1.test.ts', at: at(10), assertion: 'release check line' }, { file: 'tests/f6.test.ts', at: at(500), assertion: 'old' }]);
+  assert.deepEqual(flow.flakyChecks, [
+    { check: 'tests/f1.test.ts', count: 4, assertion: 'release check line', lastFailedAt: at(10) },
+    { check: 'tests/f4.test.ts', count: 3, assertion: 'four', lastFailedAt: at(50) },
+    { check: 'tests/f2.test.ts', count: 2, assertion: 'two again', lastFailedAt: at(60) },
+    { check: 'tests/f3.test.ts', count: 2, assertion: null, lastFailedAt: at(60) },
+    { check: 'tests/f5.test.ts', count: 2, assertion: 'five', lastFailedAt: at(40) },
+  ]);
+  const html = renderToStaticMarkup(createElement(FlowLine, { flow: { '6h': flow, '24h': flow, '7d': flow, attention: null, onboarding: [], asOf: at(0), ageSeconds: 0 } }));
+  assert.match(html, /data-flaky-checks[^>]*>Flaky checks: tests\/f1\.test\.ts 4 · tests\/f4\.test\.ts 3/);
+});
+
+test('integration:flaky-checks-grouped — each failing file of a trial\'s TAP keeps its own first assertion line', () => {
+  const entry = (name: string, file: string, error: string, indent = '') => [`not ok 1 - ${name}`, '  ---', `  location: '/checkout/${file}:3:1'`, ...error.split('\n'), '  ...'].map(line => indent + line).join('\n');
+  const tap = [entry('inner', 'tests/a.test.ts', "  error: '1 == 2'", '    '), entry('outer', 'tests/a.test.ts', "  error: '1 subtest failed'"),
+    entry('b', 'tests/b.test.ts', '  error: |-\n    Expected values to be equal:\n    \n    3 !== 4'), entry('other', 'tests/c.test.ts', "  error: 'unasked'")].join('\n');
+  assert.deepEqual(executor.assertionsByFile(tap, ['tests/a.test.ts', 'tests/b.test.ts']), { 'tests/a.test.ts': '1 == 2', 'tests/b.test.ts': 'Expected values to be equal:\n\n3 !== 4' });
+});
+
+test('integration:flaky-checks-grouped — a release check records each test file its rerun, or its trial\'s own rerun, passed', async () => {
+  const tip = 'b'.repeat(40), seen = { assertions: {} as Record<string, string>, flaked: new Set<string>() };
+  let runs = 0;
+  const ports = gatePortsFixture({
+    fetch: async () => tip, files: async () => ['tests/a.test.ts'], seen,
+    run: async () => {
+      if (++runs > 1) return [];
+      Object.assign(seen.assertions, { 'tests/a.test.ts': 'a line', 'tests/b.test.ts': 'b line' });
+      seen.flaked.add('tests/b.test.ts');
+      return ['test:tests/a.test.ts'];
+    },
+  });
+  const record = batchGate.bootstrapGate('owner/project', 'a'.repeat(40));
+  assert.equal((await batchGate.runGate(ports, record)).outcome, 'verified');
+  assert.deepEqual(record.flakes?.map(({ file, assertion }) => ({ file, assertion })), [{ file: 'tests/b.test.ts', assertion: 'b line' }, { file: 'tests/a.test.ts', assertion: 'a line' }]);
+});

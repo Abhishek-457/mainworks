@@ -1,0 +1,100 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mainworks proposed design</title>
+<div id="mw-compact">
+<style>
+#mw-compact{--bg:light-dark(#f5f7f6,#111914);--card:light-dark(#fff,#19231d);--ink:light-dark(#172b22,#e4ede6);--muted:light-dark(#506559,#acbeb0);--line:light-dark(#dfe7e1,#35463b);--accent:light-dark(#275e43,#b6dfbe);--soft:light-dark(#e7f1e8,#293e31);--wait:light-dark(#78500c,#ffd392);--warn:light-dark(#fff3d9,#3c301c);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;font:14px/1.4 system-ui;overflow:hidden}
+#mw-compact *{box-sizing:border-box}#mw-compact [hidden]{display:none!important}#mw-compact header,#mw-compact nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}#mw-compact header strong{margin-right:auto;font-size:18px}#mw-compact small{color:var(--muted)}#mw-compact button,#mw-compact input,#mw-compact textarea{font:inherit;color:inherit}#mw-compact button{background:var(--card);border:1px solid var(--line);padding:9px 11px;border-radius:7px;cursor:pointer;text-align:left}#mw-compact button[aria-current],#mw-compact .primary{background:var(--soft);color:var(--accent)}#mw-compact main{padding:clamp(12px,3vw,28px)}#mw-compact h2{font-size:25px;margin:0 0 16px;letter-spacing:-.035em}#mw-compact h3{font-size:14px;margin:19px 0 8px}#mw-compact .alert{background:var(--warn);color:var(--wait);width:100%}#mw-compact .stations{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:7px;margin:14px 0}#mw-compact .stations strong{display:block;font-size:24px}#mw-compact .stations .queue{background:var(--warn);color:var(--wait)}#mw-compact .row{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin:5px 0}#mw-compact .row span:last-child:not(:first-child){color:var(--muted);text-align:right}#mw-compact .track{height:4px;background:var(--line);display:block;margin-top:6px;border-radius:5px;overflow:hidden}#mw-compact .track b{display:block;background:var(--accent);height:100%}#mw-compact .panel{margin-top:14px;background:var(--card);padding:14px;border:1px solid var(--line);border-radius:8px}#mw-compact .panel h3{margin:0 0 8px}#mw-compact dl{display:grid;grid-template-columns:auto 1fr;gap:6px 13px;margin:10px 0}#mw-compact dd{margin:0;min-width:0;overflow-wrap:anywhere}#mw-compact dt{color:var(--muted)}#mw-compact label{display:block;margin:9px 0}#mw-compact input:not([type=radio]),#mw-compact textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:8px}#mw-compact .panel p{margin:8px 0}#mw-compact .panel button{margin-top:6px}
+#mw-compact .layout{display:grid;grid-template-columns:135px minmax(0,1fr)}#mw-compact nav{flex-direction:column;align-items:stretch;justify-content:start;border-right:1px solid var(--line);padding:12px 8px}#mw-compact nav button{border-color:transparent}#mw-compact .tabs{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 10px}#mw-compact .tabs button[aria-pressed=true]{background:var(--soft);color:var(--accent)}#mw-compact [data-query]{margin-bottom:9px}#mw-compact .list{margin-top:9px}#mw-compact .list small{display:block}#mw-compact summary{cursor:pointer;padding:10px 0}#mw-compact a{color:var(--accent)}@media(max-width:575px){#mw-compact .layout{display:flex;flex-direction:column}#mw-compact nav{order:2;flex-direction:row;border-top:1px solid var(--line);justify-content:center}#mw-compact nav button{padding:7px;font-size:12px}}</style>
+<header><strong>mainworks</strong><small>Demo</small><button data-open="commands" aria-label="Command palette">⌘ K</button><button class="primary" data-open="new">＋ Delegate goal</button></header>
+<div class="layout"><nav aria-label="Factory views"><button data-view="Overview" aria-current="page">Overview</button><button data-view="Work">Work</button><button data-view="Goals">Goals</button><button data-view="Delivery">Delivery</button><button data-view="Lead">Lead</button><button data-view="Settings">Settings</button></nav>
+<main><div data-screen></div><section class="panel" data-panel aria-label="Details" hidden></section><p data-status role="status" hidden></p></main></div>
+<script>
+(()=>{
+const root=document.getElementById('mw-compact'),screen=root.querySelector('[data-screen]'),panel=root.querySelector('[data-panel]'),status=root.querySelector('[data-status]');
+let chosen='', draft=null, query='', filter='In flight', leadTab='Conversation', deliveryTab='Releases', settingsTab='Workers', itemTab='Checks and diff', selected='GY-4837', message='';
+const items=[
+ ['GY-4837','Fix recurring UI review defects','Stuck','Trial failed','Hopper','18h','47112e9c','Reduce rework'],
+ ['GY-4674','Shorten the browser check','In flight','Test queue','Ruby','17h','1d3e6857','Faster trials'],
+ ['GY-4727','Fix dashboard staging on build hosts','Stuck','Held','Vera','13h','392ec992',''],
+ ['GY-4950','Clarify queued and running states','In flight','Building','Greta','8m','','Factory clarity'],
+ ['DEMO-1','Verify the operator walkthrough','Up next','Ready','—','—','','Factory clarity'],
+ ['DEMO-2','Show the served revision','Shipped today','Merged','Pip','2h','8e41bf53','Factory clarity']
+];
+const tabs=(labels,current,kind)=>`<div class="tabs" aria-label="${kind}">${labels.map(l=>`<button aria-pressed="${current===l}" data-tab="${kind}" data-value="${l}">${l}</button>`).join('')}</div>`;
+const more=(title,body)=>`<details><summary>${title}</summary>${body}</details>`;
+const action=(label)=>`<button data-demo="${label}">${label}</button>`;
+const row=(label,value,target)=>`<button class="row" data-open="${target}"><span>${label}</span><span>${value} ›</span></button>`;
+const goal=(label,n,total,target)=>`<button class="row" data-open="${target}"><span>${label}<span class="track" aria-hidden="true"><b style="width:${n/total*100}%"></b></span></span><span>${n}/${total} verified live ›</span></button>`;
+const decision=()=>chosen?row('Priority',chosen,'decision'):row('Choose next priority','1 decision','decision');
+const views={
+Overview:()=>`<button class="alert row" data-open="recovery"><span>△ Release delayed · 2h</span><span>Lead recovering ›</span></button><div class="stations" aria-label="Changes by state">${[['6','Building','build'],['1','In review','review'],['37','Queued','queue'],['6','Held','held'],['10','Awaiting release','release']].map(([n,l,k])=>`<button data-open="${k}" class="${k}"><strong>${n}</strong>${l}</button>`).join('')}</div>${decision()}<h3>Active goals</h3>${goal('Clarify factory status',3,8,'clarity')}${goal('Reduce delivery time',2,5,'speed')}`,
+Goals:()=>`${goal('Clarify factory status',3,8,'clarity')}${goal('Reduce delivery time',2,5,'speed')}${draft?row('Draft goal','Preview','new'):''}`,
+Delivery:()=>`${row('Main','10 awaiting release','release')}${row('Release check','△ Delayed 2h','recovery')}${row('Production','8e41bf53 serving','production')}${row('Candidate evidence','Pending','proof')}`,
+Lead:()=>`${decision()}${row('Release recovery','In progress','recovery')}<h3>Latest update</h3><p>Checking why release verification keeps retrying.</p>${row('Held work','6 changes','held')}`
+};
+const facts=(entries)=>'<dl>'+entries.map(([l,v])=>`<dt>${l}</dt><dd>${v}</dd>`).join('')+'</dl>';
+const details={
+recovery:['Release recovery',()=>facts([['Owner','Lead'],['Impact','10 merged changes'],['Next','Inspect latest release check'],['ETA','Unknown']])+row('Production','Previous release','production')],
+build:['Building',()=>facts([['Active','6 changes']])],
+review:['Independent review',()=>facts([['In review','1 change']])+row('Review evidence','Inspect','proof')],
+queue:['Test queue',()=>facts([['Waiting','37 changes']])+row('GY-4837 · UI review defect','Latest attempt','attempt')],
+held:['Held work',()=>facts([['Held','6 changes'],['Owner','Lead']])+row('Release recovery','Inspect','recovery')],
+release:['Awaiting release',()=>facts([['Merged','10 changes'],['Release check','Pending']])+row('Release recovery','Inspect','recovery')],
+clarity:['Clarify factory status',()=>facts([['Target','Find bottleneck and live release in 30s'],['Verified live','3 of 8 changes'],['Outcome check','Pending']])+row('GY-4837 · UI review defect','Trial failed','attempt')],
+speed:['Reduce delivery time',()=>facts([['Verified live','2 of 5 changes'],['Outcome check','Pending']])+row('Test queue','37 waiting','queue')],
+production:['Production',()=>facts([['Serving','8e41bf53'],['Candidate','Awaiting verification']])],
+proof:['Candidate evidence',()=>facts([['Merge','Recorded'],['Release check','Pending'],['Production result','Unavailable']])],
+attempt:['GY-4837 · Latest attempt',()=>facts([['Verdict','Test merge failed'],['Failed check','Local browser check'],['Revision','47112e9c'],['Next','Lead diagnoses failure']])],
+decision:['Choose next priority',()=>`<label><input type="radio" name="priority" value="Release recovery" checked> Release recovery</label><label><input type="radio" name="priority" value="UI clarity"> UI clarity</label><button class="primary" data-save="decision">Set priority in demo</button>`],
+new:['Delegate goal',()=>`<label>Outcome<input data-outcome required></label><label>Success criterion<textarea data-criteria required></textarea></label><button class="primary" data-save="new">Preview plan</button><p data-plan aria-live="polite"></p>`]
+};
+Object.assign(views,{
+Work:()=>`${tabs(['In flight','Stuck','Up next','Shipped today','All'],filter,'Work filter')}<input type="search" aria-label="Search work" placeholder="Search title, key or commit" data-query><div class="list" data-results aria-live="polite"></div>${more('Flow details',facts([['Merge rate','3/h · 6h'],['First pass','18% · 24h'],['Test queue','16h p90 · 24h']]))}${row('Human requests','Inbox and history','requests')}${row('Create a work item','Operator','create')}`,
+Delivery:()=>`${tabs(['Releases','Tests','Test cases'],deliveryTab,'Delivery view')}${deliveryTab==='Releases'?[row('Main','10 awaiting release','release'),row('Release check','△ Delayed 2h','recovery'),row('Production','8e41bf53 serving','production'),row('Candidate evidence','Pending','proof'),row('Release history','Reverts and evidence','releaseHistory')].join(''):deliveryTab==='Tests'?row('Latest test runs','Attempt history','testRuns')+row('Where tests run','Capacity','testHosts')+row('Manual and judged proofs','Evidence','proof'):row('Browser smoke','Definition and runs','case')}`,
+Lead:()=>`${tabs(['Conversation','Live session','History','Product'],leadTab,'Lead view')}${leadTab==='Conversation'?decision()+`<h3>Latest update</h3><p>Checking why release verification keeps retrying.</p><label>Message the Lead<textarea data-message></textarea></label>${action('Send to demo Lead')}<p data-thread></p>`+more('Held and not moving',row('Held work','6 changes','held')+row('Test queue','37 waiting','queue')):leadTab==='Live session'?row('Lead session','Running','session'):leadTab==='History'?row('Recovery events','Recent activity','history'):row('Product brief','Outcomes and targets','product')}`,
+Settings:()=>`${tabs(['Workers','Costs','Accounts','Delivery','More'],settingsTab,'Settings view')}${settingsTab==='Workers'?row('Hopper','Building','worker')+row('Agent fleet','Hosts and capacity','testHosts')+row('Past sessions','History','session'):settingsTab==='Costs'?row('Spend and usage','By provider','costs'):settingsTab==='Accounts'?row('Provider accounts','1 sign-in due','accounts'):settingsTab==='Delivery'?row('Release settings','Operator','releaseSettings')+row('Environments','Where it runs','testHosts'):['Setup','Access for people','Slack','Operator automation','Help','Pause team','Theme and sign out'].map(l=>row(l,'',l)).join('')}`
+});
+Object.assign(details,{
+commands:['Command palette',()=>['Overview','Work','Goals','Delivery','Lead','Settings'].map(v=>`<button data-view="${v}">${v}</button>`).join(' ')],
+requests:['Human requests',()=>decision()+more('Previous answers','No answers in this sample.')],
+create:['New work item',()=>'<label>Title<input></label><label>Acceptance criteria<textarea></textarea></label>'+action('Preview work item')],
+releaseHistory:['Release history',()=>facts([['Latest observed','8e41bf53'],['Reverts','6 this week']])+row('Production','Revision and verification','production')],
+testRuns:['Test runs',()=>row('GY-4837 · local browser check','Failed','attempt')+more('Older runs','Previous browser checks passed.')],
+testHosts:['Hosts and capacity',()=>facts([['Build hosts','2 configured'],['Release check','Agent managed']])],
+case:['Browser smoke case',()=>facts([['Coverage','Home, Work, Lead and delivery'],['Latest run','Pending']])+action('Edit case in demo')],
+session:['Session',()=>facts([['Actor','Lead'],['State','Running'],['Last event','Investigating release verification']])],
+history:['Lead history',()=>facts([['Latest','Release recovery assigned'],['Earlier','Trial queued']])],
+product:['Product brief',()=>row('Factory clarity','Goal and acceptance evidence','clarity')+row('Delivery throughput','Target and evidence','speed')],
+worker:['Hopper',()=>facts([['State','Building'],['Work','GY-4837']])+row('Inspect work','Checks and diff','attempt')],
+costs:['Costs and usage',()=>facts([['View','Provider and account usage'],['Period','Sample snapshot']])],
+accounts:['Provider accounts',()=>facts([['Claude','Sign-in due']])+action('Inspect account in demo')],
+releaseSettings:['Release settings',()=>facts([['Mode','Agent-managed delivery'],['Verification','Required']])+action('Preview release settings')],
+...Object.fromEntries(['Setup','Access for people','Slack','Operator automation','Help','Pause team','Theme and sign out'].map(l=>[l,[l,()=> l==='Help'?'Delegate a goal from the header. Use Work for changes and Delivery for release evidence.':action('Preview '+l)]]))
+});
+details.attempt=['Work item',()=>{
+ const [key,title,,condition,builder,age,rev]=items.find(i=>i[0]===selected)||items[0];
+ const panels={
+ 'Checks and diff':facts([['Latest verdict',condition],['Revision',rev||'Pending'],['Next actor','Lead']])+more('Runs by attempt','Latest run and earlier results are grouped by revision.')+more('Changed files','src/cli/review.ts · tests/builder-web-lesson.test.ts')+(rev?`<a href="https://github.com/cryptob1/mainworks/commit/${rev}" target="_blank" rel="noopener">Open commit in GitHub</a>`:''),
+ 'Live session':facts([['Builder',builder],['Age',age]])+row('Session activity','Inspect','session'),
+ Lead:row('Next action','Inspect recovery','recovery'),
+ Details:more('Description and acceptance criteria',title)+more('Review and gate decisions','Independent review and required proofs stay attached to the change.')+more('Deployment and history','Served revision, activity and previous attempts.')+action('Preview requirements edit')
+ };
+ return `<p><strong>${key} · ${title}</strong></p>`+tabs(Object.keys(panels),itemTab,'Item view')+panels[itemTab];
+}];
+let view='Overview', opener=null;
+function results(){
+ const out=screen.querySelector('[data-results]');if(!out)return;
+ const q=query.trim().toLowerCase();const found=items.filter(([id,title,group,,, ,rev,goal])=>(filter==='All'||group===filter||filter==='In flight'&&group==='Stuck')&&[id,title,rev,goal].join(' ').toLowerCase().includes(q));
+ out.innerHTML=found.length?found.map(([id,title,,condition,builder,age,rev,goal])=>`<button class="row" data-item="${id}"><span><small>${id} · ${goal||'No goal'}</small>${title}<small>${builder} · ${rev||'No commit'}</small></span><span>${condition}<small>${age}</small></span></button>`).join(''):'<p>No matching work.</p>';
+}
+function render(){screen.innerHTML='<h2>'+view+'</h2>'+views[view]();const input=screen.querySelector('[data-query]');if(input)input.value=query;const composer=screen.querySelector('[data-message]');if(composer)composer.value=message;results();}
+function open(key){const [title,body]=details[key];panel.innerHTML='<h3>'+title+'</h3>'+body()+'<button data-close>Close details</button>';panel.hidden=false;if(key==='new'&&draft){panel.querySelector('[data-outcome]').value=draft.outcome;panel.querySelector('[data-criteria]').value=draft.criteria;}panel.querySelector('input,button')?.focus();}
+root.addEventListener('input',e=>{if(e.target.matches('[data-query]')){query=e.target.value;results();}if(e.target.matches('[data-message]'))message=e.target.value;});
+root.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open('commands');}if(e.key==='Escape'&&!panel.hidden){panel.hidden=true;opener?.focus();}});
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.demo){if(b.dataset.demo==='Send to demo Lead'){if(!message.trim())return;screen.querySelector('[data-thread]').textContent='You · '+message;message='';screen.querySelector('[data-message]').value='';}else{status.hidden=false;status.textContent=b.dataset.demo+' · sample only';}return;}
+if(b.dataset.item){selected=b.dataset.item;itemTab='Checks and diff';opener=b;open('attempt');return;}
+if(b.dataset.tab){const v=b.dataset.value;switch(b.dataset.tab){case 'Work filter':filter=v;break;case 'Lead view':leadTab=v;break;case 'Delivery view':deliveryTab=v;break;case 'Settings view':settingsTab=v;break;case 'Item view':itemTab=v;open('attempt');return;}panel.hidden=true;render();screen.querySelector('[aria-pressed="true"]')?.focus();return;}
+if(b.dataset.view){view=b.dataset.view;root.querySelectorAll('[data-view]').forEach(n=>n.removeAttribute('aria-current'));root.querySelector(`nav [data-view="${view}"]`)?.setAttribute('aria-current','page');panel.hidden=true;status.hidden=true;render();}else if(b.hasAttribute('data-close')){panel.hidden=true;opener?.focus();}else if(b.dataset.open){if(!panel.contains(b))opener=b;open(b.dataset.open);}else if(b.dataset.save==='decision'){chosen=panel.querySelector(':checked').value;panel.hidden=true;render();screen.querySelector('[data-open="decision"]')?.focus();status.hidden=false;status.textContent='Demo priority set: '+chosen;}else if(b.dataset.save==='new'){const outcome=panel.querySelector('[data-outcome]'),criteria=panel.querySelector('[data-criteria]');if(!outcome.reportValidity()||!criteria.reportValidity())return;draft={outcome:outcome.value,criteria:criteria.value};panel.querySelector('[data-plan]').textContent='Demo plan for “'+draft.outcome+'”: scope → build → review → verify.';}});
+render();
+})();
+</script>
+</div>

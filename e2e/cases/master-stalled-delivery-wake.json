@@ -1,0 +1,21 @@
+{
+  "id": "master-stalled-delivery-wake",
+  "title": "A stalled shared base wakes the master automatically",
+  "description": "Exercises visible and absent masters, repeated cycles, restart, failed delivery, changed diagnosis/base, recovery, worker blockers, launch failures, failed reviews, abandoned proofs, deployment failures, bounded idle/stale-working heartbeats and the master status reason and next agent action; and a benched test machine waking the Lead once per bench.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "stalled delivery wake and status regression",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/master-stalled-delivery-wake.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "a benched test machine wakes the Lead once per bench",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/bench-wake-once-per-bench.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

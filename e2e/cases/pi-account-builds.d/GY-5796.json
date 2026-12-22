@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a reworked strong-preferred item whose strong accounts are at their session limit is dispatched to a strong-tier Pi account instead of waiting, and a fast-tier model is left out of a strong preference (GY-5796)",
+  "run": "test ! -e tests/worker-order-by-model-tier.test.ts || node --import tsx tests/helpers/run-tests.ts tests/worker-order-by-model-tier.test.ts",
+  "timeoutSeconds": 300
+}

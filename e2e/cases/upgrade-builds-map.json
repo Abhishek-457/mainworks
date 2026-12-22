@@ -1,0 +1,20 @@
+{
+  "id": "upgrade-builds-map",
+  "title": "Existing installs build the knowledge base and Map on their next upgrade, and newly connected repositories build and refresh theirs after merges",
+  "description": "Upgrades a fixture control plane from an older schema generation with no knowledge base and no Map to the current release with no manual Map command. The loop's first passes build the knowledge base for each connected repository, showing build progress in a real browser until ready, then rendering each repository's Map. Connecting a new repository builds its knowledge base and Map the same way; after a merge that adds a new component, the next pass shows it on the Map.",
+  "tags": [
+    "deployment",
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Upgrade a fixture install, verify build progress and Map per connected repo, connect a new repo, merge a new component, and verify the Map updates",
+      "run": "npm run test:browser -- browser-tests/upgrade-builds-map.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

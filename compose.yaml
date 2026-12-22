@@ -1,0 +1,47 @@
+# Local evaluation and small self-hosted installations.
+#
+# The server runs the latest promoted release (the `stable` image tag) by default; `--build`
+# builds the same image from this checkout instead. Set MAINWORKS_IMAGE to pin a dated release
+# or a digest:
+#   MAINWORKS_IMAGE=ghcr.io/cryptob1/mainworks:2026.10.17 docker compose --profile full up -d
+services:
+  trial-image:
+    image: mainworks-trial:local
+    build: { context: ., target: trial }
+    profiles: ["trial-image"]
+    command: ["true"]
+    read_only: true
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mainworks
+      POSTGRES_PASSWORD: mainworks
+      POSTGRES_DB: mainworks
+    ports: ["127.0.0.1:5438:5432"]
+    volumes: ["mainworks-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mainworks"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  server:
+    image: ${MAINWORKS_IMAGE:-ghcr.io/cryptob1/mainworks:stable}
+    build:
+      context: .
+      args:
+        MAINWORKS_VERSION: ${MAINWORKS_VERSION:-}
+        MAINWORKS_BUILD_REVISION: ${MAINWORKS_BUILD_REVISION:-unknown}
+    profiles: ["full"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://mainworks:mainworks@db:5432/mainworks
+      HOST: 0.0.0.0
+      MAINWORKS_LOCAL_VIEW_PORT: "${MAINWORKS_PORT:-4310}"
+    ports: ["127.0.0.1:${MAINWORKS_PORT:-4310}:4310"]
+    # Logical backups written by `docker compose exec server node bin/mainworks.mjs db backup /backups/NAME.json`.
+    volumes: ["mainworks-backups:/backups"]
+    depends_on:
+      db: { condition: service_healthy }
+volumes:
+  mainworks-data:
+  mainworks-backups:

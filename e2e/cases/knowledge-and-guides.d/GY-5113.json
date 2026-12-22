@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "mainworks map prints the knowledge-base card of the component holding a file, and one line per component with no argument (GY-5113)",
+  "run": "test ! -e tests/cli-map.test.ts || node --import tsx tests/helpers/run-tests.ts tests/cli-map.test.ts",
+  "timeoutSeconds": 600
+}

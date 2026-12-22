@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Report work changed since a legacy restore. No write or dispatch authority."""
+import argparse
+import json
+from pathlib import Path
+
+
+def read(path):
+    rows = {}
+    for line in path.read_text().splitlines():
+        item = json.loads(line)
+        key = item["key"]
+        if not key or key in rows or not item["state"]:
+            raise ValueError(f"Invalid or duplicate work key in {path}")
+        rows[key] = item
+    if not rows:
+        raise ValueError(f"Empty work export in {path}")
+    return rows
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("restored", type=Path)
+parser.add_argument("live", type=Path)
+args = parser.parse_args()
+old, new = read(args.restored), read(args.live)
+changed = {key: sorted(field for field in old[key].keys() | new[key].keys()
+                       if old[key].get(field) != new[key].get(field))
+           for key in sorted(old.keys() & new.keys()) if old[key] != new[key]}
+for fields in changed.values():
+    if len(fields) > 1 and "document" in fields:
+        fields.remove("document")
+result = dict(added=sorted(new.keys() - old.keys()), missing=sorted(old.keys() - new.keys()),
+              changed=changed, leased=sorted(k for k, v in new.items() if v["leased"] and v["state"] != "done"))
+print(json.dumps(dict(restored=len(old), live=len(new), **result), indent=2))
+raise SystemExit(int(any(result.values())))

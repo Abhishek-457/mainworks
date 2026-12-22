@@ -1,0 +1,435 @@
+#!/usr/bin/python3
+"""Operator example: observe one release through HTTP/JSON and CLI/JSON adapters.
+
+Usage: release-observe CONFIG.json
+
+The expected revision is MW_REVISION, or the release link at MW_ACTIVE_BINARY
+under mw-release. Exit 0 after every configured observation passes and the
+optional receipt at MW_OBSERVED_REVISION is written. Exit 1 only for a valid
+negative observation: a different full revision, a false health flag, a true
+unsafe vendor flag, a different target string or a different version
+Cache-Control header. Exit 75 when an observation stays missing, oversized,
+truncated, malformed or wrongly typed until the deadline, or when the
+transport itself fails (refused connection, DNS error, TLS handshake or
+certificate failure). See docs/rollout.md#classify-release-observations.
+
+The deadline is absolute: connect, the status line, headers, every body chunk
+and the CLI all share one monotonic budget, and it is checked again before any
+receipt. Every socket operation is re-armed against the remaining time and the
+clock is checked again as soon as it returns, so a slow byte-at-a-time reply
+or a dripping header cannot outlive the budget. Both plain http and https
+(SSL sockets, self-signed certificates via the operator's trust store) are
+covered by the same guard.
+"""
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import urlsplit
+
+REVISION = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+CHUNK = 8192
+
+
+class Inconclusive(Exception):
+    """A missing or unreadable observation. It can neither fail nor pass a release."""
+
+
+class Failed(Exception):
+    """A valid observation that contradicts the release."""
+
+
+class Deadline:
+    """Mixin: every blocking socket operation shares one absolute deadline.
+
+    Each operation is armed with the remaining time, and the clock is checked
+    again as soon as it returns. A peer that drips bytes just fast enough to
+    win every individual recv still loses: the next check sees an expired
+    deadline and raises socket.timeout (an OSError), which the caller treats
+    as inconclusive.
+    """
+
+    deadline = float("inf")
+    _recv = socket.socket.recv
+    _recv_into = socket.socket.recv_into
+    _sendall = socket.socket.sendall
+
+    def _bounded(self, call, *args):
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise socket.timeout("probe deadline expired")
+        socket.socket.settimeout(self, left)
+        result = call(*args)  # self._recv etc. are already bound to this socket
+        if time.monotonic() >= self.deadline:
+            raise socket.timeout("probe deadline expired")
+        return result
+
+    def recv(self, *args):
+        return self._bounded(self._recv, *args)
+
+    def recv_into(self, *args):
+        return self._bounded(self._recv_into, *args)
+
+    def sendall(self, *args):
+        return self._bounded(self._sendall, *args)
+
+
+class DeadlineSocket(Deadline, socket.socket):
+    pass
+
+
+class DeadlineSSL(Deadline, ssl.SSLSocket):
+    # Dispatch to the SSL implementations: they decrypt, whereas the plain
+    # socket methods would read raw TLS records. SSLSocket.recv calls
+    # self.read, which honours the per-operation timeout set in _bounded.
+    _recv = ssl.SSLSocket.recv
+    _recv_into = ssl.SSLSocket.recv_into
+    _sendall = ssl.SSLSocket.sendall
+
+
+def lookup(document, path):
+    keys = path.split(".") if isinstance(path, str) else path
+    for key in keys:
+        if not isinstance(document, dict) or key not in document:
+            raise Inconclusive("missing field " + ".".join(keys))
+        document = document[key]
+    return document
+
+
+def names(value):
+    return isinstance(value, list) and bool(value) and all(isinstance(v, str) and v for v in value)
+
+
+def load(path):
+    try:
+        with open(path, "rb") as f:
+            config = json.loads(f.read(65536))
+    except (OSError, ValueError, RecursionError) as error:
+        raise Inconclusive(f"config: {error}") from None
+
+    def need(ok, field):
+        if not ok:
+            raise Inconclusive(f"config: invalid {field}")
+
+    def endpoint(name, default):
+        spec = config.get(name)
+        need(isinstance(spec, dict) and isinstance(spec.get("path"), str) and spec["path"].startswith("/"), name + ".path")
+        need(isinstance(spec.setdefault("field", default), str), name + ".field")
+        return spec
+
+    need(isinstance(config, dict), "document")
+    url = config.get("base_url")
+    try:
+        parts = urlsplit(url) if isinstance(url, str) else None
+        parts and parts.port
+    except ValueError:
+        parts = None
+    need(parts is not None and parts.scheme in ("http", "https") and bool(parts.hostname), "base_url")
+    seconds, limit = config.setdefault("seconds", 60), config.setdefault("limit", 65536)
+    need(type(seconds) in (int, float) and 0 < seconds <= 600, "seconds")
+    need(type(limit) is int and 0 < limit <= 16777216, "limit")
+    version = endpoint("version", "revision")
+    need(isinstance(version.get("cache_control", ""), str), "version.cache_control")
+    if "health" in config:
+        endpoint("health", "ok")
+    if "marker" in config:
+        marker = config["marker"]
+        need(isinstance(marker, dict) and isinstance(marker.get("path"), str) and marker["path"].startswith("/")
+             and isinstance(marker.get("contains"), str) and marker["contains"], "marker.path or marker.contains")
+    if "vendors" in config:
+        vendors = endpoint("vendors", "")
+        need(names(vendors.get("names")) and names(vendors.get("unsafe")), "vendors.names or vendors.unsafe")
+        need(isinstance(vendors.setdefault("list", ""), str), "vendors.list")
+        need(isinstance(vendors.setdefault("name_field", "name"), str) and vendors["name_field"], "vendors.name_field")
+        if vendors["list"]:
+            need(vendors["list"] not in ("path", "field", "list", "name_field", "names", "unsafe"), "vendors.list")
+    if "target" in config:
+        target = config["target"]
+        need(isinstance(target, dict) and names(target.get("command")) and os.path.isabs(target["command"][0]), "target.command")
+        expect = target.get("expect")
+        need(isinstance(expect, dict) and bool(expect) and all(isinstance(v, str) for v in expect.values()), "target.expect")
+    return config
+
+
+class DeadlineHTTPSConnection(HTTPSConnection):
+    deadline = float("inf")
+
+    def connect(self):
+        # Build the connection by hand so the raw socket and the TLS wrapper
+        # are both deadline-guarded: every recv/sendall is bounded by the
+        # shared monotonic deadline, operation by operation, on http and on
+        # https alike (DeadlineSSL dispatches to the SSL read path).
+        raw = DeadlineSocket()
+        raw.deadline = self.deadline
+        raw.settimeout(max(.05, self.deadline - time.monotonic()))
+        raw.connect((self.host, self.port))
+        context = ssl.create_default_context()
+        context.sslsocket_class = DeadlineSSL
+        self.sock = context.wrap_socket(raw, server_hostname=self.host)
+        # The wrapper owns the fd now; detach prevents a later close of the
+        # raw DeadlineSocket from releasing the same descriptor twice.
+        raw.detach()
+        self.sock.deadline = self.deadline
+        self.sock.settimeout(max(.05, self.deadline - time.monotonic()))
+
+
+class Probe:
+    def __init__(self, config, expected):
+        self.config, self.expected, self.limit = config, expected, config["limit"]
+        self.base = urlsplit(config["base_url"])
+        self.deadline = time.monotonic() + config["seconds"]
+
+    def connect_bounded(self, connect):
+        connection = connect(self.base.hostname, self.base.port, timeout=max(.05, min(10, self.remaining())))
+        if connect is DeadlineHTTPSConnection:
+            connection.deadline = self.deadline
+        connection.connect()
+        if not isinstance(connection.sock, Deadline):
+            # Plain http: replace the connected socket so every later
+            # recv/sendall is bounded by the shared monotonic deadline,
+            # operation by operation. https is already a DeadlineSSL.
+            fd = connection.sock.detach()
+            connection.sock = DeadlineSocket(fileno=fd)
+            connection.sock.deadline = self.deadline
+            connection.sock.settimeout(max(.05, self.remaining()))
+        return connection
+
+    def remaining(self):
+        return self.deadline - time.monotonic()
+
+    def observe(self, name, check):
+        """Retry missing or unreadable observations until the deadline. Verdicts return at once."""
+        while True:
+            if self.remaining() <= 0:
+                raise Inconclusive(f"{name}: out of time")
+            try:
+                result = check()
+            except Inconclusive as error:
+                if self.remaining() <= 0:
+                    raise Inconclusive(f"{name}: {error}") from None
+                time.sleep(max(0, min(.2, self.remaining())))
+                continue
+            # A slow read that finished exactly at the deadline proves nothing.
+            if self.remaining() <= 0:
+                raise Inconclusive(f"{name}: read exceeded the deadline")
+            return result
+
+    def get(self, path):
+        if self.remaining() <= 0:
+            raise Inconclusive(f"{path}: out of time")
+        connect = DeadlineHTTPSConnection if self.base.scheme == "https" else HTTPConnection
+        try:
+            # The connection attempt itself is transport, not evidence: a
+            # refused port, DNS failure or TLS handshake error proves nothing
+            # and must retry like any other unreadable observation.
+            connection = self.connect_bounded(connect)
+        except (OSError, HTTPException) as error:
+            raise Inconclusive(f"{path}: {error}") from None
+        try:
+            connection.request("GET", self.base.path.rstrip("/") + path, headers={"Accept": "application/json"})
+            # The deadline guard fires on the socket operation that lands at
+            # or past the deadline, so status line, headers and body drips
+            # are bounded; the loop re-checks the clock between chunks too.
+            response = connection.getresponse()
+            body = bytearray()
+            while True:
+                if self.remaining() <= 0:
+                    raise Inconclusive(f"{path}: read exceeded the deadline")
+                chunk = response.read(CHUNK)
+                if not chunk:
+                    break
+                body += chunk
+                if len(body) > self.limit:
+                    break
+            if self.remaining() <= 0:
+                raise Inconclusive(f"{path}: read exceeded the deadline")
+            if len(body) <= self.limit and response.length:
+                raise Inconclusive(f"truncated response from {path}")
+            return response.status, response.getheader("Cache-Control"), bytes(body)
+        except (OSError, HTTPException) as error:
+            raise Inconclusive(f"{path}: {error}") from None
+        finally:
+            connection.close()
+
+    def decode(self, body, what):
+        if len(body) > self.limit:
+            raise Inconclusive(f"oversized {what} response")
+        try:
+            return json.loads(body)
+        except (ValueError, RecursionError):
+            raise Inconclusive(f"malformed {what} JSON") from None
+
+    def version(self):
+        spec = self.config["version"]
+        status, cache, body = self.get(spec["path"])
+        if status != 200:
+            raise Inconclusive(f"version HTTP {status}")
+        revision = lookup(self.decode(body, "version"), spec["field"])
+        if not isinstance(revision, str) or not REVISION.fullmatch(revision):
+            raise Inconclusive("version field is not a full revision")
+        if "cache_control" in spec and cache != spec["cache_control"]:
+            raise Failed(f"version Cache-Control is {cache!r}, expected {spec['cache_control']!r}")
+        if revision != self.expected:
+            raise Failed(f"serving {revision}, expected {self.expected}")
+        return revision
+
+    def health(self):
+        spec = self.config["health"]
+        status, _, body = self.get(spec["path"])
+        if status not in (200, 503):
+            raise Inconclusive(f"health HTTP {status}")
+        healthy = lookup(self.decode(body, "health"), spec["field"])
+        if not isinstance(healthy, bool):
+            raise Inconclusive(f"health field {spec['field']} is not a boolean")
+        if not healthy:
+            raise Failed("the service reports itself unhealthy")
+        if status != 200:
+            raise Inconclusive("healthy body with HTTP 503")
+
+    def marker(self):
+        spec = self.config["marker"]
+        status, _, body = self.get(spec["path"])
+        if status != 200:
+            raise Inconclusive(f"marker HTTP {status}")
+        if len(body) > self.limit:
+            raise Inconclusive("oversized marker response")
+        if spec["contains"].encode(errors="replace") not in body:
+            raise Inconclusive("marker text is not in the response body")
+
+    def vendors(self):
+        spec = self.config["vendors"]
+        status, _, body = self.get(spec["path"])
+        if status != 200:
+            raise Inconclusive(f"vendors HTTP {status}")
+        document = self.decode(body, "vendors")
+        unsafe, unknown = [], []
+        if spec["list"]:
+            # Array contract, for example {"vendors":[{"name":"mail",
+            # "live":false,"keySet":false}]}: the list must exist, be
+            # nonempty and every entry must report every unsafe flag as a
+            # boolean false. An unlisted or unnamed entry cannot prove the
+            # release healthy, but a true unsafe flag on it is still a valid
+            # negative observation: the flags are checked with a safe fixed
+            # label ("unlisted"). Response vendor names are never printed.
+            records = document.get(spec["list"]) if isinstance(document, dict) else None
+            if not isinstance(records, list) or not records:
+                raise Inconclusive(f"vendors list {spec['list']} is missing, empty or not a list")
+            for record in records:
+                name = "unlisted"
+                if isinstance(record, dict):
+                    found = record.get(spec["name_field"])
+                    if isinstance(found, str) and found in spec["names"]:
+                        name = found
+                    else:
+                        unknown.append(f"{spec['list']} contains an unlisted vendor")
+                for flag in spec["unsafe"]:
+                    if not isinstance(record, dict):
+                        unknown.append(f"a {spec['list']} entry is not an object")
+                        break
+                    value = record.get(flag)
+                    if value is True:
+                        unsafe.append(f"{name}.{flag}")
+                    elif value is not False:
+                        unknown.append(f"{name}.{flag} is not a boolean")
+        else:
+            for name in spec["names"]:
+                for flag in spec["unsafe"]:
+                    try:
+                        value = lookup(document, [name, flag])
+                    except Inconclusive as error:
+                        unknown.append(str(error))
+                        continue
+                    if value is True:
+                        unsafe.append(f"{name}.{flag}")
+                    elif value is not False:
+                        unknown.append(f"{name}.{flag} is not a boolean")
+        if unsafe:
+            raise Failed("unsafe vendor flags " + ", ".join(unsafe))
+        if unknown:
+            raise Inconclusive("; ".join(unknown))
+
+    def target(self):
+        spec = self.config["target"]
+        document = self.decode(self.run(spec["command"]), "target")
+        unknown = []
+        for path, want in spec["expect"].items():
+            try:
+                value = lookup(document, path)
+            except Inconclusive as error:
+                unknown.append(str(error))
+                continue
+            if not isinstance(value, str):
+                unknown.append(f"{path} is not a string")
+            elif value != want:
+                raise Failed(f"target {path} is {value!r}, expected {want!r}")
+        if unknown:
+            raise Inconclusive("; ".join(unknown))
+
+    def run(self, argv):
+        with tempfile.TemporaryFile() as out:
+            try:
+                done = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=out,
+                                      timeout=max(.05, min(30, self.remaining())))
+            except subprocess.TimeoutExpired:
+                raise Inconclusive(f"{argv[0]} timed out") from None
+            except OSError as error:
+                raise Inconclusive(f"{argv[0]}: {error}") from None
+            if done.returncode != 0:
+                raise Inconclusive(f"{argv[0]} exited with status {done.returncode}")
+            out.seek(0)
+            return out.read(self.limit + 1)
+
+
+def expected_revision():
+    value = os.environ.get("MW_REVISION")
+    if value is None and "MW_ACTIVE_BINARY" in os.environ:
+        try:
+            value = os.readlink(os.environ["MW_ACTIVE_BINARY"])
+        except OSError as error:
+            raise Inconclusive(f"release link: {error}") from None
+    if not isinstance(value, str) or not REVISION.fullmatch(value):
+        raise Inconclusive("expected MW_REVISION or a release link naming a full revision")
+    return value
+
+
+def main():
+    if len(sys.argv) != 2:
+        print("usage: release-observe CONFIG.json", file=sys.stderr)
+        return 75
+    try:
+        config = load(sys.argv[1])
+        probe = Probe(config, expected_revision())
+        # Health runs before the version read: when both share one endpoint
+        # (for example a single /health carrying ok and commit), an explicit
+        # unhealthy verdict must win even when the commit field is absent.
+        for name in ("health", "version", "marker", "vendors", "target"):
+            if name in config:
+                probe.observe(name, getattr(probe, name))
+        revision = probe.observe("final version", probe.version)
+        if probe.remaining() <= 0:
+            raise Inconclusive("out of time before the receipt")
+        receipt = os.environ.get("MW_OBSERVED_REVISION")
+        if receipt:
+            try:
+                Path(receipt).write_text(revision + "\n")
+            except OSError as error:
+                raise Inconclusive(f"receipt: {error}") from None
+    except Failed as error:
+        print(f"Failed: {error}", file=sys.stderr)
+        return 1
+    except Inconclusive as error:
+        print(f"No verdict: {error}", file=sys.stderr)
+        return 75
+    print(f"Observed {revision} with every configured check passing")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

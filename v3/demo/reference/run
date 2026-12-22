@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""Run the reference task board through the real Mainworks delivery loop.
+
+Usage: run --mw PATH [--dir NEW_DIR]. Requires MW_REFERENCE_DATABASE_URL, a
+dedicated disposable PostgreSQL database, Node.js with the repository's
+Playwright and an installed Chromium. Prints one JSON summary on stdout and
+diagnostics on stderr. Exit 0 passed, 1 failed, 2 blocked. See README.md.
+"""
+import argparse, getpass, json, os, re, shlex, shutil, struct, subprocess, sys, tempfile, time, traceback, uuid, zlib
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+HERE = Path(__file__).resolve().parent
+CHECKOUT = HERE.parents[2]
+# Deterministic offline adapters. @NAME@ placeholders become quoted run paths.
+SCRIPTS = {
+    "planner": """echo planner >> @LOG@/roles
+cat > /dev/null
+cat @PLAN@
+""",
+    "builder": """test -z "${MW_DATABASE_URL-}"
+echo "builder $MW_ID" >> @LOG@/roles
+case "$MW_TITLE" in
+*guide*) cp @AGENT@/HELP.md HELP.md; git add HELP.md ;;
+*) cp @AGENT@/board.py board.py
+   # The seeded defect: the first submission drops the permission check.
+   test -d "$HOME/previous" || sed -i '/# permission check/d' board.py
+   git add board.py ;;
+esac
+git -c user.name=Builder -c user.email=builder@localhost -c commit.gpgsign=false commit -qm "$MW_TITLE"
+""",
+    "tests": """python3 -B test_board.py
+if test -f board.py; then python3 -B @TRUSTED@/acceptance.py --smoke "$PWD"; fi
+echo "testrunner $MW_ID" >> @LOG@/roles
+""",
+    "review": """case "$MW_TITLE" in *guide*) want=HELP.md ;; *) want=board.py ;; esac
+test "$(git diff --name-only "$MW_BASE" HEAD)" = "$want"
+git diff --check "$MW_BASE" HEAD
+grep -Fq "$MW_REVISION" "$MW_TEST_REPORT"
+echo "reviewer $MW_ID" >> @LOG@/roles
+""",
+    "validate": """test -z "${MW_DATABASE_URL-}"
+case "$MW_TITLE" in
+*guide*) grep -qi search HELP.md ;;
+*) python3 -B @TRUSTED@/acceptance.py "$PWD" "$MW_REVISION" ;;
+esac
+echo "validator $MW_ID" >> @LOG@/roles
+""",
+    "deploy": """d=@RELEASES@
+mkdir -p "$d"
+if ! test -d "$d/$MW_REVISION"; then
+  stage=$(mktemp -d "$d/stage.XXXXXX")
+  git archive "$MW_REVISION" | tar -x -C "$stage"
+  git rev-parse HEAD > "$stage/.revision"
+  mv "$stage" "$d/$MW_REVISION"
+fi
+ln -sfn "$MW_REVISION" "$d/current.next"
+mv -Tf "$d/current.next" "$d/current"
+cat "$d/current/.revision" > "$MW_OBSERVED_REVISION"
+echo "deployer $MW_ID" >> @LOG@/roles
+""",
+    "live": """cd @RELEASES@/current
+rev=$(cat .revision)
+if test -f board.py; then python3 -B @TRUSTED@/acceptance.py "$PWD" "$rev"; fi
+if test -f HELP.md; then grep -qi search HELP.md; fi
+printf '%s' "$rev" > "$MW_OBSERVED_REVISION"
+echo "live $MW_ID" >> @LOG@/roles
+""",
+    # Mainworks runs InteractiveQA without arguments and with a fixed environment, so this fixes the browser setup.
+    "qa": """export MW_REFERENCE_PLAYWRIGHT=@PLAYWRIGHT@ MW_REFERENCE_CHROMIUM=@CHROMIUM@
+exec @NODE@ @TRUSTED@/qa.cjs
+""",
+}
+# Finds a Chromium for Playwright: an explicit setting, Playwright's own download or a system browser.
+PROBE = """const fs = require('node:fs')
+const found = [process.env.MW_REFERENCE_CHROMIUM, process.env.CHROMIUM]
+try { found.push(require(process.argv[1]).chromium.executablePath()) } catch {}
+found.push('/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome')
+const hit = found.find(file => file && fs.existsSync(file))
+if (!hit) process.exit(3)
+process.stdout.write(hit)
+"""
+RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+# Local host spellings. Unix socket directories also count as local.
+LOCAL = {"", "localhost", "127.0.0.1", "::1"}
+
+
+class Stop(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+def sh(args, env=None, check=True, cwd=None):
+    p = subprocess.run([str(a) for a in args], env=env, cwd=cwd, capture_output=True, text=True, timeout=1800)
+    if p.stderr.strip():
+        print(p.stderr.rstrip(), file=sys.stderr, flush=True)
+    if check and p.returncode:
+        raise Stop("failed", f"{' '.join(str(a) for a in args[:3])} exited {p.returncode}")
+    return p
+
+
+def write(path, text, mode=0o600):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    path.chmod(mode)
+
+
+def target(dsn):
+    """Resolved hosts, port and database name of a libpq URL or key=value string, or None.
+
+    Every local spelling, loopback address and Unix socket directory counts as one host. The user is ignored.
+    """
+    try:
+        if re.match(r"postgres(?:ql)?://", dsn):
+            url = urlsplit(dsn)
+            params = {k: v[-1] for k, v in parse_qs(url.query).items()}
+            params.setdefault("host", unquote(url.hostname or ""))
+            params.setdefault("port", str(url.port or ""))
+            params.setdefault("dbname", unquote(url.path[1:]))
+            params.setdefault("user", unquote(url.username or ""))
+        else:
+            pairs = re.findall(r"(\w+)\s*=\s*('(?:[^'\\]|\\.)*'|[^\s']*)", dsn)
+            if not pairs:
+                return None
+            params = {k: re.sub(r"\\(.)", r"\1", v[1:-1]) if v.startswith("'") else v for k, v in pairs}
+        try:
+            user = params.get("user") or os.environ.get("PGUSER") or getpass.getuser()
+        except (KeyError, OSError):
+            user = ""
+        hosts = (params.get("host") or os.environ.get("PGHOST", "")).split(",")
+        local = lambda h: h.startswith("/") or h.startswith("@") or h.strip("[]").lower() in LOCAL
+        hosts = {"local" if local(h.strip()) else h.strip().lower() for h in hosts}
+        port = (params.get("port") or os.environ.get("PGPORT") or "5432").split(",")[0].strip()
+        return hosts, port, params.get("dbname") or os.environ.get("PGDATABASE") or user
+    except ValueError:
+        return None
+
+
+def same_database(a, b):
+    """Whether two connection strings name the same database. Unparseable strings compare exactly."""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    x, y = target(a), target(b)
+    return bool(x and y and x[1:] == y[1:] and x[0] & y[0])
+
+
+def engine(args, summary):
+    """Resolve the engine before any other check, so every blocked or failed summary reports it."""
+    mw = shutil.which(args.mw) if args.mw else None
+    info = None
+    if mw:
+        try:
+            p = subprocess.run([os.path.abspath(mw), "version", "--json"], capture_output=True, text=True, timeout=60,
+                               env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME") or tempfile.gettempdir()})
+            info = json.loads(p.stdout) if p.returncode == 0 else None
+        except (OSError, ValueError, subprocess.SubprocessError):
+            info = None
+    if not isinstance(info, dict) or not info.get("version"):
+        try:
+            found = re.search(r'const version = "([^"]+)"', (CHECKOUT / "v3" / "cmd" / "mw" / "version.go").read_text())
+        except OSError:
+            found = None
+        info = {"version": found.group(1) if found else "unknown", "source": "checkout" if found else "unknown"}
+    revision = info.get("revision")
+    if not isinstance(revision, str) or not revision or revision == "unknown":
+        try:
+            revision = subprocess.run(["git", "-C", str(CHECKOUT), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=60).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            revision = ""
+    summary["engine_version"], summary["engine_revision"] = info, revision or "unknown"
+    return mw
+
+
+def browser():
+    """The trusted browser setup. Without it the run is blocked, never passed without screenshots."""
+    node = shutil.which("node")
+    if not node:
+        raise Stop("blocked", "browser QA unavailable: install Node.js 24 or later")
+    module = os.environ.get("MW_REFERENCE_PLAYWRIGHT") or sh([node, "-e", "process.stdout.write(require.resolve('playwright'))"],
+                                                             cwd=CHECKOUT, check=False).stdout.strip()
+    if not module or not os.path.isabs(module):
+        raise Stop("blocked", "browser QA unavailable: run npm ci at the repository root to install Playwright")
+    found = sh([node, "-e", PROBE, module], check=False)
+    if found.returncode or not found.stdout.strip():
+        raise Stop("blocked", "browser QA unavailable: install Playwright's Chromium or set MW_REFERENCE_CHROMIUM")
+    return node, module, found.stdout.strip()
+
+
+def screenshot(path):
+    """Width, height and distinct raw bytes of a PNG. A solid fill has only a handful."""
+    data = path.read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or len(data) < 24:
+        return None
+    width, height = struct.unpack(">II", data[16:24])
+    pos, pixels = 8, b""
+    while pos + 8 <= len(data):
+        length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        if kind == b"IDAT":
+            pixels += data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+    try:
+        return width, height, len(set(zlib.decompress(pixels)))
+    except zlib.error:
+        return None
+
+
+def setup(root, spec, node, playwright, chromium):
+    """A fresh bare main with frozen tests, trusted checks outside it and the adapters."""
+    repo, seed, adapters, trusted, agent = (root / n for n in ("repo.git", "seed", "adapters", "trusted", "agent"))
+    git = lambda *a: sh(["git", *a])
+    seed.mkdir()
+    git("-C", seed, "init", "-q", "-b", "main")
+    write(seed / "README", "Reference task board. Synthetic data only.\n")
+    write(seed / "test_board.py", (HERE / "test_board.py").read_text())
+    git("-C", seed, "add", ".")
+    git("-C", seed, "-c", "user.name=Seed", "-c", "user.email=seed@localhost", "-c", "commit.gpgsign=false", "commit", "-qm", "Frozen task board tests")
+    git("clone", "-q", "--bare", seed, repo)
+    for name in ("acceptance.py", "qa.cjs"):
+        write(trusted / name, (HERE / name).read_text())
+    for name in ("board.py", "HELP.md"):
+        write(agent / name, (HERE / "agent" / name).read_text())
+    write(root / "plan.json", json.dumps(spec["plan"]))
+    (root / "log").mkdir()
+    (root / "qa-archive").mkdir(mode=0o700)
+    q = lambda p: shlex.quote(str(p))
+    places = {"@LOG@": root / "log", "@PLAN@": root / "plan.json", "@AGENT@": agent, "@TRUSTED@": trusted, "@RELEASES@": root / "releases",
+              "@NODE@": node, "@PLAYWRIGHT@": playwright, "@CHROMIUM@": chromium}
+    for name, body in SCRIPTS.items():
+        for key, path in places.items():
+            body = body.replace(key, q(path))
+        write(adapters / name, "#!/bin/sh\nset -eu\n" + body, 0o700)
+    commands = dict(Builder="builder", TestRunner="tests", Review="review", Validate="validate", Deploy="deploy", Live="live")
+    qa = os.environ.get("MW_REFERENCE_INTERACTIVE_QA") or str(adapters / "qa")
+    config = dict(Repo=str(repo), Seconds=300, Planner=str(adapters / "planner"), InteractiveQA=qa, InteractivePaths=["board.py"],
+                  QAArchive=str(root / "qa-archive"), **{key: q(adapters / name) for key, name in commands.items()})
+    write(root / "project.json", json.dumps(config, indent=2))
+    return repo, qa
+
+
+def deliver(args, spec, summary, mw):
+    db = os.environ.get("MW_REFERENCE_DATABASE_URL", "")
+    if not db:
+        raise Stop("blocked", "set MW_REFERENCE_DATABASE_URL to a dedicated disposable PostgreSQL database")
+    # Compares the resolved hosts, port and database name. README.md lists what this cannot detect.
+    if same_database(db, os.environ.get("MW_DATABASE_URL", "")):
+        raise Stop("blocked", "refusing the Coordinator database: synthetic runs stay out of production metrics")
+    if not mw:
+        raise Stop("blocked", "pass --mw with a built mw binary, for example bin/mw")
+    for tool in ("git", "python3", "tar"):
+        if not shutil.which(tool):
+            raise Stop("blocked", f"{tool} is not installed")
+    if args.dir and os.path.lexists(args.dir):
+        raise Stop("blocked", "--dir must name a new directory")
+    node, playwright, chromium = browser()
+    summary["evidence"]["chromium"] = chromium
+    if args.dir:
+        os.makedirs(args.dir, mode=0o700)
+    root = Path(args.dir or tempfile.mkdtemp(prefix="mw-reference-")).resolve()
+    summary["evidence"]["workdir"] = str(root)
+    (root / "home").mkdir(mode=0o700)
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(root / "home"), "MW_DATABASE_URL": db,
+           "MW_PROJECT": str(root / "project.json")}
+    run = lambda *a, check=True: sh([os.path.abspath(mw), *a], env=env, check=check)
+    timing, mark = summary["timing_ms"], [time.monotonic()]
+
+    def lap(name):
+        now = time.monotonic()
+        timing[name], mark[0] = round((now - mark[0]) * 1000), now
+
+    repo, qa = setup(root, spec, node, playwright, chromium)
+    if qa != str(root / "adapters" / "qa"):
+        summary["agents"].update(browser_qa="operator InteractiveQA wrapper, may call a model", model_calls=None)
+    lap("setup")
+    ids = json.loads(run("goal", spec["goal"]).stdout)
+    if not isinstance(ids, list) or len(ids) != len(spec["plan"]):
+        raise Stop("failed", f"the planner produced {ids!r}")
+    lap("plan")
+    state, work = {}, {}
+    for _ in range(3):
+        run("drain", "-workers", "2", check=False)
+        state = json.loads(run("state").stdout)
+        work = {w["id"]: w for w in state.get("work") or []}
+        if all(work.get(i, {}).get("stage") == "live" for i in ids):
+            break
+    lap("deliver")
+    events = state.get("events") or []
+    head = sh(["git", "-C", repo, "rev-parse", "refs/heads/main"]).stdout.strip()
+    summary["revision"] = summary["board_revision"] = head
+    counts = {}
+    for e in events:
+        key = f'{e.get("actor")} {e.get("action")}'
+        counts[key] = counts.get(key, 0) + 1
+    # The board is the plan's first item. Its seeded defect must fail validation and never reach main.
+    defects = [e.get("revision") or "" for e in events if e.get("work_id") == ids[0] and e.get("actor") == "Validator"
+               and e.get("action") == "failed" and "permission defect" in (e.get("detail") or "")]
+    reached = [r for r in defects if r and sh(["git", "-C", repo, "merge-base", "--is-ancestor", r, head], check=False).returncode == 0]
+    current = root / "releases" / "current"
+    live = (current / ".revision").read_text().strip() if (current / ".revision").is_file() else ""
+    final = sh(["python3", "-B", root / "trusted" / "acceptance.py", current, live], check=False) if live else None
+    final_ok = final is not None and final.returncode == 0
+    stages = {str(i): work.get(i, {}).get("stage") for i in ids}
+    tags = {str(i): sh(["git", "-C", repo, "rev-parse", "-q", "--verify", f"refs/tags/mw-{i}"], check=False).stdout.strip() for i in ids}
+    archive = root / "qa-archive"
+    shots = {str(p.relative_to(archive)): screenshot(p) for p in sorted(archive.rglob("*.png")) if p.is_file()}
+    summary.update(retries=max(0, counts.get("Builder passed", 0) - len(ids)), holds=sum(1 for w in work.values() if w.get("attention")),
+                   caught=int(bool(defects) and not reached))
+    summary["missed"] = summary["seeded"] - summary["caught"] if final_ok else summary["seeded"]
+    roles = root / "log" / "roles"
+    # The last live check of each item must have observed the revision released for it (ledger field observed_revision).
+    seen = {e.get("work_id"): e.get("observed_revision") or "" for e in events
+            if e.get("actor") == "Validator" and e.get("action") == "passed" and e.get("stage") == "live"}
+    observed = [dict(work_id=i, release=work.get(i, {}).get("candidate") or "", observed=seen.get(i, "")) for i in ids]
+    summary["live_evidence"] = dict(release=live, observed=observed, acceptance=final.stdout.strip() if final else "no release")
+    summary["evidence"].update(
+        main=head, live=live, stages=stages, tags=tags, events=counts,
+        roles=roles.read_text().splitlines() if roles.is_file() else [],
+        qa_files=sorted(str(p.relative_to(archive)) for p in archive.rglob("*") if p.is_file()),
+        screenshots=[dict(file=name, width=f[0], height=f[1], distinct_bytes=f[2]) if f else dict(file=name, invalid=True) for name, f in shots.items()],
+        final_acceptance=final.stdout.strip() if final else "no release")
+    lap("verify")
+    problems = [f"item {i} is {s}, not live" for i, s in stages.items() if s != "live"]
+    problems += [f"item {i} has no release tag" for i, tag in tags.items() if not tag]
+    problems += [f"item {o['work_id']}'s live check observed {o['observed'] or 'nothing'}, not its release {o['release'] or 'unknown'}"
+                 for o in observed if not o["observed"] or o["observed"] != o["release"]]
+    if not any(o["observed"] == live for o in observed):
+        problems.append("no live check observed the final release")
+    if live != head:
+        problems.append("the release does not serve main")
+    if not final_ok:
+        problems.append("the independent acceptance check failed on the release")
+    if not summary["caught"]:
+        problems.append("the seeded permission defect was not caught before merge")
+    real = [f for f in shots.values() if f and f[2] >= 32]
+    if len(real) != len(shots) or not any(f[0] <= 480 for f in real) or not any(f[0] >= 1024 for f in real):
+        problems.append("browser QA left no nonblank Chromium screenshots at desktop and phone widths")
+    if counts.get("Code Reviewer passed", 0) < len(ids):
+        problems.append("an item skipped independent review")
+    if problems:
+        raise Stop("blocked" if summary["holds"] else "failed", "; ".join(problems))
+    summary["status"], summary["passed"] = "passed", True
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Reference factory benchmark")
+    parser.add_argument("--mw", default=os.environ.get("MW_BIN", ""), help="built mw binary")
+    parser.add_argument("--dir", default="", help="new run directory")
+    args = parser.parse_args()
+    started = time.monotonic()
+    wanted = os.environ.get("MW_BENCH_RUN_ID", "")
+    summary = dict(run_id=wanted if RUN_ID.fullmatch(wanted) else str(uuid.uuid4()), status="blocked", passed=False, synthetic=True,
+                   agents=dict(planner="scripted offline", builder="scripted offline", reviewer="scripted offline",
+                               browser_qa="scripted Playwright journey in Chromium (qa.cjs)", model_calls=0),
+                   spec_version=None, engine_version=None, engine_revision=None, revision=None, board_revision=None,
+                   duration_ms=0, timing_ms={}, retries=0, holds=0, seeded=1, caught=0, missed=1, live_evidence=None, evidence={})
+    try:
+        mw = engine(args, summary)
+        spec = json.loads((HERE / "spec.json").read_text())
+        summary["spec_version"] = spec["version"]
+        if wanted and not RUN_ID.fullmatch(wanted):
+            raise Stop("blocked", "MW_BENCH_RUN_ID must be 1 to 128 letters, digits, dots, colons, hyphens or underscores")
+        deliver(args, spec, summary, mw)
+    except Stop as stop:
+        summary["status"], summary["error"] = stop.status, str(stop)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        summary["status"], summary["error"] = "failed", f"{type(error).__name__}: {error}"
+    except Exception as error:  # A malformed mw reply or spec still yields a failed summary.
+        traceback.print_exc(file=sys.stderr)
+        summary["status"], summary["error"] = "failed", f"unexpected {type(error).__name__}: {error}"
+    summary["duration_ms"] = round((time.monotonic() - started) * 1000)
+    print(json.dumps(summary, indent=2, default=str))
+    return {"passed": 0, "blocked": 2}.get(summary["status"], 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

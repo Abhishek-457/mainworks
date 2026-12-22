@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a registry stopgap set --until-live an item is put back on the first loop cycle after that item's merge is served, and not before; lead status lists each pending restore with its item; a later manual change to the same setting cancels it (GY-5611)",
+  "run": "test ! -e tests/registry-stopgap-restores-when-live.test.ts || node --import tsx tests/helpers/run-tests.ts tests/registry-stopgap-restores-when-live.test.ts",
+  "timeoutSeconds": 300
+}

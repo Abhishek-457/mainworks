@@ -1,0 +1,11 @@
+{
+  "id": "gate-skips-rerun-of-excused-case",
+  "title": "The release check does not re-run a failed smoke an open flaky item excuses",
+  "description": "A failed smoke with an open flaky item runs once on the batch, is recorded on that item and reaches the same outcome; without the item it is re-run once.",
+  "tags": ["api", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "the gate skips the re-run of an excused case", "run": "node --import tsx tests/helpers/run-tests.ts tests/gate-skips-rerun-of-excused-case.test.ts", "timeoutSeconds": 300 }
+  ]
+}

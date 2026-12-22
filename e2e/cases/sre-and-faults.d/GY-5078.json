@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a loop pass past an SRE action's 6-hour window records its after value once (GY-5078)",
+  "run": "test ! -e tests/sre-action-after-recorded.test.ts || node --import tsx tests/helpers/run-tests.ts tests/sre-action-after-recorded.test.ts",
+  "timeoutSeconds": 180
+}

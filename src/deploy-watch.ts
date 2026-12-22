@@ -1,0 +1,534 @@
+// Continuous deploy: build, restart and check health before publishing the ready CLI.
+// Failed builds leave the healthy pairing alone; failed restarts use schema-aware rollback.
+// The master loop restarts onto the serving tip recorded here (daemon/run.ts restartCause).
+import { existsSync, readFileSync } from 'node:fs';
+import { appendFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { besideWarmImageSend, imageLock, takeLock, withHostLock } from './host-lock.js';
+import { withHeavyJob } from './master/verification-slots.js';
+import { dirname, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { serveRecordPath, readServeRecord } from './serve-app.js';
+import { servedVerified } from './batch-gate.js';
+import { mainworksRepository } from './scenarios.js';
+import { formatAge } from './model/duration.js';
+import { stateDirectory } from './install/layout.js';
+// The serving and health readers (GY-5416): declared in deploy-serving.ts, re-exported here for their callers.
+export {
+  configJsonAt, countedServing, healthUrlIn, liveRelease, managedDeploy, observedServing, readMainAndPending, repositoryToplevel, servingReport,
+  type GitRead, type LiveRelease, type ManagedDeploy, type ServingReport,
+} from './deploy-serving.js';
+
+export const shaRe = /^[0-9a-f]{40}$/i;
+const short = (sha: string) => sha.slice(0, 12);
+const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+const nowIso = () => new Date().toISOString();
+const parseTime = (at: string | null | undefined) => { const ms = at ? Date.parse(at) : NaN; return Number.isFinite(ms) ? ms : null; };
+export const sameRepo = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const say = (log: (line: string) => void, line: string) => log(`[mainworks-deploy] ${line}`);
+const clearedFailure = { failedStep: null, failedReason: null, failedAt: null };
+
+export function readJsonRecord<T>(file: string): T | null {
+  if (!existsSync(file)) return null;
+  try { return JSON.parse(readFileSync(file, 'utf8')) as T; } catch { return null; }
+}
+
+async function writeJsonRecord(file: string, record: Record<string, unknown>, at = nowIso()) {
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(`${file}.tmp`, `${JSON.stringify({ ...record, at }, null, 2)}\n`);
+  await rename(`${file}.tmp`, file);
+}
+
+/** What the deploy last served, any failed tip retried after backoff, and any rollback still in progress. */
+export interface DeployRecord { tip: string | null; failed: string | null; reason: string | null; at: string; restore?: string | null; attempts?: number; retries?: number; repository?: string | null; verified?: boolean }
+export interface DeployHistoryEntry { commit: string; at: string; repository?: string | null }
+export const deployRecordPath = (root: string) => join(stateDirectory(root), 'deploy.json');
+export const readDeployRecord = (file: string): DeployRecord | null => readJsonRecord<DeployRecord>(file);
+
+async function writeDeployRecord(file: string, record: Omit<DeployRecord, 'at'>) {
+  const at = nowIso();
+  const history = join(dirname(file), 'deploy-history.jsonl');
+  const appendHistory = (entry: { tip: string | null; failed: string | null; restore?: string | null; at: string; repository?: string | null }) =>
+    entry.tip && !entry.failed && !entry.restore
+      ? appendFile(history, `${JSON.stringify({ commit: entry.tip, at: entry.at, repository: entry.repository ?? null })}\n`).catch(() => {})
+      : undefined;
+  // Preserve the last healthy deploy's timestamp before a later write rewrites deploy.json.
+  if (!existsSync(history)) {
+    const previous = readDeployRecord(file);
+    if (previous) await appendHistory(previous);
+  }
+  await writeJsonRecord(file, { ...record, reason: record.reason?.slice(0, 2000) ?? null }, at);
+  await appendHistory({ ...record, at });
+}
+
+/** Serving deploy records for `root` (and `repository`, when named), oldest first, deduplicated to earliest serving time. */
+export function readDeployHistory(root: string, repository?: string | null): DeployHistoryEntry[] {
+  const entries: DeployHistoryEntry[] = [];
+  const push = (commit: unknown, at: unknown, repo?: string | null, checkRepo = false) => {
+    if (typeof commit === 'string' && shaRe.test(commit) && typeof at === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(at) && parseTime(at) !== null && (!checkRepo || !repository || sameRepo(repo, repository))) {
+      entries.push(repo === undefined ? { commit: commit.toLowerCase(), at } : { commit: commit.toLowerCase(), at, repository: repo });
+    }
+  };
+  const readLines = (file: string, checkRepo: boolean) => {
+    if (!existsSync(file)) return;
+    try {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        try { const parsed = JSON.parse(line) as Partial<DeployHistoryEntry>; push(parsed.commit, parsed.at, parsed.repository ?? null, checkRepo); } catch { /* skip malformed line */ }
+      }
+    } catch { /* unreadable */ }
+  };
+  readLines(join(stateDirectory(root), 'deploy-history.jsonl'), true);
+  readLines(join(stateDirectory(root), 'serve-history.jsonl'), false);
+  const current = readDeployRecord(deployRecordPath(root));
+  if (current) push(current.tip, current.at, current.repository ?? null, true);
+  const serve = readServeRecord(serveRecordPath(root));
+  if (serve) push(serve.commit, serve.at);
+  entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const seen = new Set<string>();
+  return entries.filter(entry => seen.has(entry.commit) ? false : (seen.add(entry.commit), true));
+}
+
+/** The control plane's own update record, beside deploy.json (commit, check/update times, last failure, pass status). */
+export interface ControlPlaneRecord {
+  commit: string | null;
+  checkedAt: string | null;
+  updatedAt: string | null;
+  verified: string | null;
+  verifiedSeenAt: string | null;
+  failedStep: string | null;
+  failedReason: string | null;
+  failedAt: string | null;
+  waiting?: { tip: string; reason: string; since: string } | null;
+  retried?: string | null;
+  lastPassAt?: string | null;
+  lastPassOutcome?: string | null;
+  at: string;
+}
+export const controlPlaneRecordPath = (root: string) => join(stateDirectory(root), 'control-plane.json');
+export const readControlPlaneRecord = (file: string): ControlPlaneRecord | null => readJsonRecord<ControlPlaneRecord>(file);
+export const writeControlPlaneRecord = (file: string, record: Omit<Partial<ControlPlaneRecord>, 'at'>) => writeJsonRecord(file, record);
+
+async function patchControlPlaneRecord(file: string, fallbackCommit: string | null, entry: Partial<Omit<ControlPlaneRecord, 'at'>>) {
+  const current = readControlPlaneRecord(file) ?? { commit: fallbackCommit, checkedAt: null, updatedAt: null, verified: null, verifiedSeenAt: null, ...clearedFailure };
+  await writeControlPlaneRecord(file, { ...current, commit: current.commit ?? fallbackCommit, ...entry });
+}
+
+export const controlPlaneRetryMs = 60 * 60_000;
+const deployRetryBackoffMs = [5 * 60_000, 15 * 60_000, 30 * 60_000, controlPlaneRetryMs];
+const controlPlaneStaleAfterMs = 24 * 60 * 60_000;
+export const deployWatchStaleAfterMs = 10 * 60_000;
+export const deployRestartTimeoutMs = 10 * 60_000;
+
+const formatBound = (ms: number) =>
+  ms >= 60_000 && ms % 60_000 === 0 ? `${ms / 60_000}m` : ms >= 1_000 && ms % 1_000 === 0 ? `${ms / 1_000}s` : `${ms}ms`;
+
+/** GY-4332: one plain status line for the deploy watch's last pass time and outcome, calling it stale after 10 minutes. */
+export function deployWatchStatus(record: ControlPlaneRecord | null, now: number): string {
+  const passAt = record?.lastPassAt ?? record?.checkedAt ?? null;
+  if (!passAt) return 'No pass recorded yet';
+  const passMs = parseTime(passAt);
+  const stale = passMs !== null && now - passMs >= deployWatchStaleAfterMs;
+  const age = passMs !== null ? formatAge(passMs, now) : 'unknown';
+  const outcome = record?.lastPassOutcome ?? (record?.commit ? `serving ${short(record.commit)}` : 'checked');
+  return stale ? `Stale: last pass ${age} ago (${passAt}): ${outcome}` : `Last pass ${age} ago (${passAt}): ${outcome}`;
+}
+
+/** Control-plane staleness lines for daily diagnostics (check or unrun verified commit over 24h old). */
+export function controlPlaneStaleLines(record: ControlPlaneRecord | null, now: number): string[] {
+  if (!record) return [];
+  const age = (at: string | null) => { const ms = parseTime(at); return ms === null ? null : now - ms; };
+  const checked = age(record.checkedAt), seen = age(record.verifiedSeenAt);
+  return [
+    ...(checked !== null && checked > controlPlaneStaleAfterMs ? [`the last check for a verified Mainworks commit is ${Math.round(checked / 3_600_000)} hours old (over 24 hours)`] : []),
+    ...(record.verified && record.commit !== record.verified && seen !== null && seen > controlPlaneStaleAfterMs
+      ? [`the control plane still runs ${record.commit ? short(record.commit) : 'no recorded commit'} while the verified commit ${short(record.verified)} was first seen ${Math.round(seen / 3_600_000)} hours ago (over 24 hours)`]
+      : []),
+  ];
+}
+
+/** Master status summary of the control plane's update record. */
+export function controlPlaneSummary(record: ControlPlaneRecord | null, now: number) {
+  if (!record) return null;
+  const trim = (sha: string | null) => sha ? short(sha) : null;
+  return {
+    commit: trim(record.commit), checkedAt: record.checkedAt, updatedAt: record.updatedAt,
+    verified: trim(record.verified), verifiedSeenAt: record.verifiedSeenAt,
+    failedStep: record.failedStep, failedReason: record.failedReason,
+    waiting: record.waiting?.reason ?? null, retried: record.retried ?? null,
+    stale: controlPlaneStaleLines(record, now),
+  };
+}
+
+/** One attention line when the control plane's last update failed. */
+export function controlPlaneUpdateAttention(record: Pick<ControlPlaneRecord, 'commit' | 'verified' | 'failedStep' | 'failedReason'> | null) {
+  if (!record?.failedStep) return [];
+  const build = record.verified ? short(record.verified) : 'the new build';
+  const running = record.commit ? `, still running ${short(record.commit)}` : '';
+  const reason = record.failedReason ? `: ${record.failedReason.split('\n')[0]!.slice(0, 200)}` : '';
+  return [{
+    subject: 'control plane update',
+    text: `Control-plane update to ${build} failed at ${record.failedStep}${running}${reason}`,
+    next: 'The deploy watch retries automatically; inspect the deploy unit journal if it repeats',
+  }];
+}
+
+const quietUpdateMs = 60 * 60_000, forcedUpdateMs = 4 * 60 * 60_000;
+export const updateNowPath = (root: string) => join(stateDirectory(root), 'update-now');
+
+/** Why an install following Mainworks's verified builds waits before taking `tip`, or null to take it now. */
+export async function updateWait(tip: string, previous: string | null, ports: Pick<DeployWatchPorts, 'busy' | 'hotfix'>, control: ControlPlaneRecord | null, nowFile: string): Promise<ControlPlaneRecord['waiting']> {
+  if (existsSync(nowFile)) { await rm(nowFile, { force: true }); return null; }
+  if (previous && await ports.hotfix?.(previous, tip).catch(() => false)) return null;
+  const now = Date.now(), since = control?.waiting?.since ?? new Date(now).toISOString();
+  const last = parseTime(control?.updatedAt);
+  if (now - (last ?? Date.parse(since)) >= forcedUpdateMs) return null;
+  const recent = last !== null && now - last < quietUpdateMs;
+  const busy = await ports.busy?.().catch(() => null) ?? null;
+  if (!busy && !recent) return null;
+  const why = [busy, last !== null ? `last update ${Math.floor((now - last) / 60_000)} minutes ago` : null].filter(Boolean).join(', ');
+  return { tip, since, reason: `update to ${short(tip)} waits: ${why}` };
+}
+
+const settleWaitMs = 30 * 60_000;
+/** Why a deploy of a gate-verified tip waits for work the restart would kill (a product review's build, a trial, a verification), or null; never past 30 minutes. */
+export async function settleWait(tip: string, ports: Pick<DeployWatchPorts, 'settling'>, control: ControlPlaneRecord | null, nowFile: string): Promise<ControlPlaneRecord['waiting']> {
+  if (existsSync(nowFile)) { await rm(nowFile, { force: true }); return null; }
+  const since = control?.waiting?.since ?? new Date().toISOString();
+  if (Date.now() - Date.parse(since) >= settleWaitMs) return null;
+  const settling = await ports.settling?.().catch(() => null) ?? null;
+  return settling ? { tip, since, reason: `update to ${short(tip)} waits up to 30 minutes: ${settling}` } : null;
+}
+
+/**
+ * GY-5148: the work a deploy watch still passing holds a verified tip for, as the Overview's release line states it:
+ * `Deploy of <sha> waits for <holder>, up to 30 min`. Null when no settling wait stands (another wait follows another
+ * rule), or the watch stopped passing 10 minutes ago: its wait may be long over.
+ */
+export function deployWaitLine(record: ControlPlaneRecord | null, now: number): string | null {
+  const passed = parseTime(record?.lastPassAt ?? null);
+  const wait = record?.waiting?.reason ? /^update to ([0-9a-f]{12}) waits up to 30 minutes: (.+)$/.exec(record.waiting.reason) : null;
+  if (!wait || passed === null || now - passed >= deployWatchStaleAfterMs) return null;
+  return `Deploy of ${wait[1]} waits for ${wait[2]!.replace(/ is running$/, '').replace(/ is being launched$/, ' being launched')}, up to 30 min`;
+}
+
+export interface DeployWatchPorts {
+  fetch(): Promise<string>;
+  verifiedUpstream?(): Promise<string | null>;
+  busy?(): Promise<string | null>;
+  /** Loop or control-plane work a restart would kill, or null; a gate-verified tip waits for it. */
+  settling?(): Promise<string | null>;
+  hotfix?(from: string, to: string): Promise<boolean>;
+  head(): Promise<string>;
+  checkout(commit: string): Promise<void>;
+  build(commit: string): Promise<void>;
+  restart(commit: string, options?: { noCache?: boolean; signal?: AbortSignal; onOutput?: (chunk: string) => void }): Promise<void>;
+  /** GY-4388: true when `restart` acquires and releases `imageLock` around image work itself. */
+  managesImageLock?: boolean;
+  health(commit: string): Promise<void>;
+  serves?(commit: string): Promise<boolean>;
+  contains?(ancestor: string, commit: string): Promise<boolean>;
+  pin(commit: string): Promise<void>;
+  prune(keep: string[]): Promise<void>;
+  schema(commit: string): Promise<number | null>;
+  database(): Promise<number | null>;
+  stoppedPlane?: StoppedPlanePorts;
+  lockFile?: string;
+  waitForLock?: boolean;
+  install?: string;
+  retryBackoffMs?: readonly number[];
+  restartTimeoutMs?: number;
+}
+
+export interface StoppedPlanePorts {
+  health(): Promise<void>;
+  up(): Promise<string>;
+  recreate(): Promise<string>;
+}
+
+const networkMissing = (text: string) =>
+  /\bnetwork\b[^\n]*?\b(?:not found|needs to be (?:recreated|removed)|was found but has incorrect label)\b/i.test(text);
+
+export const stoppedPlaneAttempts = 3;
+const stoppedPlaneRetryMs = 5_000;
+const stoppedPlaneHealthMs = 30_000;
+
+/** One-shot or polled health probe: returns true when healthy within `timeoutMs`, or throws on timeout when `throwOnFail` is set. */
+async function probeHealth(check: () => Promise<unknown>, timeoutMs = 0, throwOnFail = false): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try { await check(); return true; } catch (error) {
+      if (Date.now() >= deadline) {
+        if (throwOnFail) throw error;
+        return false;
+      }
+      await delay(1_000);
+    }
+  }
+}
+
+/** Brings a stopped control plane back without a new commit, recreating on missing Docker network. */
+async function recoverStoppedPlane(record: DeployRecord, ports: StoppedPlanePorts, write: (entry: Omit<DeployRecord, 'at' | 'repository'>) => Promise<void>, emit: (line: string) => void): Promise<void> {
+  if (await probeHealth(ports.health)) return;
+  const tip = record.tip!;
+  let reason = 'unknown failure';
+  for (let attempt = 1; attempt <= stoppedPlaneAttempts; attempt++) {
+    try {
+      emit(`/healthz fails for the serving ${short(tip)}; bringing the stack up (attempt ${attempt} of ${stoppedPlaneAttempts})`);
+      try { await ports.up(); } catch (error) {
+        const text = message(error);
+        if (!networkMissing(text)) throw error;
+        emit(`the stack's Docker network is gone; recreating the containers: ${text}`);
+        await ports.recreate();
+      }
+      await probeHealth(ports.health, stoppedPlaneHealthMs, true);
+      await write({ tip, failed: null, reason: null, verified: record.verified });
+      emit(`the stack is up again at ${short(tip)}`);
+      return;
+    } catch (error) { reason = message(error); }
+    if (attempt < stoppedPlaneAttempts) await delay(stoppedPlaneRetryMs * 2 ** (attempt - 1));
+  }
+  const plain = `the stopped control plane was not brought back up at ${short(tip)} in ${stoppedPlaneAttempts} attempts: ${reason}`;
+  await write({ tip, failed: tip, reason: plain, verified: record.verified });
+  emit(plain);
+}
+
+const steps = ['build', 'restart', 'health', 'checkout', 'pin'] as const;
+const rollbackAttempts = 5;
+type DeployOutcome = 'unchanged' | 'deployed' | 'rolled-back' | 'kept' | 'restoring';
+
+/** One deploy pass under the deploy lock: fetch, adopt verified commits, and roll back or keep on failure. */
+export async function deployOnce(file: string, ports: DeployWatchPorts, log: (line: string) => void = line => console.error(line), owner: string | null = null): Promise<DeployOutcome> {
+  const lock = ports.lockFile ?? join(dirname(file), 'deploy.lock');
+  if (ports.waitForLock) { while (!await takeLock(lock)) await delay(1000); }
+  else if (!await takeLock(lock)) { say(log, `another deploy holds ${lock}; skipping this round`); return 'unchanged'; }
+  try { return await deployPass(file, ports, log, owner); } finally { await rm(lock, { force: true }); }
+}
+
+async function deployPass(file: string, ports: DeployWatchPorts, log: (line: string) => void, owner: string | null): Promise<DeployOutcome> {
+  const emit = (line: string) => say(log, line);
+  const fetched = await ports.fetch();
+  const verified = servedVerified(join(dirname(file), 'main-gate.json'), owner);
+  const followsUpstream = !verified && !!ports.verifiedUpstream && sameRepo(owner, mainworksRepository);
+  const upstream = followsUpstream ? await ports.verifiedUpstream!() : null;
+  const gated = verified ?? upstream;
+  const tip = verified ?? (followsUpstream ? upstream : fetched) as string | null;
+  const controlFile = controlPlaneRecordPath(dirname(dirname(file)));
+  let stored = readDeployRecord(file), retries = 0;
+  if (stored?.failed === tip && !stored.restore) {
+    const backoff = ports.retryBackoffMs ?? deployRetryBackoffMs;
+    const failedAt = readControlPlaneRecord(controlFile)?.failedAt ?? stored.at;
+    if (Date.now() - Date.parse(failedAt) >= backoff[Math.min(stored.retries ?? 0, backoff.length - 1)]!) {
+      retries = (stored.retries ?? 0) + 1;
+      stored = { ...stored, failed: null };
+    }
+  }
+  const record = stored ?? { tip: await ports.head(), failed: null, reason: null, at: '' };
+  const previous = record.restore ?? record.tip;
+  const write = (entry: Omit<DeployRecord, 'at' | 'repository'>) =>
+    writeDeployRecord(file, { ...entry, ...(retries && entry.failed === tip ? { retries } : {}), repository: owner });
+  const noteControl = (entry: Partial<Omit<ControlPlaneRecord, 'at'>>) => patchControlPlaneRecord(controlFile, previous, entry);
+  const finish = async <R extends DeployOutcome>(
+    result: R,
+    outcome: string,
+    opts: { logLine?: string | null; control?: Partial<Omit<ControlPlaneRecord, 'at'>>; deploy?: Omit<DeployRecord, 'at' | 'repository'>; deployFirst?: boolean } = {},
+  ): Promise<R> => {
+    const line = opts.logLine === undefined ? outcome : opts.logLine;
+    if (line !== null) emit(line);
+    if (opts.deploy && opts.deployFirst) await write(opts.deploy);
+    await noteControl({ ...opts.control, lastPassAt: nowIso(), lastPassOutcome: outcome.slice(0, 500) });
+    // GY-4049: update control-plane.json before deploy.json when publishing a served tip.
+    if (opts.deploy && !opts.deployFirst) await write(opts.deploy);
+    return result;
+  };
+  const publishServed = <R extends DeployOutcome>(result: R, outcome: string, logLine: string, extraControl?: Partial<Omit<ControlPlaneRecord, 'at'>>) =>
+    finish(result, outcome, { logLine, control: { commit: tip!, ...clearedFailure, ...extraControl }, deploy: { tip: tip!, failed: null, reason: null, verified: gated === tip } });
+
+  let retried: string | null = null;
+  const restartStep = async (commit: string) => {
+    const timeoutMs = ports.restartTimeoutMs ?? deployRestartTimeoutMs;
+    const deadline = Date.now() + timeoutMs;
+    const controller = new AbortController();
+    let lastOutput = '', waitingForLock = false;
+    const setWaiting = (reason: string | null) => {
+      waitingForLock = !!reason;
+      if (reason) emit(`${reason[0]!.toLowerCase()}${reason.slice(1)}`);
+      return noteControl({ waiting: reason ? { tip: commit, reason, since: nowIso() } : null });
+    };
+    const onOutput = (chunk: string) => {
+      for (const line of chunk.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        lastOutput = trimmed.slice(0, 200);
+        if (!ports.managesImageLock) continue;
+        if (/^Waits for .+ to finish$/.test(trimmed)) void setWaiting(trimmed);
+        else if (waitingForLock) void setWaiting(null);
+      }
+    };
+    const attempt = async (noCache: boolean) => {
+      const runBounded = async () => {
+        const work = Promise.resolve().then(() => ports.restart(commit, { noCache, signal: controller.signal, onOutput }));
+        work.catch(() => {}); // Prevent unhandled rejection if timeout wins and aborted work rejects later.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            work,
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => {
+                controller.abort();
+                reject(Object.assign(new Error(`timed out after ${formatBound(timeoutMs)}${lastOutput ? `; last output: ${lastOutput}` : '; no output'}`), { timedOut: true }));
+              }, Math.max(1, deadline - Date.now()));
+              timer.unref?.();
+            }),
+          ]);
+        } finally { clearTimeout(timer); }
+      };
+      if (ports.managesImageLock) {
+        try { await runBounded(); } finally { if (waitingForLock) await setWaiting(null); }
+      } else {
+        await withHostLock(imageLock, async () => { await setWaiting(null); await runBounded(); }, {
+          holder: `${ports.install ?? owner ?? 'another install'}'s image build`,
+          onWait: holder => setWaiting(`Waits for ${holder} to finish`),
+          beside: besideWarmImageSend,
+        }).finally(() => setWaiting(null));
+      }
+    };
+    try { await attempt(false); } catch (error) {
+      const text = message(error);
+      if ((error as { timedOut?: boolean }).timedOut || !/lease does not exist|failed to ingest/i.test(text)) throw error;
+      const failure = /lease does not exist/i.test(text) ? 'lease' : 'ingest';
+      const blob = text.match(/sha256:[a-f0-9]{64}/i)?.[0];
+      retried = `The image build of ${short(commit)} was retried once without build cache after a BuildKit ${failure} error${blob ? ` on blob ${blob}` : ''}`;
+      emit(`${retried}; retrying: ${text}`);
+      await noteControl({ retried });
+      await attempt(true);
+    }
+  };
+
+  const run = (commit: string) => withHeavyJob(`deploy ${short(commit)}`, async () => {
+    for (const step of steps) {
+      emit(`${step} ${short(commit)}`);
+      try { await (step === 'restart' ? restartStep(commit) : ports[step](commit)); } catch (error) {
+        if (step === 'restart' && await probeHealth(() => ports.health(commit))) {
+          emit(`restart failed but ${short(commit)} already serves healthy: ${message(error)}`);
+          continue;
+        }
+        throw Object.assign(new Error(`${step} failed: ${message(error)}`), { step, ...((error as { timedOut?: boolean })?.timedOut ? { timedOut: true } : {}) });
+      }
+    }
+  }, { reserved: 'deploy', step: 'deploy' });
+
+  const restore = async (prev: string, failed: string, reason: string, attempts: number, control?: Partial<Omit<ControlPlaneRecord, 'at'>>) => {
+    try { await run(prev); } catch (error) {
+      return finish('restoring', `rollback to ${short(prev)} failed (attempt ${attempts})`, {
+        logLine: `the rollback to ${short(prev)} failed (attempt ${attempts}): ${message(error)}`,
+        control,
+        deploy: { tip: null, failed, restore: prev, attempts, reason: `${reason}; the rollback to ${short(prev)} failed (attempt ${attempts} of ${rollbackAttempts}): ${message(error)}` },
+        deployFirst: true,
+      });
+    }
+    return finish('rolled-back', `rolled back to ${short(prev)}`, { control, deploy: { tip: prev, failed, reason }, deployFirst: true });
+  };
+
+  {
+    const current = readControlPlaneRecord(controlFile);
+    await noteControl({ checkedAt: nowIso(), verified: gated, verifiedSeenAt: current?.verified !== gated && gated ? nowIso() : current?.verifiedSeenAt ?? null });
+  }
+  if (tip === null) return finish('unchanged', previous ? `nothing newer than ${short(previous)} is verified` : 'no verified commit yet');
+  if (record.restore && tip === record.failed) {
+    const attempts = (record.attempts ?? 0) + 1;
+    return attempts > rollbackAttempts
+      ? finish('unchanged', `rollback to ${short(record.restore)} exhausted; waiting for a commit newer than ${short(tip)}`)
+      : restore(record.restore, tip, record.reason ?? '', attempts);
+  }
+  if (gated && previous && tip !== previous && ports.contains && !(await ports.contains(previous, tip).catch(() => false))) {
+    const outcome = `nothing newer than ${short(previous)} is verified`;
+    return finish('unchanged', outcome, { logLine: `${outcome} (verified ${short(tip)} is not ahead)` });
+  }
+  if (tip === previous || tip === record.failed) {
+    if (stored && stored.tip === tip && (stored.repository ?? null) !== owner) await write({ tip, failed: stored.failed, reason: stored.reason, restore: stored.restore, attempts: stored.attempts });
+    if (ports.stoppedPlane && record.tip && !record.restore) await recoverStoppedPlane(record, ports.stoppedPlane, write, emit);
+    return finish('unchanged', tip === previous ? `nothing newer than ${short(previous)} is verified` : `waiting to retry failed ${short(tip)}`);
+  }
+  if (followsUpstream || verified) {
+    const control = readControlPlaneRecord(controlFile), nowFile = updateNowPath(dirname(dirname(file)));
+    const waiting = followsUpstream ? await updateWait(tip, previous, ports, control, nowFile) : await settleWait(tip, ports, control, nowFile);
+    if (waiting) return finish('unchanged', waiting.reason, { control: { waiting } });
+    if (control?.waiting) await noteControl({ waiting: null });
+  }
+  if (await ports.serves?.(tip).catch(() => false)) {
+    await ports.checkout(tip);
+    await ports.pin(tip);
+    return publishServed('unchanged', `already serving ${short(tip)}`, `${short(tip)} already serves healthy; recorded as serving`);
+  }
+  const before = await ports.database().catch(() => null);
+  try {
+    await run(tip);
+    await publishServed('deployed', `deployed ${short(tip)}`, `serving ${short(tip)}`, { updatedAt: nowIso(), retried });
+  } catch (error) {
+    const reason = message(error), step = (error as { step?: string }).step;
+    const failedPatch = { failedStep: step ?? null, failedReason: reason.slice(0, 2000), failedAt: nowIso() };
+    const failRollback = (outcome: string, logLine: string, served: string | null) =>
+      finish('rolled-back', outcome, { logLine, control: failedPatch, deploy: { tip: served, failed: tip, reason }, deployFirst: true });
+    const keepPrevious = (label: string) => {
+      const outcome = `${label} of ${short(tip)} failed; keeping ${short(previous!)}`;
+      return failRollback(outcome, `${outcome}: ${reason}`, previous);
+    };
+    if (!previous) { const outcome = `deploy of ${short(tip)} failed: ${reason.slice(0, 200)}`; return failRollback(outcome, outcome, null); }
+    if (step === 'build') return keepPrevious('build');
+    const [after, supported, migrates] = await Promise.all([ports.database().catch(() => null), ports.schema(previous).catch(() => null), ports.schema(tip).catch(() => null)]);
+    const ceiling = supported ?? before, reached = after ?? migrates;
+    if (ceiling === null || reached === null || reached > ceiling) {
+      const why = after !== null && before !== null && after > before
+        ? `it migrated the database from generation ${before} to ${after}`
+        : `the database may be at generation ${reached ?? 'unknown'}, past the ${ceiling ?? 'unknown'} the previous tip supports`;
+      emit(`${short(tip)} ${reason}; kept: ${why}, which the previous tip would refuse`);
+      await ports.pin(tip).catch(failed => emit(`the pin of ${short(tip)} failed: ${message(failed)}`));
+      await ports.checkout(tip).catch(failed => emit(`the checkout of ${short(tip)} failed: ${message(failed)}`));
+      const keptReason = `${reason}; kept because ${why}`, at = nowIso();
+      return finish('kept', `kept ${short(tip)} after ${step ?? 'deploy'} failed`, {
+        logLine: null,
+        control: { commit: tip, updatedAt: at, failedStep: step ?? null, failedReason: keptReason.slice(0, 2000), failedAt: at },
+        deploy: { tip, failed: null, reason: keptReason },
+      });
+    }
+    if (step === 'restart' && (error as { timedOut?: boolean }).timedOut && await probeHealth(() => ports.health(previous))) return keepPrevious('restart');
+    emit(`${short(tip)} ${reason}; rolling back to ${short(previous)}`);
+    return restore(previous, tip, reason, 1, failedPatch);
+  }
+  await ports.prune(previous ? [tip, previous] : [tip]).catch(error => emit(`the image prune after ${short(tip)} failed: ${message(error)}`));
+  return 'deployed';
+}
+
+/** `upgrade --watch`: runs passes at `intervalMs`, logging startup release and recording failed passes. */
+export async function watchMain(file: string, ports: DeployWatchPorts, options: { intervalMs: number; once?: boolean; signal?: AbortSignal; log?: (line: string) => void; repository?: string | null; handover?: (tip: string) => Promise<void>; release?: string | null }) {
+  const log = options.log ?? (line => console.error(line));
+  say(log, `deploy watch started (release ${options.release ? short(options.release) : 'unknown'})`);
+  const controlFile = controlPlaneRecordPath(dirname(dirname(file)));
+  for (;;) {
+    let served: DeployOutcome | undefined;
+    try { served = await deployOnce(file, ports, log, options.repository ?? null); } catch (error) {
+      const reason = message(error);
+      say(log, `the pass failed and runs again: ${reason}`);
+      await patchControlPlaneRecord(controlFile, readDeployRecord(file)?.tip ?? null, { lastPassAt: nowIso(), lastPassOutcome: `pass failed: ${reason.slice(0, 200)}` }).catch(() => {});
+    }
+    if ((served === 'deployed' || served === 'kept') && options.handover) await options.handover(readDeployRecord(file)?.tip ?? '');
+    if (options.once || options.signal?.aborted) return;
+    try { await delay(options.intervalMs, undefined, { signal: options.signal }); } catch { return; }
+  }
+}
+
+/** Release handover: after serving a new tip, repoint the launcher and exit so restart loads the new code. */
+export const releaseHandover = (running: () => string | null, stop: () => void, repoint: () => Promise<string | null> = async () => null, log: (line: string) => void = line => console.error(line)) => {
+  let reported: string | null = null;
+  return async (tip: string) => {
+    if (!tip || running() === tip) return;
+    const refused = await repoint();
+    if (refused) {
+      if (reported !== tip) say(log, `the watch stays on ${running()?.slice(0, 12) ?? 'its release'} and does not hand over to ${short(tip)}: ${refused}`);
+      reported = tip;
+      return;
+    }
+    stop();
+    throw Object.assign(new Error(`[mainworks-deploy] the watch hands itself over to ${short(tip)}: it serves code this process is not running, and the restart loads it`), { releaseHandover: true });
+  };
+};

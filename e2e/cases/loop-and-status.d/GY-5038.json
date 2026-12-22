@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "flow splits merged items by recorded unchanged-base failures (GY-5038)",
+  "run": "test ! -e tests/flow-unchanged-base-split.test.ts || node --import tsx tests/helpers/run-tests.ts tests/flow-unchanged-base-split.test.ts",
+  "timeoutSeconds": 300
+}

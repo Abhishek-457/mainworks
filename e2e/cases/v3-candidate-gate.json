@@ -1,0 +1,16 @@
+{
+  "id": "v3-candidate-gate",
+  "title": "Carry the Mainworks release cases into V3 candidate validation",
+  "description": "Create a verified Git revision and a web change. Inspect the request at the trial boundary and reject incomplete or failing case results.",
+  "target": "any",
+  "required": false,
+  "tags": ["deployment", "regression"],
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Exercise the V3 candidate adapter with a disposable Git repository",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/v3-candidate-gate.test.ts",
+      "timeoutSeconds": 120
+    }
+  ]
+}

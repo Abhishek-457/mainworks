@@ -1,0 +1,22 @@
+{
+  "id": "agents-available-on-machine",
+  "title": "Every install shows the agent accounts logged in on its machine under Available on this machine, and Add registers one",
+  "description": "Two installs share a machine four Claude accounts are logged in on; one holds all four and the other one. The second's executor reports the machine, its Agents page lists the other three under Available on this machine with their runtime and login state, nothing is added by itself, and Add registers one with its login home. A home never reported, a login logged out since and a viewer are refused, and removing the account offers the login again.",
+  "tags": ["ui", "api", "fleet"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a second install on a machine with four Claude logins lists the three it lacks and Add registers one (API + SSR)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/agents-available-on-machine.test.ts",
+      "timeoutSeconds": 180
+    },
+    {
+      "kind": "command",
+      "name": "the second install's Agents page lists the three other accounts and Add registers one in the browser at 1280 and 390 px",
+      "run": "npm run test:browser -- browser-tests/agents-available-on-machine.spec.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

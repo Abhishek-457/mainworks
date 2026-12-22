@@ -1,0 +1,14 @@
+{
+  "id": "official-verified-ref-publication",
+  "title": "The verified ref reaches every install from either official repository name and is caught up when missing",
+  "description": "Runs the batch gate step over real temporary Git remotes through the merge writer's own publication and readback ports: the verified commit is pushed to refs/mainworks/verified for cryptob1/mainworks and for the repository's original name, never for a fork or another repository; a record that believes it published and a release tag recorded complete still catch a missing ref up; the remote is read back and a newer ref is never moved backward; a refused push is reported and retried; main's unverified tip is never published; the original ref is never advanced; and the guides name the exact-ref readback command and the transition off the original ref.",
+  "tags": ["deployment", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Publish, read back and catch up refs/mainworks/verified for both official repository names",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/official-verified-ref-publication.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

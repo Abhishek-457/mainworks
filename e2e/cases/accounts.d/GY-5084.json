@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "confined Muse launches disable Muse inner bubblewrap (GY-5084), a reclaimed borrowed share continues on the Lead (GY-5225), and oversized remote stderr or work bundles never crash the session wrapper (GY-5249)",
+  "run": "test ! -e tests/live-lease-exit-cause-fixed.test.ts || node --import tsx tests/helpers/run-tests.ts tests/live-lease-exit-cause-fixed.test.ts tests/borrowed-session-yield-keeps-attempt.test.ts tests/remote-session-stderr-bound.test.ts",
+  "timeoutSeconds": 480
+}

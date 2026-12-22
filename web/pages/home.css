@@ -1,0 +1,75 @@
+.home-columns{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:28px;align-items:start}.home-columns>aside .graph-section{padding:14px}.shipped-recently li{padding:6px 0}
+@media(max-width:1000px){.home-columns{grid-template-columns:1fr}}
+.home-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
+.home-summary-card{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius);background:var(--raised)}
+.home-summary-card p{margin:0;font-size:var(--type-small);color:var(--text-2)}
+@media(max-width:650px){.home-summary-grid{grid-template-columns:1fr}}
+/* GY-3671: Home's since you last looked, active goals and the box to the Lead. */
+.since-looked ul{margin:var(--space-2) 0 0;padding-left:18px}.since-looked li{overflow-wrap:anywhere}.goals ul{margin:0;padding-left:20px}.goals li{overflow-wrap:anywhere}
+.tell-lead label{display:block;font-weight:600;margin-bottom:6px}.tell-lead-row{display:flex;gap:var(--space-2);align-items:flex-end}.tell-lead textarea{flex:1;min-width:0}
+/* GY-4066: Home's day-one checklist. One column at every width; its lines wrap, never widening the page. */
+.first-time ol{margin:0;padding-left:22px;display:grid;gap:var(--space-2);font-size:var(--type-body);line-height:1.65;color:var(--text-2)}
+.first-time li,.first-time p{overflow-wrap:anywhere}.first-time p{margin:0}.first-time>button{align-self:flex-start}
+/* Factory health diagnostics, retained behind Overview Details. */
+.home-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}
+.kpi-tile{gap:4px;padding:12px 14px;min-width:0}
+.kpi-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3)}
+.kpi-value{font-size:19px;font-weight:600;line-height:1.25;color:var(--text);overflow-wrap:anywhere}
+.kpi-sub{font-size:var(--type-small);color:var(--text-2);overflow-wrap:anywhere}
+.compact-btn{align-self:flex-start;flex-shrink:0;width:auto;padding:7px 12px;font-size:var(--type-small)}
+@media(max-width:960px){.home-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.home-kpis{grid-template-columns:1fr}}
+.state-moving{color:var(--shipped)}.state-idle{color:var(--text-2)}.state-slowed{color:var(--needs-you)}.state-stopped{color:var(--blocked)}
+.incidents{display:grid;gap:var(--space-2)}
+.incident{flex-direction:row;align-items:center;justify-content:space-between;gap:var(--space-3);padding:10px 14px}
+.incident-copy{min-width:0;flex:1}
+.incident p{margin:0 0 4px;overflow-wrap:anywhere}.incident p:last-child{margin-bottom:0}.incident-broke{font-size:var(--type-sentence);font-weight:600}
+.incident-action{align-self:flex-start;flex-shrink:0;width:auto;padding:7px 12px;font-size:var(--type-small);background:var(--raised);color:var(--text);border:1px solid var(--border)}
+.incident-action:hover{border-color:var(--text-2)}
+@media(max-width:650px){.incident{flex-direction:column;align-items:flex-start}}
+/* Overview mirrors the owner handoff: five stations, decisions, goals, then details. */
+.overview-console { width: 100%; max-width: 1040px; min-width: 0; }
+.overview-console .page-heading { margin: 14px 0 16px; }
+.overview-console .page-fact:empty { display: none; }
+/* GY-5303: goal velocity in the page's largest type, a figure card rather than a bar; GY-5362: the page's title leads and the strip follows it. */
+/* GY-5355: live speed (merges an hour over 6 hours) sits beside planned progress, each figure its own column; on a phone the columns stack. */
+.overview-velocity { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 32px; width: fit-content; max-width: 100%; padding: 14px 16px; text-align: left; background: var(--surface); color: var(--text-2); border-color: var(--border); font-weight: 500; overflow-wrap: anywhere; }
+.overview-velocity-figure { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.overview-velocity-headline { color: var(--text); font-size: 18px; overflow-wrap: anywhere; }
+.overview-velocity [data-velocity-trend] { color: var(--text); }
+.overview-velocity [data-velocity-age] { flex-basis: 100%; font-size: 12px; }
+.overview-velocity strong { font-size: 56px; line-height: 1; margin-right: 8px; color: var(--text); }
+@media (max-width: 575px) { .overview-velocity strong { font-size: 44px; } }
+.overview-outcomes { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.overview-outcomes [data-past] { color: var(--danger); font-weight: 600; }
+.overview-row { background: var(--surface); color: var(--text); border-color: var(--border); font-weight: 500; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; margin: 5px 0; padding: 10px 12px; }
+.overview-row > span { min-width: 0; overflow-wrap: anywhere; }
+.overview-row > span:last-child { color: var(--text-2); font-size: 12px; flex-shrink: 0; max-width: 50%; text-align: right; }
+.overview-alert { background: color-mix(in srgb, var(--blocked) 15%, var(--surface)); color: var(--blocked); }
+.overview-stations { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin: 14px 0; }
+.overview-stations button { background: var(--surface); color: var(--text); border-color: var(--border); text-align: left; padding: 10px; min-width: 0; overflow-wrap: anywhere; }
+.overview-stations strong { display: block; font-size: clamp(18px, 3vw, 24px); }
+.overview-goals h2 { font-size: 14px; margin: 18px 0 8px; }
+.overview-goals .track { display: block; height: 4px; margin-top: 6px; background: var(--border); border-radius: 5px; overflow: hidden; }
+.overview-goals .track b { display: block; height: 100%; background: var(--accent); }
+.overview-more { margin-top: 12px; }
+.overview-goals .overview-row > span:first-child { flex: 1; }
+.overview-detail-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.overview-detail-links button { background: var(--surface); color: var(--text); border-color: var(--border); font-weight: 500; }
+.overview-detail-links button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.overview-details { display: flex; flex-direction: column; gap: var(--space-3); border-top: 1px solid var(--border); padding-top: var(--space-3); overflow-wrap: anywhere; }
+.overview-details .facts, .overview-details p { margin: 0; }
+.overview-details .since-looked, .overview-details .tell-lead { padding: 0; border: 0; background: transparent; }
+.overview-details h2 { display: flex; gap: 12px; align-items: center; margin: 0; }
+.overview-details-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.overview-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.overview-actions button + button { background: var(--surface); color: var(--text); border-color: var(--border); font-weight: 500; }
+.overview-items { list-style: none; padding: 0; margin: 0; }
+@media (max-width: 575px) {
+  .overview-stations { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .overview-stations button { font-size: 12px; }
+  .overview-row { padding: 9px; gap: 8px; }
+}
+
+.overview-console [data-host-action] { padding: var(--space-3); }
+.overview-console [hidden] { display: none !important; }

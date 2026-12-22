@@ -1,0 +1,16 @@
+{
+  "id": "codex-account-check",
+  "title": "A codex account borrows its Builder login handover so its usage-limit notice holds it until the reset, and a home without auth.json names the login command",
+  "description": "A codex account whose runtime contract names no home variable still reads the account's own login through the same handover a Builder launch uses. Its provider usage-limit notice holds the account until the reset it names, with the notice as the reason and never 'broken' or '401 Missing bearer'; the check at that reset makes it available again. A codex home with no auth.json stays broken and names the command that signs it in.",
+  "tags": ["accounts", "quota", "login-home"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "codex live check borrows the Builder login handover, holds on its usage notice, and returns at the reset",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/codex-account-check.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

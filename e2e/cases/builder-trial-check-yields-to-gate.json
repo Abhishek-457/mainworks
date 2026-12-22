@@ -1,0 +1,19 @@
+{
+  "id": "builder-trial-check-yields-to-gate",
+  "title": "Builder trial checks yield to the release check, except a priority-0 item's, and count under trialCap",
+  "description": "Proves that while a batch-gate run is in flight builder trial checks leave half of each machine free, a waiting gate takes the next freed slot ahead of a queued builder check on a one-slot machine, and with trialCap=1 and a merge trial running a builder check waits and tells its Builder in one line (GY-4952); while the release check holds its first claim on trial slots, a priority-0 item's `check trial` starts on the next free slot without waiting for it, where a priority-2 item's still waits and is told so in one line (GY-5591). A check that waits for a slot longer than the run limit keeps waiting, passes once a slot frees and its head submits; one run past the limit still times out (GY-5794).",
+  "tags": ["trial", "cli"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Verify builder trial checks yield to the batch gate and respect trialCap, a priority-0 item's going ahead",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/builder-trial-check-yields-to-gate.test.ts",
+    "timeoutSeconds": 300
+  }, {
+    "kind": "command",
+    "name": "With every build machine slot held past the scaled limit, a Builder's check trial passes once a slot frees and complete submits; one run past the limit still times out (GY-5794)",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/verification-timeout-counts-from-start.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

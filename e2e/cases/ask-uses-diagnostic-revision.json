@@ -1,0 +1,16 @@
+{
+  "id": "ask-uses-diagnostic-revision",
+  "title": "Ask on a diagnostic failure reads the verified commit it names",
+  "description": "In a real Git repository whose verified commit A, workspace branch and caller HEAD differ, `mainworks ask` on a diagnostic failure on main without a candidate exports A locally and through the host coordinator and reports A; a candidate still wins, other items keep the workspace/HEAD fallback, and an unresolvable commit is reported as a failure.",
+  "tags": ["cli", "worker"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "ask exports the diagnostic item's verified commit",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/ask-uses-diagnostic-revision.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

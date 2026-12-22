@@ -1,0 +1,11 @@
+{
+  "id": "launch-refusal-stops-relaunch",
+  "title": "An item refused three times in a row at launch with the same refusal stops relaunching and wakes the Lead once",
+  "description": "GY-5621: against a real control plane and the loop's own cycle, three attempts on one item that each end before their session starts with the same refusal stop its relaunch, block it on that refusal verbatim and wake the Lead once naming the item and the refusal; an unblock, a requirements revision, a rework decision or a newly served release lets it launch again. Different refusals, or an attempt whose session started, never stop it.",
+  "tags": ["dispatch"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "three equal launch refusals stop the relaunch and wake the Lead once; changes and a new release let it launch again; different refusals or a started session never stop it", "run": "node --import tsx tests/helpers/run-tests.ts tests/launch-refusal-stops-relaunch.test.ts", "timeoutSeconds": 300 }
+  ]
+}

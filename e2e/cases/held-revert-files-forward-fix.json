@@ -1,0 +1,11 @@
+{
+  "id": "held-revert-files-forward-fix",
+  "title": "A culprit's revert that does not apply on main's tip files a priority-0 hotfix before the release check holds",
+  "description": "Runs the real release check (the loop's own gate step) over its production ports and a scratch Git remote whose culprit's revert conflicts: it holds only after filing one priority-0 bug titled 'Hotfix: main fails CHECK since GY-N', whose description names the culprit's merge, the failing check and step and the conflicting paths, whose criteria require that check to pass on main, and its hold reason names the filed key (GY-5626 AC-1). A later hold for the same culprit and check on a newer tip files nothing new while that item is open and notes the new tip on it (AC-2).",
+  "tags": ["api", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "the held revert files one hotfix, and a later hold notes the open one", "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:held-revert-files-forward-fix tests/held-revert-forward-fix.test.ts", "timeoutSeconds": 300 }
+  ]
+}

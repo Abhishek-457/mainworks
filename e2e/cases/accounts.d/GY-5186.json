@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a Muse whose shell cannot start under the session confinement is held by its live check, with the shell error, before any item is dispatched to it (GY-5186)",
+  "run": "test ! -e tests/muse-shell-checked-before-dispatch.test.ts || node --import tsx tests/helpers/run-tests.ts tests/muse-shell-checked-before-dispatch.test.ts",
+  "timeoutSeconds": 180
+}

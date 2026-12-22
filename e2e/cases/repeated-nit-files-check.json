@@ -1,0 +1,15 @@
+{
+  "id": "repeated-nit-files-check",
+  "title": "A review nit recorded three times files one automatic-check item and stops once done",
+  "description": "On a real temporary Postgres and control plane, records the same review nit across three items via post-merge review recording and runs the coordination loop: exactly one item is filed to encode the nit as an automatic check, a fourth occurrence files nothing new, and once that item is delivered the nit is no longer recorded in project memory.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "repeated review nit files one check item and stops after delivery",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/repeated-nit-files-check.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

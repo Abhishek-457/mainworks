@@ -1,0 +1,49 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // GY-3964: tests are no entry points, so code only tests use is reported.
+  "entry": [
+    "bin/*.mjs",
+    "scripts/**/*.{mjs,ts}",
+    // Loaded by path through tsImport (scripts/build-publisher.mjs, scripts/mainworks-pull.mjs), which knip does not follow.
+    "src/publish-verified.ts",
+    "src/dispatch/worker-pull.ts",
+    "src/watch.ts",
+    // Built by bin/built-entry.mjs and loaded by bin/mainworks-verify.mjs.
+    "src/verify.ts",
+    // Loaded by path through tsx (scripts/product-review-pages.mjs), which knip does not follow.
+    "src/e2e/realistic-seed.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "web/**/*.{ts,tsx}", "bin/**/*.mjs", "scripts/**/*.{mjs,ts}"],
+  // An export its own file uses is live code; knip reports only an export no file besides its own
+  // uses. Without this it would also list several hundred exports production calls in their own
+  // file that tests import as well, and those cannot be deleted.
+  "ignoreExportsUsedInFile": true,
+  // The exports kept for tests alone, each with its reason. knip's ignore is per file: these
+  // files carry exactly these unused exports today, so nothing else is hidden.
+  "ignoreIssues": {
+    "src/cli/master-status.ts": ["exports", "types"], // GY-5226: the attention helpers re-exported from master-status-attention.ts, where the status tests import them.
+    "src/reviewer.ts": ["exports", "types"], // GY-5227: the ledger and prompt helpers re-exported from reviewer-ledger.ts and reviewer-prompt.ts, where the reviewer tests import them through reviewer.ts.
+    "src/session-watch.ts": ["exports", "types"], // GY-5413: the process-table and renewal-error helpers re-exported from session-process-table.ts and renewal-errors.ts, where the session-watch tests import them through session-watch.ts.
+    "src/host-shim.ts": ["exports"], // GY-5419: hostShimVerbs and shippedShares re-exported from host-shim-script.ts, where the host tests import them through host-shim.ts.
+    "src/up.ts": ["exports"], // GY-5403: the dependency/Herdr and sign-in helpers re-exported from up-deps.ts (and readTailnet), where the up/onboarding tests import them through up.ts.
+    "src/e2e/runner.ts": ["exports"], // GY-5410: the verdict, screenshot and suite helpers re-exported from verdict.ts, where the e2e tests import them through runner.ts.
+    "src/install/index.ts": ["exports"], // GY-5407: the preflight and plan helpers re-exported from plan.ts, where the install tests import them through index.ts.
+    "src/daemon/cycle-merge-writer.ts": ["exports"], // mergeWriterIdle: the idle writer state about 48 test files start from.
+    "src/install/transport.ts": ["exports"], // fakeTransport: the install tests' stand-in for SSH to a host.
+    "src/master/runtimes.ts": ["exports"], // opencodeAuthList, opencodeModels: the real opencode probes tests inject in place of the runner's null probe.
+    "src/merge-writer/executor.ts": ["exports"], // GY-5408: assertionsByFile, crashedProcessLine, firstFailingAssertion, supersededIntentReason and unmovedTipReason, re-exported from failure-reasons.ts, where the merge-writer tests import them through executor.ts; mergeCandidateHold and clearBaseTipCheckCache, tested directly.
+    "src/merge-writer/failure-reasons.ts": ["exports"], // GY-5408: baseFailureReason, moved from executor.ts, where the merge and stall tests import it through executor.ts.
+    "src/merge-writer/trial.ts": ["exports", "types"], // recordedTests: the merge record's bound on failed files, tested directly; GY-5414: trialRef, trialTestGroupSize and the shard-planning helpers re-exported from trial-merge.ts and trial-shard-planning.ts, which only tests import through trial.ts, and the trial merge's two types (TrialGit, TrialMergeResult), which nothing names.
+    "src/merge-writer/trial-environment.ts": ["exports"], // trialConfinement: the trial sandbox wrapper, tested directly and used by the hard-math benchmark.
+    "src/merge-writer/trial-log.ts": ["exports"], // trialHostFaultHost: reads the fetch host back out of a trial-host fault in the trial image tests.
+    "src/model-boundary/project-applications.ts": ["exports"], // setProjectDelivery: pins the delivery config, as setRepositoryPolicy does.
+    "src/model/actions.ts": ["exports"], // claimAction, settleAction: how seven test files set up claimed action rows.
+    "src/model/registry-sessions.ts": ["exports"], // supersededByRequest: the in-memory registry fakes in four tests rely on it.
+    "src/runner/registry.ts": ["exports"], // clearRuns: resets the run registry between tests.
+    "src/server/flow.ts": ["exports"], // forgetFlow: resets the once-a-minute flow cache between tests.
+    "src/store/locked-read.ts": ["exports"], // boundLockedCache: tests eviction without filling the real 20,000-entry cache.
+    "src/deploy-watch.ts": ["types"] // GY-5416: ManagedDeploy and LiveRelease, the readers' return types, re-exported from deploy-serving.ts for callers that name them.
+  },
+  "ignoreBinaries": ["flock", "tailscale", "mise", "bwrap", "sha256sum", "rg", "opencode", "codex", "ffmpeg", "uv"],
+  "ignoreDependencies": ["esbuild", "playwright", "@xterm/xterm"]
+}

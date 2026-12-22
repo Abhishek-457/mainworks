@@ -1,0 +1,16 @@
+{
+  "id": "ui-lead-scroll-top",
+  "title": "Lead terminal scroll checks pass ten consecutive runs without retries",
+  "description": "Run the full scroll-to-top browser workload ten times in sequence: wheel, touch and keyboard at 1280 and 390 px, preserving history position during live output and following output again at the bottom.",
+  "tags": ["dashboard", "master"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Ten consecutive scroll-to-top runs with no retries",
+      "run": "npm run test:browser -- browser-tests/master-page-scroll-top.spec.ts --repeat-each=10 --workers=1 --retries=0",
+      "timeoutSeconds": 2400
+    }
+  ]
+}

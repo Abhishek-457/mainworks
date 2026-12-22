@@ -1,0 +1,1 @@
+{"pin":"tests/e2e-serve-port-taken-pinned.test.ts","why":"A serve whose port another process took before it could bind it starts again on a fresh port, through both local launchers (GY-5141)."}

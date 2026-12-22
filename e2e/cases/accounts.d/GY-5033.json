@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a Builder signed out on a build machine is relaunched on the Lead and that account stays off the host (GY-5033)",
+  "run": "test ! -e tests/exit-one-live-lease-cause-pinned.test.ts || node --import tsx tests/helpers/run-tests.ts tests/exit-one-live-lease-cause-pinned.test.ts",
+  "timeoutSeconds": 120
+}

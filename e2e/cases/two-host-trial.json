@@ -1,0 +1,14 @@
+{
+  "id": "two-host-trial",
+  "title": "A merge trial's test shards run on two hosts and give the one-host verdict",
+  "description": "The hard-math benchmark as a merge trial on two hosts: this machine, and this same machine reached over a real OpenSSH server at 127.0.0.1 whose only key runs mainworks-host-shim with its own host folders. The commit is packed into that host's mirror, the warm image loaded there and the trial launcher run over SSH. Every shard runs on the ready host, the verdict and the oracle-checked answers equal a one-host run, and logs come back. Killing that host's SSH mid-shard re-queues the shard here with no fault, and master status shows the SSH failure as its away reason. Over that key the shim refuses a plain shell command, a read outside the run directory and a run-shard request that asks to mount the root filesystem, before any Docker runs.",
+  "tags": ["trial"],
+  "target": "any",
+  "required": true,
+  "steps": [{
+    "kind": "command",
+    "name": "Run the hard-math trial on one host, then on two, then kill the second mid-shard",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/two-host-trial.test.ts",
+    "timeoutSeconds": 900
+  }]
+}

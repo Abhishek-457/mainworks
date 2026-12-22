@@ -1,0 +1,16 @@
+{
+  "id": "gate-smoke-setting",
+  "title": "An install can turn the smoke case off in its release check while the daily run still covers it",
+  "description": "Runs the real loop over a real temporary Postgres control plane and a scratch bare Git remote with the setting changed through the real lead config: gateSmoke=off leaves e2e:smoke out of the batch gate's case list, runs every other case as before and its outcome says smoke was skipped by the owner setting; unset or on, the gate runs smoke as before; the daily diagnostics still run smoke and file its failing step, a merge that changes a smoke step still runs smoke in its own trial, and the README names the setting in one short paragraph.",
+  "tags": ["master", "deployment"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "gateSmoke=off leaves smoke out of the release check and its outcome says so; unset or on runs smoke; the daily run and a smoke-step merge trial still run it; the README names the setting",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/gate-smoke-setting.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+import { before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { databaseUrl as createDatabaseUrl } from './helpers/postgres.js';
+import { temporaryDirectory } from './helpers/temp-dirs.js';
+import { loopConfigWithToken } from './helpers/loop-fixture.js';
+import { gitRepo } from './helpers/git-repo.js';
+import { api } from './helpers/api.js';
+import { until } from './helpers/until.js';
+import { main } from '../src/server/main.js';
+import { ProductionWatch } from '../src/production-watch.js';
+import { masterStatus } from '../src/cli/master-status.js';
+
+// GY-4001: a master status read while startup initialization runs says the server is starting
+// instead of showing an empty board that reads as a stall.
+
+const token = 'c'.repeat(32);
+const run = async () => '';
+const masterApiFor = (url: string) => async (path: string) => {
+  const { status, body } = await api(url, token, path);
+  if (status < 200 || status >= 300) throw Object.assign(new Error(JSON.stringify(body)), { status });
+  return body;
+};
+
+before(async () => {
+  process.env.DATABASE_URL = await createDatabaseUrl('status-during-startup');
+  process.env.MAINWORKS_PRINCIPALS = JSON.stringify([{ id: 'admin', role: 'admin', token: 'a'.repeat(32) }, { id: 'loop', role: 'coordinator', token }]);
+  process.env.PORT = '0';
+  process.env.HOST = '127.0.0.1';
+  process.env.GITHUB_CI_APP_IDS = '15368';
+});
+
+
+test('integration:status-during-startup — master status says starting with no board before startup completes, and the full board after', async () => {
+  const original = ProductionWatch.prototype.load;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  ProductionWatch.prototype.load = async () => { await pending; };
+  try {
+    const instance = await main({ port: 0 });
+    try {
+      const url = `http://127.0.0.1:${(instance.http.address() as any).port}`;
+      const { root } = await gitRepo({ label: 'status-during-startup-root' });
+      const { config } = await loopConfigWithToken('status-during-startup', { url, repository: 'owner/status-during-startup', hostId: 'coord-a', masterAgentName: 'mainworks-master-startup', run: { worktreeRoot: await temporaryDirectory('status-during-startup-wt') } }, token);
+      const masterApi = masterApiFor(url);
+
+      assert.equal(instance.isReady(), false);
+      const starting = await masterStatus(root, config, masterApi, run) as any;
+      assert.equal(starting.starting, true);
+      assert.equal(starting.items, undefined);
+      assert.equal(starting.workers, undefined);
+      // The loop's coordination read gets no board either, so the empty-board alarm has nothing to judge.
+      const snapshot = await api(url, token, 'work-snapshot?view=coordination');
+      assert.equal(snapshot.status, 503);
+      assert.equal(snapshot.body.starting, true);
+
+      release();
+      await until(() => instance.isReady(), 'server finishes startup', 2_000, 10);
+      assert.equal(instance.isReady(), true);
+      const ready = await masterStatus(root, config, masterApi, run) as any;
+      assert.equal(ready.starting, undefined);
+      assert.ok(Array.isArray(ready.items));
+    } finally { release(); await instance.close(); }
+  } finally { ProductionWatch.prototype.load = original; }
+});
+
+// GY-4065: during a restart, between the old server stopping and the new server listening,
+// /healthz returns nothing and work-snapshot fails with a connection error; master status
+// must still return the starting marker with no items or worker counts, never an empty board.
+test('integration:status-during-restart-starting — master status says starting with no board or worker counts while the server restarts and health returns nothing', async () => {
+  const original = ProductionWatch.prototype.load;
+  const first = await main({ port: 0 });
+  const port = (first.http.address() as any).port as number;
+  const url = `http://127.0.0.1:${port}`;
+  const { root } = await gitRepo({ label: 'status-during-restart-root' });
+  const { config } = await loopConfigWithToken('status-during-restart', { url, repository: 'owner/status-during-restart', hostId: 'coord-a', masterAgentName: 'mainworks-master-restart', run: { worktreeRoot: await temporaryDirectory('status-during-restart-wt') } }, token);
+  const masterApi = masterApiFor(url);
+
+  let release = () => {};
+  let second: Awaited<ReturnType<typeof main>> | null = null;
+  try {
+    await until(() => first.isReady(), 'first server finishes startup', 2_000, 10);
+    assert.equal(first.isReady(), true);
+    const beforeRestart = await masterStatus(root, config, masterApi, run) as any;
+    assert.equal(beforeRestart.starting, undefined);
+    assert.ok(Array.isArray(beforeRestart.items));
+    assert.equal(typeof beforeRestart.workers, 'string');
+
+    // Stop the old server: health now returns nothing (the 23:39Z restart gap before the new server listens).
+    await first.close();
+    await assert.rejects(() => fetch(`${url}/healthz`), 'health returns nothing while the server is down between processes');
+    const whileHealthEmpty = await masterStatus(root, config, masterApi, run) as any;
+    assert.equal(whileHealthEmpty.starting, true);
+    assert.equal(whileHealthEmpty.items, undefined);
+    assert.equal(whileHealthEmpty.workers, undefined);
+
+    // New server binds the port and runs startup initialization before reporting ready.
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    ProductionWatch.prototype.load = async () => { await pending; };
+    second = await main({ port });
+    assert.equal(second.isReady(), false);
+    const whileStarting = await masterStatus(root, config, masterApi, run) as any;
+    assert.equal(whileStarting.starting, true);
+    assert.equal(whileStarting.items, undefined);
+    assert.equal(whileStarting.workers, undefined);
+
+    // Once startup completes, master status returns the board again.
+    release();
+    await until(() => second!.isReady(), 'restarted server finishes startup', 2_000, 10);
+    assert.equal(second.isReady(), true);
+    const afterRestart = await masterStatus(root, config, masterApi, run) as any;
+    assert.equal(afterRestart.starting, undefined);
+    assert.ok(Array.isArray(afterRestart.items));
+    assert.equal(typeof afterRestart.workers, 'string');
+  } finally {
+    release();
+    ProductionWatch.prototype.load = original;
+    await second?.close().catch(() => {});
+    await first.close().catch(() => {});
+  }
+});

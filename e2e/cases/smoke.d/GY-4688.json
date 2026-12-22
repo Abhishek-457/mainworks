@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "one item's merge-admission refusal (an unfinished dependency) is recorded on that item and drops it from the cycle, while the other approved item lands in the same cycle and the merge-writer step succeeds (GY-4688); the flow groups Lead rework by recorded reason, item keys and commits folded, largest first with up to three item keys, and the planner prompt shows them (GY-4842); the daily full-suite diagnostic keeps the whole machine while merge trials are in flight (GY-4751)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/admission-refusal-skips-one-item.test.ts tests/lead-rework-reasons.test.ts tests/full-suite-pinned.test.ts",
+  "timeoutSeconds": 180
+}

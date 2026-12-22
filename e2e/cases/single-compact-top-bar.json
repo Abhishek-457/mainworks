@@ -1,0 +1,11 @@
+{
+  "id": "single-compact-top-bar",
+  "title": "One compact top bar; every page within two clicks",
+  "description": "A real browser on the built dashboard over the real control plane, managing a repository whose deploy serves the commit before main and whose batch gate reverted one change this week. At 1024 and 1280 px, and on every place resized across 1024, 1080, 1200 and 1280 px, the one global header is at most 56 px tall, every item in it sits inside the bar on one row and it holds the brand, the repository pill with the live commit's 8-character SHA, the status pill with the Caretaker and activity counts, Pause team and Cmd-K; there is no second repository/reverts bar. The week's revert and the release line sit in Work's page header below the bar. At 1024, 1280 and 390 px every section tab opens within two clicks, Advanced pages open from the menu, the old #master, #settings, #start, #shipped, #now, #costs, #delivery and #environments routes land in their place, and no page scrolls sideways.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "one compact top bar and every page within two clicks at 1024, 1280 and 390 px", "run": "npm run test:browser -- browser-tests/single-compact-top-bar.spec.ts", "timeoutSeconds": 420 }
+  ]
+}

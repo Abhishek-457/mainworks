@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a release check re-running a case its first run failed shows that case failing under the running commit, never the previous run's pass (GY-5543)",
+  "run": "test ! -e tests/sre-fault-pinned.test.ts || node --import tsx tests/helpers/run-tests.ts tests/sre-fault-pinned.test.ts",
+  "timeoutSeconds": 300
+}

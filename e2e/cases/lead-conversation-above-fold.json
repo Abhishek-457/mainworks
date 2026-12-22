@@ -1,0 +1,15 @@
+{
+  "id": "lead-conversation-above-fold",
+  "title": "Lead conversation stays above the fold during a busy, disconnected day",
+  "description": "A real control plane creates 25 blocked and 5 held tasks through commands and delivers 4,000 through the merge ledger. At 1280x800 and 390x800, exercise failed reads and recovery, expand and collapse both lists, check the latest reply and message box by viewport position, and capture screenshots. A real-server navigation regression also checks failed history reads and recovery without a second banner. The real conversation case also exercises sending, refused actions and undo.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "viewport workload, all six destinations and real conversation writes",
+      "run": "npm run test:browser -- browser-tests/lead-conversation-above-fold.spec.ts browser-tests/lead-conversation.spec.ts",
+      "timeoutSeconds": 1200
+    }
+  ]
+}

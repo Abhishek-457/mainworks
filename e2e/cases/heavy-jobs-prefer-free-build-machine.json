@@ -1,0 +1,16 @@
+{
+  "id": "heavy-jobs-prefer-free-build-machine",
+  "title": "Trials leave an overloaded Lead machine for a build machine with free cores",
+  "description": "With the Lead machine at or over its core count and a build machine with free cores, a new merge trial, a builder trial check and a base reproduction run on the build machine, while the batch gate and local-only tests stay on the Lead machine.",
+  "tags": ["trial"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "heavy jobs prefer a free build machine integration proofs",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/heavy-jobs-prefer-free-build-machine.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

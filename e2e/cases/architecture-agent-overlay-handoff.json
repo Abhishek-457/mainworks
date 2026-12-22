@@ -1,0 +1,12 @@
+{
+  "id": "architecture-agent-overlay-handoff",
+  "title": "The map shows who is changing each component, from worktree files through a hand-off and a merge",
+  "description": "With a control plane and Postgres, an item holding a live lease whose worktree on the loop's host has an unpushed commit and an uncommitted edit under src/merge-writer is placed at the merge-writer component by GET /api/architecture/overlays after one loop cycle; an item whose worktree is on another host is in the lobby with the reason; discarding the edits clears the placement on the next cycle. Then a real browser on Map over a real control plane and checkout, every item a real commit submitted and observed from the checkout: a Builder whose files lie in one component stands at that building under the account's display name; one touching three stands at the largest with markers at the other two, and the building's panel lists all three with counts; two items on one file both carry the shared-file badge naming it. When the lease lapses and another account claims the item, within one poll the figure at the same building shows the new name and 'previously <name>', relabelled in place: one figure, at the same position, the building unmoved. The new account submits, the loop merges the head: the figure leaves and the building's panel lists the item under 'Changed since served' until the deploy watch serves the merge.",
+  "tags": ["dashboard", "architecture"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "run one loop cycle against live worktrees and read the overlays", "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-overlay-paths.test.ts", "timeoutSeconds": 300 },
+    { "kind": "command", "name": "figures, markers, counts, shared file, hand-off and changed since served at 1280 px", "run": "npm run test:browser -- browser-tests/architecture-agent-overlay-handoff.spec.ts", "timeoutSeconds": 600 }
+  ]
+}

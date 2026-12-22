@@ -1,0 +1,16 @@
+{
+  "id": "lead-unconfined-setting",
+  "title": "With leadSandbox=off, the Lead launches without the sandbox while other sessions stay confined",
+  "description": "Turning leadSandbox=off in install config launches the Lead without the sandbox wrapper or MAINWORKS_CONFINEMENT so it sees host processes and restarts directly, lead status reports the running Lead's sandbox state, turning leadSandbox=on restores the confined launch byte for byte, and builder, reviewer, planner and caretaker sessions remain confined.",
+  "tags": ["master", "lead"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "leadSandbox=off launches the Lead unconfined; other sessions stay confined (GY-4899, GY-4914)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/lead-unconfined-setting.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

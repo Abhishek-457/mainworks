@@ -1,0 +1,16 @@
+{
+  "id": "map-themes",
+  "title": "The Map's top bar switches Frontier, Highlands and Colony and 2D and 3D, remembers each viewer's choice, and nothing moves under prefers-reduced-motion or Pause",
+  "description": "Over a real control plane serving a Python repository's knowledge base, in a real browser with WebGL: the Map's top bar switches Frontier, Highlands and Colony and between 2D and 3D. Each theme's sky, ground, lot, roads, district roofs, HUD accent and edge are the ones design/map/reference.html gives it (the theme PNGs are its renders) on the page in 2D and on the HUD, and the 3D scene's open ground is its own PNG's bare ground in hue, read from the PNG. Screenshots of every theme in 3D and in 2D at 1280x800, and one at 390x844, are kept in test-results/screenshots/map-themes for review against the PNGs; the viewer sits where it is day, as the PNGs are day renders and the base darkens at night. A viewer's choice survives a reload and a new sign-in for the same viewer, another viewer starts from the default with a choice of their own, and the viewer at the computer itself, not signed in, keeps a choice for the visit only. With motion allowed the base moves (smoke, belt, pulses) and its clock advances, and a merge recorded through the ledger runs its train to the depot; Pause stops all of it at any time, the train included, and a selection then jumps to its place; under prefers-reduced-motion nothing moves, a merge's train stands at the depot, and Pause already holds — from the moment the device asks, with no reload, and on a fresh open.",
+  "tags": ["dashboard", "architecture"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "three themes and two views in the top bar, each in its design palette, remembered per viewer; nothing moves under reduced motion or Pause",
+      "run": "npm run test:browser -- browser-tests/map-themes.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

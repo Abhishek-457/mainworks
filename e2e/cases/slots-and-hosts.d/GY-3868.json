@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a second holder takes the free slot while the first holder's ticket is still queued (GY-3868)",
+  "run": "test ! -e tests/managed-worktree-root.test.ts || node --import tsx --test --test-name-pattern=GY-3868 tests/managed-worktree-root.test.ts",
+  "timeoutSeconds": 300
+}

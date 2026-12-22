@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { freePort } from '../src/cli/test-isolation.js';
+import { temporaryDirectory } from './helpers/temp-dirs.js';
+import { git, gitRepo } from './helpers/git-repo.js';
+import { useTestStore } from './helpers/test-store.js';
+import type { Engine } from '../src/engine.js';
+import type { Store } from '../src/store.js';
+import { completeCommand } from '../src/cli/complete.js';
+import type { CliContext } from '../src/cli/context.js';
+import { masterStatusReport } from '../src/cli/master-status.js';
+import { loopConfig } from './helpers/loop-fixture.js';
+import { acquireVerificationSlot, heldSlots, slotsDirectoryVariable, heldVariable } from '../src/master/verification-slots.js';
+import { gitRunnerFor } from '../src/merge-writer/local-observation.js';
+import { repositoryPolicy, setRepositoryPolicy } from '../src/model-boundary/repository-policy.js';
+import { verificationQueue } from '../src/server/worker-verification-queue.js';
+import { lifecycle } from './helpers/work-lifecycle.js';
+import { apiOk } from './helpers/api.js';
+import { patchEnv } from './helpers/env.js';
+setRepositoryPolicy({ ...repositoryPolicy(), e2e: { pendingOutcomes: 'non-blocking', serve: { command: 'true', url: 'http://127.0.0.1:9', readySeconds: 1 } } });
+
+const operator = { id: 'operator', role: 'admin' as const };
+const worker = { id: 'worker', role: 'worker' as const, token: 'worker-fixture-token' };
+const coordinator = { id: 'host', role: 'coordinator' as const, token: 'host-fixture-token' };
+
+for (const proof of ['integration:drop-worker-host-verification', 'e2e:drop-worker-host-verification']) {
+  let store: Store, engine: Engine, url = '';
+  useTestStore('drop-worker-host-verification', { leaseSeconds: 600, principals: [operator, worker, coordinator], credentials: [worker, coordinator] }, ctx => { ({ store, engine, url } = ctx); });
+  test(`${proof} — complete submits with every slot held; master status records no worker verification`, { timeout: 120_000 }, async t => {
+    const root = await temporaryDirectory('drop-worker-host-verification');
+    const slots = join(root, 'slots');
+    const port = await freePort();
+    const { root: checkout } = await gitRepo({ root: join(root, 'checkout'), origin: true, files: {
+      '.gitignore': '.mainworks/\n',
+      'package.json': JSON.stringify({ scripts: { build: 'node --eval 0', test: 'node --test --test-reporter=tap proof.cjs' } }),
+      'proof.cjs': "const { test } = require('node:test'); test('unit:fixture', () => {});\n",
+      'serve.cjs': `require('node:http').createServer((q, r) => r.end('ok')).listen(${port}, '127.0.0.1');`,
+      'mainworks.json': JSON.stringify({ e2e: { pendingOutcomes: 'non-blocking', serve: { command: 'node serve.cjs', url: `http://127.0.0.1:${port}`, readySeconds: 1 } } }),
+      'e2e/cases/fixture.json': JSON.stringify({ id: 'fixture', title: 'Fixture', target: 'any', required: false, steps: [{ kind: 'command', name: 'fixture', run: 'true' }] }),
+    } });
+    const branch = 'mainworks/gy-1-1', worktree = join(root, 'worktree');
+    git(checkout, 'worktree', 'add', '-qb', branch, worktree);
+    await mkdir(join(worktree, 'src', 'store'), { recursive: true });
+    await writeFile(join(worktree, 'src', 'store', 'change.ts'), 'export const changed = true;\n');
+    await writeFile(join(worktree, 'proof.cjs'), "const { test } = require('node:test'); const assert = require('node:assert/strict'); test('unit:fixture', () => assert.fail('deliberate candidate failure'));\n");
+    git(worktree, 'add', '.'); git(worktree, 'commit', '-qm', 'failing head\n\nAC-1 — met: fixture head');
+    const head = git(worktree, 'rev-parse', 'HEAD');
+
+    engine.gitRunner = gitRunnerFor(checkout); engine.baseBranch = 'main';
+    let work = await lifecycle(engine, operator, { type: 'chore', title: 'Submit without host verification', criteria: [{ id: 'AC-1', text: 'Works', proofs: ['unit:fixture', 'e2e:fixture'] }] }, { claim: worker, workspace: { host: 'test', path: worktree, branch } });
+    const api = (path: string, body?: unknown, token = coordinator.token, requestId: string = randomUUID()) => apiOk(url, token, path, { body, key: requestId });
+    const config = loopConfig({ url, credentialFile: '/unused', cliPath: '/unused', githubAppId: 1, hostId: 'test', masterAgentName: 'fixture', run: { mergeWriter: { deployKeyFile: join(root, 'unused-key') } } });
+    const status = () => masterStatusReport(root, config, path => api(path), async () => { throw new Error('no runtime in fixture'); });
+    patchEnv({ [slotsDirectoryVariable]: slots, [heldVariable]: undefined }, t);
+    const holders: Awaited<ReturnType<typeof acquireVerificationSlot>>[] = [];
+    for (let n = 0; n < 3; n++) holders.push(await acquireVerificationSlot({ directory: slots, label: `occupied ${n}`, ...(n === 2 ? { reserved: true } : {}) }));
+    t.after(() => { for (const holder of holders) holder.release(); });
+    assert.equal(heldSlots(slots).length, 3, 'both ordinary slots and the reservation are held');
+    // Bound the obsolete request on the base tip so this regression fails promptly, not in 55 minutes.
+    const waitMs = verificationQueue.waitMs; verificationQueue.waitMs = 1_000;
+    t.after(() => { verificationQueue.waitMs = waitMs; });
+    const requests: string[] = [];
+    const context = { args: ['1', '--head', head], repositoryRoot: () => worktree, print: () => {},
+      api: (path: string, body: unknown, id: string) => { if (path !== 'status') requests.push(path); return api(path, body, worker.token, id); },
+    } as unknown as CliContext;
+    await completeCommand.run(context, { ...work, passedTrialCheck: { head, host: 'test', at: new Date().toISOString() } });
+    assert.deepEqual(requests, [`work/${work.id}/submit`], 'complete sends only the head; no host verification request');
+    const submitted = (await store.workDocument(work.id))!;
+    assert.equal(submitted.stage, 'review');
+    assert.equal(submitted.candidate?.sha, head);
+    assert.equal(submitted.lease, null);
+    assert.equal(heldSlots(slots).length, 3, 'complete finished before any holder released its slot');
+    assert.deepEqual((await status()).workerVerifications, []);
+    assert.deepEqual(await api('worker-verifications/take', { host: 'test' }), []);
+    assert.ok(!(await store.events(work.id)).some(event => event.kind === 'work.self-verified'));
+
+  });
+}

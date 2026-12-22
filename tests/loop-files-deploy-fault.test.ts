@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { useTestStore } from './helpers/test-store.js';
+import { apiOk } from './helpers/api.js';
+import { temporaryDirectory } from './helpers/temp-dirs.js';
+import { runCycle } from '../src/daemon/cycle.js';
+import { gateFiledItem } from '../src/daemon/control-plane.js';
+import { controlPlaneUpgradeItem, stepStallItem, upstreamFiler } from '../src/daemon/control-plane.js';
+import { controlPlaneRecordPath, writeControlPlaneRecord } from '../src/deploy-watch.js';
+import { repositoryPolicy, setRepositoryPolicy } from '../src/model-boundary/repository-policy.js';
+import type { Principal, Work } from '../src/model.js';
+import { loopFixture } from './helpers/loop-fixture.js';
+import { mergeWriterReadsFixture } from './helpers/merge-writer-cycle.js';
+import { mainworksRepository } from '../src/release.js';
+
+// GY-3365: a fault the loop files for itself passes the same filing validation as any item. A
+// deploy that keeps failing at restart was refused (400: a bug item owes an end-to-end proof), so
+// it reached the master only as a wake message. Every fault the loop files is now one faultItem,
+// whose AC-2 binds the existing create-work-item case. Driven through the loop's own cycle and the
+// production upstream filer against a control plane served on a temporary Postgres.
+
+setRepositoryPolicy({ ...repositoryPolicy(), e2e: { pendingOutcomes: 'non-blocking', serve: { command: 'true', url: 'http://127.0.0.1:9', readySeconds: 1 } } });
+
+const operator: Principal = { id: 'human-operator', role: 'admin', sessionKind: 'human' };
+const credentials = [{ ...operator, token: `fault-${'x'.repeat(40)}` }];
+const b = 'b'.repeat(40), c = 'c'.repeat(40);
+
+let url: string, credentialFile: string;
+useTestStore('loop-files-deploy-fault', { leaseSeconds: 7200, repository: mainworksRepository, credentials: credentials }, async ctx => {
+  ({ url } = ctx);
+  credentialFile = join(await temporaryDirectory('loop-files-deploy-fault-credential'), 'upstream.token');
+  await writeFile(credentialFile, credentials[0]!.token, { mode: 0o600 });
+});
+
+// GY-5336: the reason leads with the long install command line; the stderr that names the cause comes last.
+const stderr = 'npm ERR! code ERESOLVE: could not resolve dependency peer react@19';
+const failedReason = `restart failed: Command failed: ${'npm ci --prefix /home/owner/.mainworks/cli-releases/deadbeef '.repeat(12)}\n${stderr}`;
+
+const work = async (): Promise<Work[]> => (await apiOk(url, credentials[0]!.token, 'work-snapshot') as { work: Work[] }).work;
+
+test('e2e:loop-files-deploy-fault — a deploy failing at restart is filed once as a bug with an e2e proof, and a second cycle files nothing more', async () => {
+  const root = await temporaryDirectory('loop-files-deploy-fault');
+  await writeControlPlaneRecord(controlPlaneRecordPath(root), { commit: b, verified: c, verifiedSeenAt: new Date().toISOString(), failedStep: 'restart', failedReason, failedAt: new Date().toISOString() });
+  const upstream = { url, credentialFile };
+  const { config, state, effects } = loopFixture({
+    config: { cliPath: '/bin/mainworks', repository: 'owner/game', masterAgentName: 'mainworks-master-game', upstream },
+    effects: {
+      dispatch: async () => ({ pane: 'p1', epoch: 1 }),
+      mergeWriter: mergeWriterReadsFixture({ gate: { root, repository: 'owner/game' } }),
+      fileUpstream: upstreamFiler(upstream),
+    },
+  });
+  const lines: string[] = [];
+  const key = 'control-plane-upgrade:restart';
+
+  await runCycle(config, state, effects, Date.now, undefined, line => lines.push(line));
+  assert.equal(state.actions[key]?.state, 'done', `the create call is accepted: ${state.actions[key]?.detail}`);
+  const filed = (await work()).filter(item => item.title === 'Control-plane upgrade stuck at restart');
+  assert.equal(filed.length, 1, 'exactly one item for the failed deploy');
+  assert.equal(filed[0]!.type, 'bug');
+  assert.ok(failedReason.length > 500, 'the fixture reason is longer than the old 500-character cut');
+  assert.ok(filed[0]!.description.includes(stderr), `the filed description keeps the trailing stderr: ${filed[0]!.description}`);
+  assert.ok(filed[0]!.criteria.some(criterion => criterion.proofs.some(proof => proof.startsWith('e2e:'))), 'the item carries a criterion with an e2e proof');
+  assert.match(state.actions[key]!.detail, new RegExp(`Filed ${filed[0]!.key} to the upstream install`));
+
+  const before = (await work()).length;
+  await runCycle(config, state, effects, Date.now, undefined, line => lines.push(line));
+  assert.equal((await work()).length, before, 'a second cycle with the same failure files nothing more');
+});
+
+test('e2e:loop-files-deploy-fault — every fault kind the loop files is built by faultItem and accepted by the served API', async () => {
+  const record = { commit: b, verified: c, failedStep: 'health', failedReason: 'health check failed' };
+  const kinds = {
+    'control-plane-upgrade': controlPlaneUpgradeItem(record as Parameters<typeof controlPlaneUpgradeItem>[0]),
+    'loop-step-stall': stepStallItem('dispatch', 'owner/game'),
+    'flake': gateFiledItem({ key: 'flake:e2e:sign-in', title: 'Flaky check on main: e2e:sign-in', description: 'Flaky.' }, 'main', mainworksRepository),
+    'known-red': gateFiledItem({ key: 'known-red:test:tests/board.test.ts', title: 'Known red on main: test:tests/board.test.ts', description: 'Red.' }, 'main', mainworksRepository),
+  };
+  const file = upstreamFiler({ url, credentialFile });
+  for (const [kind, item] of Object.entries(kinds)) {
+    assert.deepEqual(item.criteria.at(-1)!.proofs.at(-1), 'e2e:work-item-intake', `${kind} is built by faultItem`);
+    const created = await file(item, `${kind}:${randomUUID()}`).catch((error: Error) => error);
+    assert.ok(!(created instanceof Error), `${kind} is accepted: ${created instanceof Error ? created.message : ''}`);
+    assert.match(String(created.key), /^GY-\d+$/);
+  }
+});

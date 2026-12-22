@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a goal's Verified live and Outcome check read the commit Delivery counts awaiting release from while a deploy record is ahead of it and after the health endpoint stops answering (GY-5428)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/goal-served-commit.test.ts",
+  "timeoutSeconds": 600
+}

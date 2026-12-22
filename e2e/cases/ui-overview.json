@@ -1,0 +1,12 @@
+{
+  "id": "ui-overview",
+  "title": "Overview exposes recovery, state lists and human decisions",
+  "description": "Exercise Overview against the control plane as operator and viewer, including long delivery history, failure, stale reads, details, onboarding and a verified deploy's wait at desktop and phone sizes. GY-5456: GET /api/flow never computes in a read: on the realistic seed, with the computation held as a loaded host held it on 12-08, every read answers in under 2 s: measured: false until the first report, then the stored report with asOf and ageSeconds, a minute old while the next one is computed. Overview says 'Milestone merges not measured yet' while the server computes them and reads again within a minute, shows a merge that lands while it is open without a reload, and keeps its last figures with their age ('as of 2 min ago') through a failed read, never the bare error.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {"kind": "command", "name": "while a verified deploy waits, the Overview's release line names the wait and its holder, never a fix for the release check (GY-5148); any other delay names its revert, bisect, failing check, hold or slot wait (GY-5388)", "run": "test ! -e tests/overview-names-deploy-wait.test.ts || node --import tsx tests/helpers/run-tests.ts tests/overview-names-deploy-wait.test.ts tests/deploy-wait-line.test.ts tests/overview-release-delayed-names-cause.test.ts", "timeoutSeconds": 300},
+    { "kind": "command", "name": "Overview browser contract", "run": "npm run test:browser -- browser-tests/ui-overview.spec.ts", "timeoutSeconds": 1800}
+  ]
+}

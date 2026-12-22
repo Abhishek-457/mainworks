@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "reconciliation keeps ticking while the server compacts the ledger in short batches beside it (GY-5346)",
+  "run": "test ! -e tests/compaction-off-reconciliation-tick.test.ts || node --import tsx tests/helpers/run-tests.ts tests/compaction-off-reconciliation-tick.test.ts",
+  "timeoutSeconds": 600
+}

@@ -1,0 +1,19 @@
+/* GY-4959: Settings — five tabs, each a short list of rows that unfold the page they stand for. */
+.settings-page{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
+.settings-rows{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.settings-row{padding:0;gap:0;min-width:0}
+.settings-row>summary{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);padding:12px 16px;cursor:pointer;list-style:none}
+.settings-row>summary::-webkit-details-marker{display:none}
+.settings-row>summary::after{content:'›';color:var(--text-2)}.settings-row[open]>summary::after{content:'⌄'}
+.settings-label{font-weight:500}.settings-status{margin-left:auto;color:var(--text-2);font-size:13px;white-space:nowrap}
+.settings-body{display:flex;flex-direction:column;gap:var(--space-3);padding:0 var(--space-3) var(--space-3);min-width:0}
+.settings-actions{flex-direction:row;flex-wrap:wrap;align-items:center}
+.settings-body .page-heading h1{font-size:18px}.settings-body .page-fact{font-size:14px}
+.browser-access-toggle{display:flex;align-items:center;gap:8px;font-size:var(--type-body);font-weight:500;color:var(--text);cursor:pointer}
+.browser-access-toggle input{width:auto;margin:0;padding:0;flex:0 0 auto}
+.browser-access-note{margin:0;font-size:var(--type-small);color:var(--text-2)}
+.browser-access-invited{display:flex;flex-direction:column;gap:8px;min-width:0}
+.browser-access-invited h3{margin:4px 0 0;font-size:14px}
+.invited-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.invited-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
+.browser-access-add{margin-bottom:0;padding-bottom:0;border-bottom:0}

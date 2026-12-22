@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "an attempt that ends without a merge or rework shows in the flow by its recorded reason (GY-5019)",
+  "run": "test ! -e tests/attempt-endings-top-cause-pinned.test.ts || node --import tsx tests/helpers/run-tests.ts tests/attempt-endings-top-cause-pinned.test.ts",
+  "timeoutSeconds": 300
+}

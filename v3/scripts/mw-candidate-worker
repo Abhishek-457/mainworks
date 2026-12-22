@@ -1,0 +1,455 @@
+#!/usr/bin/python3
+"""Install, check and roll back the trusted V3 candidate worker.
+
+The candidate worker is the Mainworks release whose
+scripts/v3-candidate-gate.ts the V3 ScenarioProducer runs for candidate
+validation. Plan by default. "apply" installs a verified local bundle and
+activates it, "preflight" checks the active worker before a candidate run,
+"rollback" restores the previous worker and "recover" finishes an interrupted
+switch. The script never downloads anything, runs a candidate, contacts a
+host, restarts a service or touches engine installations.
+"""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+ARCHIVE = "worker.tar"
+REQUIRED = ("REVISION", "package.json", "scripts/v3-candidate-gate.ts", "src/daemon/v3-candidate-gate.ts")
+# A producer line naming a fixed worker directory, such as /opt/mainworks-worker-e79ea8, bypasses the managed link.
+PINNED = re.compile(r"worker-[0-9a-f]{6,64}")
+REFUSAL = "Expected a V3 candidate checkout"
+
+
+class Refused(Exception):
+    """A check failed before any change, or the change was undone."""
+
+
+class Broken(Exception):
+    """Restoration failed and needs the operator."""
+
+
+def refuse(message):
+    raise Refused(message)
+
+
+def read(path, limit=1 << 20):
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            refuse(f"{path} must be a regular file")
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        refuse(f"{path} is too large")
+    return data
+
+
+def file_digest(path):
+    h = hashlib.sha256()
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def copy(src, dst):
+    """Copy a regular file to a new private path without following links. Return its SHA-256."""
+    h = hashlib.sha256()
+    with os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            refuse(f"{src} must be a regular file")
+        with os.fdopen(os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as out:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+                out.write(chunk)
+            out.flush()
+            os.fsync(out.fileno())
+    return h.hexdigest()
+
+
+def sync_dir(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def write_json(path, data):
+    tmp = path.with_name(f".{path.name}.next")
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as out:
+        json.dump(data, out, indent=1)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(tmp, path)
+    sync_dir(path.parent)
+
+
+def raise_error(error):
+    raise error
+
+
+def tree_digest(tree):
+    """One SHA-256 over every path, type, executable bit, link target and file content below tree."""
+    h = hashlib.sha256()
+    for top, dirs, files in os.walk(tree, onerror=raise_error):
+        dirs.sort()
+        base = os.path.relpath(top, tree)
+        for name in sorted(dirs + files):
+            path = os.path.join(top, name)
+            item = os.path.normpath(os.path.join(base, name))
+            info = os.lstat(path)
+            if stat.S_ISLNK(info.st_mode):
+                entry = f"l\0{item}\0{os.readlink(path)}"
+            elif stat.S_ISDIR(info.st_mode):
+                entry = f"d\0{item}"
+            elif stat.S_ISREG(info.st_mode):
+                entry = f"f\0{item}\0{int(bool(info.st_mode & 0o111))}\0{file_digest(path)}"
+            else:
+                refuse(f"unexpected file type at {item}")
+            h.update(entry.encode("utf-8", "surrogateescape") + b"\n")
+    return h.hexdigest()
+
+
+def check_record(record):
+    if record is not None and (not isinstance(record, dict) or not SHA.fullmatch(str(record.get("revision")))
+                               or not DIGEST.fullmatch(str(record.get("digest")))):
+        refuse("state.json holds an invalid worker record")
+
+
+class Worker:
+    def __init__(self, root):
+        self.root = Path(root)
+        if not self.root.is_absolute():
+            refuse("--root must be an absolute path")
+        info = os.lstat(self.root)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            refuse(f"{self.root} must be a private directory (mode 0700) owned by this user")
+        self.releases, self.current, self.path = self.root / "releases", self.root / "current", self.root / "state.json"
+
+    def lock(self, shared=False):
+        fd = os.open(self.root / "lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+        except BlockingIOError:
+            os.close(fd)
+            refuse("another mw-candidate-worker operation holds the lock")
+        self.lock_fd = fd
+
+    def state(self):
+        try:
+            data = json.loads(read(self.path))
+        except FileNotFoundError:
+            return {"active": None, "previous": None, "pending": None, "history": []}
+        if not isinstance(data, dict):
+            refuse("state.json is not an object")
+        check_record(data.get("active"))
+        check_record(data.get("previous"))
+        pending = data.get("pending")
+        if pending is not None:
+            if not isinstance(pending, dict):
+                refuse("state.json holds an invalid pending switch")
+            check_record(pending.get("from"))
+            check_record(pending.get("to"))
+        return data
+
+    def link(self):
+        try:
+            return os.readlink(self.current)
+        except FileNotFoundError:
+            return None
+        except OSError:
+            return "a path that is not a link"
+
+    def switch(self, record):
+        """Point current at the release atomically, or remove it for no worker."""
+        if record is None:
+            if os.path.lexists(self.current):
+                os.unlink(self.current)
+        else:
+            tmp = self.root / ".current.next"
+            if os.path.lexists(tmp):
+                os.unlink(tmp)
+            os.symlink(f"releases/{record['revision']}", tmp)
+            os.replace(tmp, self.current)
+        sync_dir(self.root)
+
+
+def verify_release(record, base):
+    """Check a release directory against its state record: release file, REVISION and content digest."""
+    revision = record["revision"]
+    saved = json.loads(read(base / "worker.json"))
+    if not isinstance(saved, dict) or saved.get("revision") != revision or saved.get("digest") != record["digest"]:
+        refuse(f"worker {revision}: the release record differs from state.json")
+    if read(base / "tree" / "REVISION", 4096).decode().strip() != revision:
+        refuse(f"worker {revision}: REVISION names another release")
+    if tree_digest(base / "tree") != record["digest"]:
+        refuse(f"worker {revision}: content differs from its recorded digest {record['digest'][:12]}")
+
+
+def self_check(tree, node):
+    """Start the installed gate without candidate input. It must load and refuse with exit 75."""
+    home = tempfile.mkdtemp(prefix="mw-candidate-worker-")
+    try:
+        result = subprocess.run([node, "--import", "tsx", "scripts/v3-candidate-gate.ts"], cwd=tree, stdin=subprocess.DEVNULL,
+                                env={"PATH": f"{os.path.dirname(node)}:/usr/bin:/bin", "HOME": home, "LANG": "C.UTF-8"},
+                                capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        refuse(f"the worker did not start: {e}")
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+    if result.returncode != 75 or REFUSAL not in result.stderr:
+        refuse(f"the worker self-check exited {result.returncode}, expected 75 and its input refusal: {' '.join(result.stderr.split())[-300:]}")
+
+
+def verify_active(ix, record, node):
+    link = ix.link()
+    if link != f"releases/{record['revision']}":
+        refuse(f"current points to {link}, expected releases/{record['revision']}")
+    verify_release(record, ix.current)
+    if node:
+        self_check(ix.current / "tree", node)
+
+
+def read_bundle(args, stage):
+    """Copy and unpack the bundle into stage after checking the manifest, archive hash, members and REVISION."""
+    if not (args.bundle and args.manifest and args.manifest_sha256 and args.revision):
+        refuse("plan and apply need --bundle, --manifest, --manifest-sha256 and --revision")
+    if not DIGEST.fullmatch(args.manifest_sha256) or not SHA.fullmatch(args.revision):
+        refuse("expected a SHA-256 manifest digest and a full revision")
+    bundle, manifest = Path(args.bundle), Path(args.manifest)
+    if not bundle.is_absolute() or not manifest.is_absolute() or not stat.S_ISDIR(os.lstat(bundle).st_mode):
+        refuse("expected an absolute bundle directory and manifest path")
+    data = read(manifest, 4096)
+    if hashlib.sha256(data).hexdigest() != args.manifest_sha256:
+        refuse("the manifest does not match the trusted digest")
+    lines = data.decode("ascii", "replace").splitlines()
+    match = re.fullmatch(r"([0-9a-f]{64})  worker\.tar", lines[0]) if len(lines) == 1 else None
+    if not match:
+        refuse("the manifest must list exactly one worker.tar")
+    found = {entry.name for entry in os.scandir(bundle) if bundle / entry.name != manifest}
+    if found != {ARCHIVE}:
+        refuse("the bundle files differ from the manifest")
+    if copy(bundle / ARCHIVE, stage / ARCHIVE) != match[1]:
+        refuse("worker.tar does not match the manifest")
+    if not hasattr(tarfile, "data_filter"):
+        refuse("this Python lacks safe tar extraction filters (3.12 or a patched 3.8+ is needed)")
+    tree = stage / "tree"
+    os.mkdir(tree, 0o700)
+    try:
+        with tarfile.open(stage / ARCHIVE) as tar:
+            members = tar.getmembers()
+            for member in members:
+                if not (member.isreg() or member.isdir() or member.issym() or member.islnk()):
+                    refuse(f"unexpected archive member type at {member.name}")
+                tarfile.data_filter(member, str(tree))
+            tar.extractall(tree, members, filter="data")
+    except tarfile.TarError as e:
+        refuse(f"unsafe or invalid worker archive: {e}")
+    os.unlink(stage / ARCHIVE)
+    for name in REQUIRED:
+        path = tree / name
+        if not os.path.lexists(path) or not stat.S_ISREG(os.lstat(path).st_mode):
+            refuse(f"the worker archive lacks the regular file {name}")
+    if read(tree / "REVISION", 4096).decode().strip() != args.revision:
+        refuse(f"the worker archive REVISION does not name {args.revision}")
+    for top, dirs, files in os.walk(tree):
+        for name in files:
+            path = os.path.join(top, name)
+            if not os.path.islink(path):
+                os.chmod(path, stat.S_IMODE(os.lstat(path).st_mode) & ~0o222)
+    return tree_digest(tree)
+
+
+def install(ix, args, apply):
+    ix.lock()
+    state = ix.state()
+    if state.get("pending"):
+        refuse("an activation was interrupted. Run recover first")
+    active = state.get("active")
+    if active:
+        try:
+            verify_active(ix, active, None)
+        except (Refused, OSError, ValueError) as e:
+            refuse(f"the active worker does not match its record ({e}). Run preflight and repair it first")
+    elif ix.link() is not None:
+        refuse(f"{ix.current} exists without a recorded installation")
+    stage = Path(tempfile.mkdtemp(prefix="stage-", dir=ix.root))
+    try:
+        digest = read_bundle(args, stage)
+        record = {"revision": args.revision, "digest": digest, "manifest_sha256": args.manifest_sha256}
+        target = ix.releases / args.revision
+        if os.path.lexists(target):
+            try:
+                verify_release(record, target)
+            except (Refused, OSError, ValueError) as e:
+                refuse(f"{target} already exists with different content ({e})")
+        if active and active["revision"] == args.revision:
+            print(f"Worker {args.revision} is already active and matches the bundle. Nothing changed.")
+            return
+        change = f"activate worker {args.revision} (content {digest[:12]}) over {active['revision'] if active else 'no worker'}"
+        if not apply:
+            print(f"Plan: the bundle is verified. Apply would {change}, check it at activation and keep the previous worker for rollback.")
+            print("Nothing changed.")
+            return
+        if not os.path.lexists(target):
+            os.makedirs(ix.releases, 0o700, exist_ok=True)
+            write_json(stage / "worker.json", record)
+            os.replace(stage, target)
+            sync_dir(ix.releases)
+        activate(ix, state, record, args.node, active, "apply")
+        print(f"Activated worker {args.revision}. Previous worker: {active['revision'] if active else 'none'}.")
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+def activate(ix, state, record, node, previous, action):
+    old = state.get("active")
+    state["pending"] = {"from": old, "to": record}
+    write_json(ix.path, state)
+    try:
+        ix.switch(record)
+        verify_active(ix, record, node)
+    except Exception as e:
+        before = old["revision"] if old else "no worker"
+        try:
+            ix.switch(old)
+            if old:
+                verify_active(ix, old, node)
+            state["pending"] = None
+            write_json(ix.path, state)
+        except Exception as again:
+            raise Broken(f"switching to {record['revision']} failed ({e}) and restoring {before} failed ({again}). state.json keeps the pending switch") from again
+        refuse(f"activation of {record['revision']} failed and {before} is active again: {e}")
+    history = state.get("history") if isinstance(state.get("history"), list) else []
+    history.append({"action": action, "revision": record["revision"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    state.update(active=record, previous=previous, pending=None, history=history[-20:])
+    write_json(ix.path, state)
+
+
+def rollback(ix, node):
+    ix.lock()
+    state = ix.state()
+    active, previous = state.get("active"), state.get("previous")
+    if state.get("pending"):
+        refuse("an activation was interrupted. Run recover first")
+    if not active or not previous:
+        refuse("no previous worker is recorded")
+    if ix.link() != f"releases/{active['revision']}":
+        refuse(f"current points to {ix.link()}, not the recorded worker {active['revision']}")
+    try:
+        verify_release(previous, ix.releases / previous["revision"])
+    except (Refused, OSError, ValueError) as e:
+        refuse(f"the previous worker cannot be restored: {e}")
+    activate(ix, state, previous, node, None, "rollback")
+    print(f"Restored worker {previous['revision']}. Worker {active['revision']} stays installed but inactive.")
+
+
+def recover(ix, node):
+    ix.lock()
+    state = ix.state()
+    pending = state.get("pending")
+    if not pending:
+        refuse("no interrupted switch is recorded")
+    old = pending.get("from")
+    try:
+        ix.switch(old)
+        if old:
+            verify_active(ix, old, node)
+    except Exception as e:
+        raise Broken(f"recovery failed: {e}") from e
+    state.update(active=old, pending=None)
+    write_json(ix.path, state)
+    print(f"Recovered the switch. Active worker: {old['revision'] if old else 'none'}.")
+
+
+def preflight(ix, expect, producer):
+    if expect and not SHA.fullmatch(expect):
+        refuse("--expect needs a full revision")
+    ix.lock(shared=True)
+    state, problems = ix.state(), []
+    active = state.get("active")
+    if state.get("pending"):
+        problems.append("interrupted: an activation did not finish. Run recover")
+    if not active:
+        problems.append("missing: no worker is installed")
+    else:
+        try:
+            verify_active(ix, active, None)
+        except (Refused, OSError, ValueError) as e:
+            problems.append(f"mismatch: {e}")
+        if expect and active["revision"] != expect:
+            problems.append(f"stale: the active worker is {active['revision']}, the trusted release is {expect}")
+    if producer:
+        text = read(Path(producer), 1 << 16).decode("utf-8", "replace")
+        for pin in sorted(set(PINNED.findall(text))):
+            problems.append(f"stale: {producer} still names the fixed worker directory {pin}")
+        if f"{ix.releases}/" in text:
+            problems.append(f"stale: {producer} names a release directory instead of {ix.current}/tree")
+        if f"{ix.current}/tree" not in text:
+            problems.append(f"mismatch: {producer} does not run {ix.current}/tree")
+    for problem in problems:
+        print(f"mw-candidate-worker: {problem}", file=sys.stderr)
+    if problems:
+        refuse(f"preflight found {len(problems)} problem(s)")
+    print(f"Worker {active['revision']} is active and matches its record{' and the trusted release' if expect else ''}.")
+
+
+def executable(path):
+    if not os.path.isabs(path) or not os.path.isfile(path) or not os.access(path, os.X_OK):
+        refuse("--node must be an absolute path to an executable node")
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("mode", nargs="?", default="plan", choices=("plan", "apply", "preflight", "rollback", "recover"))
+    parser.add_argument("--root", required=True, help="absolute path of the private worker installation directory")
+    parser.add_argument("--bundle", help="absolute path of the trusted local bundle directory")
+    parser.add_argument("--manifest", help="absolute path of its SHA256SUMS manifest")
+    parser.add_argument("--manifest-sha256", help="trusted SHA-256 digest of the manifest")
+    parser.add_argument("--revision", help="full commit the bundle REVISION must name")
+    parser.add_argument("--expect", help="preflight: full revision of the trusted worker release")
+    parser.add_argument("--producer", help="preflight: absolute path of the ScenarioProducer script to check")
+    parser.add_argument("--node", default="/usr/bin/node", help="absolute node used for the activation self-check")
+    args = parser.parse_args()
+    try:
+        ix = Worker(args.root)
+        bundled = args.bundle or args.manifest or args.manifest_sha256 or args.revision
+        if args.mode in ("plan", "apply"):
+            if args.mode == "apply":
+                executable(args.node)
+            install(ix, args, args.mode == "apply")
+        elif bundled:
+            refuse(f"{args.mode} takes no bundle")
+        elif args.mode == "preflight":
+            if args.producer and not os.path.isabs(args.producer):
+                refuse("--producer must be an absolute path")
+            preflight(ix, args.expect, args.producer)
+        elif args.mode == "rollback":
+            rollback(ix, executable(args.node))
+        else:
+            recover(ix, executable(args.node))
+    except Broken as e:
+        print(f"mw-candidate-worker: {e}", file=sys.stderr)
+        sys.exit(3)
+    except (Refused, OSError, ValueError, KeyError) as e:
+        print(f"mw-candidate-worker: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

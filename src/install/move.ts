@@ -1,0 +1,552 @@
+import { installedComposeNames, legacyName } from "../../bin/legacy-names.mjs";
+// `mainworks install move --to HOST` (GY-3318): moves an install to another host over SSH (rsync)
+// or into a stand-in directory (--into, in process), checking prerequisites and readability first,
+// carrying install/credential/machine/worktree files, provisioning the trial image, re-pointing
+// accounts, copying the database, optionally starting and verifying the target, and rolling back on failure.
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, type Stats } from 'node:fs';
+import { chmod, cp, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readCredentialFile } from '../private-file.js';
+import { registryCommand } from '../cli/master-registry.js';
+import { readDaemonState } from '../daemon/state.js';
+import { dockerBytes } from '../daemon/leftovers.js';
+import { masterConfigSchema } from '../master/profiles.js';
+import { runtimeAdapter } from '../master/runtimes.js';
+import type { AgentRegistry } from '../model/registry.js';
+import { publishedSourceImages } from './adapters.js';
+import { DEPLOY_KEY_FILE } from './deploy-key.js';
+import { installDirectory, installRecordSchema, readInstallRecord } from './secrets.js';
+import { installIdFor } from './types.js';
+import { deployUnitOf, readInstallUnits, userUnitDirectory } from './units.js';
+import { localUnit } from './local.js';
+import { provisionTrialImage, trialImagePlan, trialImageStartCommand } from './trial-image.js';
+import { commandFailure, shellQuote, type CommandResult, type RunOptions, type Transport } from './transport.js';
+import { persistLoopStateScope } from '../loop-state.js';
+import { deduplicateHostRecords, hostAddCommand, ownerMachineDirectory, parseHostRecords, sshTarget } from '../hosts.js';
+import { standardConfigPair, stateDirectory } from './layout.js';
+import { recordedCommit } from '../release.js';
+import { cliCommit } from '../protocol-version.js';
+import { tailnetShare } from '../up.js';
+import { servesInstall, type ServeStatus } from '../tailnet.js';
+import { sshOrigin } from '../merger-mode.js';
+import { probeRemoteWithDeployKey } from '../merge-writer/executor.js';
+
+export interface MoveApi { read(path: string): Promise<any>; write(path: string, data: unknown): Promise<any> }
+export interface MoveDependencies {
+  configHome?: string; unitDirectory?: string; api?: MoveApi; transport?: Transport;
+  stop?: (commands: string[][]) => Promise<void>; start?: (commands: string[][]) => Promise<void>; disable?: (commands: string[][]) => Promise<void>;
+  run?: (program: string, args: string[]) => Promise<void>;
+  healthTimeoutMs?: number; healthIntervalMs?: number; unitSettleMs?: number;
+}
+
+type Exec = (program: string, args: string[]) => Promise<void>;
+type RemoteExec = (program: string, args: string[], options?: RunOptions) => Promise<CommandResult>;
+type Semver = readonly [number, number, number];
+type TargetCheck = readonly [probe: string | ((exec: RemoteExec) => Promise<CommandResult>), args: string[], check: (r: CommandResult) => [string, string] | null, mode?: 'systemd' | 'git' | 'warn'];
+
+const nonEmptyLines = (text: string) => text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+const firstLine = (text: string) => nonEmptyLines(text)[0] ?? '';
+const lastLine = (text: string) => nonEmptyLines(text).at(-1) ?? '';
+const detailOf = (r: CommandResult, pick = firstLine) => { const d = pick(r.stderr || r.stdout); return d ? ` (${d})` : ''; };
+const commandOutput = (r: CommandResult) => [r.stderr, r.stdout].map(s => s.trim()).filter(Boolean).join('\n') || `exited with ${r.code}`;
+const special = (entry: Stats) => !entry.isFile() && !entry.isDirectory() && !entry.isSymbolicLink();
+const existingAncestor = (dir: string) => `p=${shellQuote(dir)}; while [ ! -e "$p" ] && [ ! -L "$p" ]; do parent=$(dirname "$p"); [ "$parent" = "$p" ] && break; p=$parent; done;`;
+const tailscaleSelf = (r: CommandResult) => { try { const s = r.code === 0 ? JSON.parse(r.stdout)?.Self : null; return s && s.Online !== false ? s : null; } catch { return null; } };
+const parseSemver = (text: string): Semver | null => { const m = /^\s*(?:>=|\^|~)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(text); return m ? [+m[1], +(m[2] ?? 0), +(m[3] ?? 0)] : null; };
+const semverAtLeast = (a: Semver, b: Semver) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
+const formatBytes = (bytes: number) => {
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  let value = bytes, unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+  return unit === 0 ? `${Math.round(value)} B` : `${value.toFixed(1)} ${units[unit]}`;
+};
+
+const capture = (program: string, args: string[], options: RunOptions = {}): Promise<CommandResult> => new Promise(accept => {
+  const child = spawn(program, args, { stdio: [options.input !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'], timeout: options.timeout });
+  let stdout = '', stderr = '';
+  child.stdout?.on('data', c => { stdout += c; });
+  child.stderr?.on('data', c => { stderr += c; });
+  child.on('error', e => accept({ stdout, stderr: `${stderr}${stderr ? '\n' : ''}${e.message}`, code: 1 }));
+  child.on('close', code => accept({ stdout, stderr, code: code ?? 1 }));
+  if (options.input !== undefined) { child.stdin?.on('error', () => {}); child.stdin?.end(options.input); }
+});
+
+const run: Exec = async (program, args) => {
+  const res = await capture(program, args);
+  if (res.code !== 0) throw new Error(`${program} ${args.join(' ')} exited with ${res.code}: ${res.stderr.trim().split('\n').slice(-3).join(' ')}`);
+};
+
+function credentialFiles(value: unknown, found = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const entry of value) credentialFiles(entry, found);
+  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) { if (k === 'credentialFile' && typeof v === 'string') found.add(v); else credentialFiles(v, found); }
+  return found;
+}
+
+function masterApi(url: string, token: string): MoveApi {
+  const call = async (path: string, init: RequestInit = {}) => {
+    const res = await fetch(`${url}/api/${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) })
+      .catch(e => { throw new Error(`The control plane at ${url} is unreachable (${e.message}); the move checks leases and re-points accounts through it, so start it and rerun`); });
+    const body = await res.json();
+    if (!res.ok) throw new Error(`${path}: ${JSON.stringify(body)}`);
+    return body;
+  };
+  return { read: path => call(path), write: (path, data) => call(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() }, body: JSON.stringify(data) }) };
+}
+
+function worktreeRepositories(root: string, carried: string[]): string[] {
+  const releases = join(stateDirectory(root), 'cli-releases');
+  const trees = [root, ...(existsSync(releases) ? readdirSync(releases, { withFileTypes: true }) : []).filter(e => e.isDirectory()).map(e => join(releases, e.name))];
+  const gitdir = (t: string) => { try { const m = /^gitdir: (.+)$/m.exec(readFileSync(join(t, '.git'), 'utf8')); return m ? resolve(m[1].trim()) : null; } catch { return null; } };
+  const common = (r: string) => { try { return resolve(r, readFileSync(join(r, 'commondir'), 'utf8').trim()); } catch { return dirname(dirname(r)); } };
+  return [...new Set(trees.map(gitdir).filter((e): e is string => !!e && existsSync(e)).map(common))].filter(e => !carried.some(b => e === b || e.startsWith(`${b}/`)));
+}
+
+function scanFiles(paths: string[], skip: string[]) {
+  const unreadable: string[] = [], skipped: string[] = [], seen = new Set<string>();
+  let bytes = 0;
+  const visit = (path: string) => {
+    if (skip.includes(path) || seen.has(path)) return;
+    seen.add(path);
+    try {
+      const entry = lstatSync(path);
+      if (entry.isSymbolicLink()) return;
+      if (special(entry)) skipped.push(path);
+      else if (entry.isDirectory()) for (const name of readdirSync(path)) visit(join(path, name));
+      else { accessSync(path, constants.R_OK); if (entry.isFile()) bytes += entry.size; }
+    } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') unreadable.push(path); }
+  };
+  for (const path of paths) visit(path);
+  return { unreadable: [...new Set(unreadable)], skipped: [...new Set(skipped)], bytes };
+}
+
+async function dockerVolumeBytes(volume: string): Promise<number> {
+  const res = await capture('docker', ['system', 'df', '-v', '--format', 'json'], { timeout: 30_000 });
+  try { return res.code === 0 ? dockerBytes(((JSON.parse(res.stdout) as { Volumes?: { Name?: string; Size?: string }[] }).Volumes ?? []).find(e => e.Name === volume)?.Size) : 0; } catch { return 0; }
+}
+
+async function stageAndRsync(to: string, exec: Exec, destPath: string, content: string, mode: number) {
+  const scratch = await mkdtemp(join(tmpdir(), 'mainworks-move-'));
+  try {
+    const staged = join(scratch, basename(destPath));
+    await writeFile(staged, content, { mode });
+    await exec('rsync', ['-a', '--mkpath', `--chmod=F${mode.toString(8)}`, staged, `${to}:${destPath}`]);
+  } finally { await rm(scratch, { recursive: true, force: true }); }
+}
+
+/** Unified file/probe interface over either a local `--into` directory or SSH + rsync to `to`. */
+function createTarget(to: string, into: string | undefined, exec: Exec, remoteExec: RemoteExec, canSsh: () => boolean) {
+  const intoRoot = into ? resolve(into) : null, dest = (p: string) => join(intoRoot!, p), ensureParent = (f: string) => mkdir(dirname(f), { recursive: true, mode: 0o700 });
+  return {
+    exists: (p: string) => !!intoRoot && existsSync(dest(p)),
+    hasDir: async (p: string) => intoRoot ? existsSync(dest(p)) : canSsh() && (await remoteExec('test', ['-d', p])).code === 0,
+    hasAnyFile: async (ps: string[]) => intoRoot ? ps.some(p => existsSync(dest(p))) : canSsh() && (await remoteExec('sh', ['-c', ps.map(p => `test -f ${shellQuote(p)}`).join(' || ')])).code === 0,
+    readText: async (p: string) => intoRoot ? readFile(dest(p), 'utf8').catch(() => null) : canSsh() ? remoteExec('cat', [p]).then(r => r.code === 0 ? r.stdout : null) : null,
+    async writeText(destPath: string, content: string, mode = 0o600) {
+      if (!intoRoot) return stageAndRsync(to, exec, destPath, content, mode);
+      const full = dest(destPath); await ensureParent(full); await writeFile(full, content, { mode }); await chmod(full, mode);
+    },
+    async copy(path: string, extra: { dest?: string; exclude?: string[]; mode?: number; contents?: boolean } = {}) {
+      const exclude = extra.exclude ?? [], destPath = extra.dest ?? path;
+      if (!intoRoot) return exec('rsync', ['-a', '--no-D', '--mkpath', ...exclude.flatMap(e => ['--exclude', `/${e}`]), ...(extra.mode !== undefined ? [`--chmod=F${extra.mode.toString(8)}`] : []), extra.contents ? `${path}/` : path, `${to}:${destPath}`]);
+      const targetPath = dest(destPath); await ensureParent(targetPath);
+      await cp(path, targetPath, { recursive: true, verbatimSymlinks: true, filter: async c => !exclude.some(e => c === join(path, e)) && !special(await lstat(c)) });
+      if (extra.mode !== undefined) await chmod(targetPath, extra.mode);
+    },
+    async symlink(linkPath: string, linkTarget: string) {
+      if (!intoRoot) return exec('ssh', [to, `mkdir -p ${shellQuote(dirname(linkPath))} && ln -sfn ${shellQuote(linkTarget)} ${shellQuote(linkPath)}`]);
+      const full = dest(linkPath); await ensureParent(full); await rm(full, { recursive: true, force: true }); await symlink(linkTarget, full);
+    },
+    async remove(destPath: string) {
+      if (intoRoot) return rm(dest(destPath), { force: true });
+      const res = await remoteExec('rm', ['-f', destPath], { timeout: 60_000 });
+      if (res.code !== 0) throw commandFailure('rm', res);
+    },
+  };
+}
+
+const targetTransport = (to: string, exec: Exec): Transport => ({
+  description: `${to} over SSH`,
+  async exec(program, args, options = {}) {
+    const res = await capture('ssh', [to, [program, ...args].map(shellQuote).join(' ')], options);
+    if (res.code !== 0 && !options.allowFailure) throw commandFailure(program, res);
+    return res;
+  },
+  putFile: (path, content, mode) => stageAndRsync(to, exec, path, content, mode),
+});
+
+const composeServerField = (composeFile: string, field: string) => { try { return new RegExp(`^\\s*server:\\s*\\n(?:[ \\t]+[^\\n]*\\n)*?[ \\t]+${field}`, 'm').exec(readFileSync(composeFile, 'utf8'))?.[1] ?? null; } catch { return null; } };
+const composeServerImage = (composeFile: string) => composeServerField(composeFile, 'image:\\s*["\']?([^"\'\\s]+)["\']?');
+const composeServerPort = (composeFile: string) => { const p = Number(composeServerField(composeFile, 'ports:\\s*(?:\\[\\s*)?["\']?(?:[^:"\'\\s]+:)?(\\d+):\\d+["\']?')); return Number.isInteger(p) && p > 0 ? p : null; };
+const healthCommit = (body: unknown) => {
+  if (!body || typeof body !== 'object') return null;
+  for (const v of [(body as Record<string, unknown>).commit, (body as Record<string, unknown>).revision]) { const s = typeof v === 'string' ? v.trim().toLowerCase() : ''; if (/^[0-9a-f]{40}$/.test(s)) return s; }
+  return null;
+};
+
+function declaredNodeRequirement(cliPath: string): { raw: string; min: Semver } | null {
+  for (const dir of [dirname(dirname(cliPath)), fileURLToPath(new URL('../..', import.meta.url))]) {
+    try { const raw = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))?.engines?.node, min = typeof raw === 'string' ? parseSemver(raw) : null; if (min) return { raw: raw.trim(), min }; } catch { /* try next */ }
+  }
+  return null;
+}
+
+async function runTargetChecks(to: string, checks: TargetCheck[], exec: RemoteExec) {
+  let systemdOk = true, gitOk = true;
+  const refusals: string[] = [], warnings: string[] = [];
+  for (const [probe, args, check, mode] of checks) {
+    if ((mode === 'systemd' && !systemdOk) || (mode === 'git' && !gitOk)) continue;
+    const result = typeof probe === 'function' ? await probe(exec) : await exec(probe, args);
+    if (probe === 'systemctl' && args[1] === 'show-environment') systemdOk = result.code === 0;
+    if (probe === 'sh' && args[1] === 'command -v git >/dev/null 2>&1') gitOk = result.code === 0;
+    const failure = check(result);
+    if (failure) (mode === 'warn' ? warnings : refusals).push(`${to} ${failure[0]}; ${failure[1]}`);
+  }
+  return { refusals, warnings };
+}
+
+async function waitForTargetHealth(remoteExec: RemoteExec, healthUrl: string, expectedCommit: string | null, timeoutMs: number, intervalMs: number) {
+  const quoted = shellQuote(healthUrl), deadline = Date.now() + timeoutMs;
+  const script = `if command -v curl >/dev/null 2>&1; then curl -sS --max-time 5 -w '\\n%{http_code}' ${quoted}; elif command -v node >/dev/null 2>&1; then node -e 'fetch(process.argv[1],{signal:AbortSignal.timeout(5000)}).then(async r=>{process.stdout.write(await r.text()+"\\n"+r.status)}).catch(e=>{process.stderr.write((e&&e.message)||String(e));process.exit(1)})' ${quoted}; else echo "neither curl nor node is available on target to probe health" >&2; exit 127; fi`;
+  const parseHealth = (r: CommandResult): string | null => {
+    if (r.code !== 0) return commandOutput(r);
+    const trimmed = r.stdout.trimEnd(), splitAt = trimmed.lastIndexOf('\n');
+    const rawBody = splitAt >= 0 ? trimmed.slice(0, splitAt) : '', status = Number(splitAt >= 0 ? trimmed.slice(splitAt + 1).trim() : trimmed);
+    if (status !== 200) return `HTTP ${Number.isFinite(status) ? status : 'unknown'}${rawBody ? `: ${firstLine(rawBody)}` : ''}`;
+    let body: Record<string, unknown> | null = null;
+    try { const p = JSON.parse(rawBody); if (p && typeof p === 'object') body = p as Record<string, unknown>; } catch { /* invalid */ }
+    if (!body) return `invalid JSON from /healthz: ${firstLine(rawBody)}`;
+    if (body.ok !== true || body.healthy === false) return `target /healthz reported unhealthy${Array.isArray(body.causes) && body.causes.length ? `: ${body.causes.join('; ')}` : ''}`;
+    const got = expectedCommit ? healthCommit(body) : null;
+    return !expectedCommit || got === expectedCommit ? null : got ? `target /healthz reported commit ${got.slice(0, 12)}, expected ${expectedCommit.slice(0, 12)}` : `target /healthz did not report commit ${expectedCommit.slice(0, 12)}`;
+  };
+  while (true) {
+    const problem = parseHealth(await remoteExec('sh', ['-c', script], { timeout: 10_000 }));
+    if (!problem) return;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error(`step "wait for target health" failed: ${problem || 'no answer within bound'}`);
+    await new Promise(wait => setTimeout(wait, Math.min(intervalMs, remaining)));
+  }
+}
+
+async function verifyTargetUnitsActive(remoteExec: RemoteExec, units: string[], settleMs: number) {
+  if (settleMs > 0) await new Promise(wait => setTimeout(wait, settleMs));
+  const inactive: string[] = [];
+  for (const unit of units) {
+    const status = await remoteExec('systemctl', ['--user', 'is-active', unit], { timeout: 15_000 });
+    const state = firstLine(status.stdout) || firstLine(status.stderr) || `exited with ${status.code}`;
+    if (status.code === 0 && state === 'active') continue;
+    const line = await remoteExec('journalctl', ['--user', '-u', unit, '-n', '1', '--no-pager'], { timeout: 15_000 }).then(j => j.code === 0 ? lastLine(j.stdout) : '');
+    inactive.push(`${unit} is ${state}${line ? ` (last journal line: ${line})` : ''}`);
+  }
+  if (inactive.length) throw new Error(`step "verify target units" failed: ${inactive.join('; ')}`);
+}
+
+async function readSourceTailnetServe(): Promise<ServeStatus | null> {
+  const res = await capture('tailscale', ['serve', 'status', '--json'], { timeout: 15_000 });
+  try { const status = res.code === 0 ? JSON.parse(res.stdout) as ServeStatus : null; return status && typeof status === 'object' ? status : null; } catch { return null; }
+}
+
+/** GY-4382: after a successful --start move, turn off the source host's tailscale serve mapping for this install's port alone. */
+async function clearSourceTailnetServe(port: number | null, from: string): Promise<{ disabled: string[]; note: string | null }> {
+  const status = port !== null ? await readSourceTailnetServe() : null;
+  if (!status) return { disabled: [], note: null };
+  const targetPort = String(port), disabled: string[] = [], failed: string[] = [];
+  for (const [address, web] of Object.entries(status.Web ?? {})) {
+    const handlers = Object.values(web?.Handlers ?? {}), servedPort = address.slice(address.lastIndexOf(':') + 1);
+    if (!handlers.length || !handlers.every(h => servesInstall(address, h?.Proxy, targetPort)) || !/^\d+$/.test(servedPort)) continue;
+    const flag = status.TCP?.[servedPort]?.HTTPS ? `--https=${servedPort}` : `--http=${servedPort}`;
+    const off = await capture('tailscale', ['serve', flag, 'off'], { timeout: 15_000 });
+    if (off.code !== 0) { failed.push(`port ${servedPort}${detailOf(off)}`); continue; }
+    disabled.push(`tailscale serve :${servedPort}`);
+  }
+  return { disabled, note: failed.length ? `Could not turn off tailscale serve on ${from} for ${failed.join(', ')}.` : null };
+}
+
+/** GY-4317: serve the moved install on the target's tailnet with the same tailnet-only `tailscale serve` its setup runs (never a funnel); one line either way. */
+async function serveOnTargetTailnet(remoteExec: RemoteExec, to: string, url: string, socket: string): Promise<string> {
+  const self = tailscaleSelf(await remoteExec('tailscale', ['status', '--json'], { timeout: 15_000 }));
+  if (!self) return `Tailscale is not running on ${to}, so the install opens only on ${to} itself; install Tailscale there, sign in, and run mainworks up there to share it.`;
+  const share = tailnetShare(url, { dnsName: self.DNSName ?? null, ip: self.TailscaleIPs?.[0] ?? null }, (await remoteExec('test', ['-S', socket])).code === 0 ? socket : null);
+  if (!share) return `It answers at ${url}.`;
+  const served = await remoteExec(share.command[0]!, share.command.slice(1), { timeout: 30_000 });
+  return served.code === 0 ? `Open it on your tailnet at ${share.url}.` : `${share.command.join(' ')} did not finish on ${to}${detailOf(served)}; run it there once Tailscale allows serve, then open ${share.url}.`;
+}
+
+/** The move of the install whose checkout is ROOT to host TO; `into` writes the target's files under that directory instead of `TO:` over SSH. */
+export async function moveInstall(root: string, options: { to: string; into?: string; plan?: boolean; start?: boolean }, dependencies: MoveDependencies = {}) {
+  root = resolve(root);
+  const masterFile = join(stateDirectory(root), 'master.json'), connectionFile = join(stateDirectory(root), 'connection.json');
+  const stored = JSON.parse(await readFile(masterFile, 'utf8')), config = masterConfigSchema.parse(stored);
+  const from = config.hostId, to = options.to.trim();
+  if (!to) throw new Error('Use install move --to HOST [--into DIR] [--plan] [--start]');
+  if (options.start && options.into) throw new Error('--start starts the install on the target host over SSH and cannot be used with --into');
+  if (to === from) throw new Error(`This install is already on ${to}`);
+
+  const installId = installIdFor(config.repository), directory = installDirectory(installId, dependencies.configHome), exec = dependencies.run ?? run;
+  const remoteExec: RemoteExec = (program, args, runOptions = {}) => dependencies.transport
+    ? dependencies.transport.exec(program, args, { ...runOptions, allowFailure: true })
+    : capture('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', to, [program, ...args].map(shellQuote).join(' ')], { timeout: 15_000, ...runOptions });
+
+  let sshOk = true;
+  const target = createTarget(to, options.into, exec, remoteExec, () => sshOk), targetRefusals: string[] = [], warnings: string[] = [];
+  if (!options.into) {
+    const sshProbe = await remoteExec('true', []);
+    if (sshProbe.code !== 0) { sshOk = false; targetRefusals.push(`SSH to ${to} failed${detailOf(sshProbe)}; verify SSH access with \`ssh ${to} true\` and rerun`); }
+  }
+
+  // GY-4135: write under whichever config home (~/.config/mainworks or ~/.config/mainworks) the target uses.
+  const pair = standardConfigPair(dirname(directory));
+  const targetConfigHome = !pair ? dirname(directory) : await target.hasDir(pair.mainworks) ? pair.mainworks : (!options.into ? sshOk : await target.hasDir(pair.legacy)) ? pair.legacy : dirname(directory);
+  const postgres = join(directory, 'postgres'), local = existsSync(postgres);
+  const targetDirectory = join(targetConfigHome, installId), composeFile = join(directory, 'compose', 'compose.yaml');
+  const existingRecord = await readInstallRecord(directory).catch(() => null);
+  const urlPort = (() => { try { return Number(new URL(config.url).port) || null; } catch { return null; } })();
+  const serverPort = (local ? null : composeServerPort(composeFile)) ?? existingRecord?.deployment?.port ?? urlPort;
+  const composeNames = installedComposeNames(await readFile(composeFile, 'utf8').catch(() => ''), installId);
+  const volume = `${composeNames.project}_${composeNames.volume}`, volumeArchive = join(directory, 'mainworks-data.tar'), targetArchive = join(targetDirectory, basename(volumeArchive));
+  const units = (() => { try { const r = readInstallUnits(root, dependencies.unitDirectory); return { master: r.master, deploy: deployUnitOf(r) }; } catch { return null; } })();
+  const unitDirectory = dependencies.unitDirectory ?? userUnitDirectory();
+  const unitNames = [...(units ? [units.master, units.deploy] : []), ...(local ? [localUnit(installId, dirname(directory))] : [])];
+  const api = dependencies.api ?? masterApi(config.url, await readCredentialFile(config.credentialFile));
+  const registry = await api.read('agent-registry/document') as AgentRegistry;
+  const otherDirectory = pair ? join(targetConfigHome === pair.mainworks ? pair.legacy : pair.mainworks, installId) : null;
+  const sourceMachineDir = ownerMachineDirectory(dependencies.configHome), hasMachineDir = existsSync(sourceMachineDir);
+  const legacyMachine = pair ? join(pair.legacy, 'machine') : null;
+  const targetMachineDir = hasMachineDir && pair && (sourceMachineDir === legacyMachine || sourceMachineDir === join(pair.mainworks, 'machine'))
+    ? (targetConfigHome === pair.mainworks && await target.hasAnyFile([join(legacyMachine!, 'hosts.json'), join(legacyMachine!, 'helper-signing-key')]) ? legacyMachine! : join(targetConfigHome, 'machine'))
+    : sourceMachineDir;
+  const mapPath = (path: string) => path === directory ? targetDirectory : path.startsWith(`${directory}/`) ? join(targetDirectory, relative(directory, path)) : path;
+  const credentialDirectory = dirname(config.credentialFile);
+  const carried = [root, directory, ...(credentialDirectory === directory || credentialDirectory.startsWith(`${directory}/`) ? [] : [credentialDirectory])];
+  const worktrees = worktreeRepositories(root, carried), directories = [...carried, ...worktrees];
+  const resolvedCliPath = resolve(root, config.cliPath);
+  const externalCliPath = directories.some(b => resolvedCliPath === b || resolvedCliPath.startsWith(`${b}/`)) ? null : resolvedCliPath;
+  const unitFiles = unitNames.map(name => join(unitDirectory, name)).filter(existsSync);
+  const files = [...directories, ...(hasMachineDir && !directories.includes(sourceMachineDir) ? [sourceMachineDir] : []), ...unitFiles];
+  const credentials = [...credentialFiles(stored)].sort();
+  const writableDestinations = [...new Set([...directories.map(mapPath), ...(unitFiles.length ? [unitDirectory] : []), ...(hasMachineDir ? [targetMachineDir] : []), ...credentials.map(f => dirname(mapPath(f)))])].filter(p => p !== targetDirectory);
+  const stateName = basename(stateDirectory(root)), rootSkipped = [join(stateName, 'worktrees'), join(stateName, 'masked')], databaseFiles = [basename(postgres), basename(volumeArchive)];
+  const { unreadable, skipped: specials, bytes: fileBytes } = scanFiles(
+    [...directories, ...(hasMachineDir ? [sourceMachineDir] : []), ...unitFiles, ...credentials],
+    [...rootSkipped.map(e => join(root, e)), ...(!local ? [volumeArchive] : [])],
+  );
+  const copyBytes = fileBytes + (local ? 0 : await dockerVolumeBytes(volume)), requiredBytes = Math.ceil(copyBytes * 1.2);
+  const spaceCheck = (dir: string): TargetCheck => ['sh', ['-c', `${existingAncestor(dir)} df -Pk "$p"`], r => {
+    const lines = r.code === 0 ? nonEmptyLines(r.stdout) : [], cols = lines.length >= 2 ? lines.at(-1)!.split(/\s+/) : [];
+    const cap = cols.findIndex((c, i) => i >= 4 && /^(?:\d+%|-)$/.test(c)), kb = cols.length ? Number(cap >= 4 ? cols[cap - 1] : cols[3]) : NaN;
+    return Number.isFinite(kb) && kb >= 0 && kb * 1024 < requiredBytes ? [`has ${formatBytes(kb * 1024)} free at ${targetDirectory}, below the ${formatBytes(requiredBytes)} needed (${formatBytes(copyBytes)} to copy plus 20%)`, `free space on ${to} and rerun`] : null;
+  }];
+
+  if (options.into) {
+    targetRefusals.push(...(await runTargetChecks(to, [spaceCheck(join(resolve(options.into), targetDirectory))], capture)).refusals);
+  } else if (sshOk) {
+    const requiredNode = declaredNodeRequirement(config.cliPath), kinds = new Map(registry.runtimes.map(r => [r.name, r.launch.kind]));
+    const runtimeClis = [...new Set(registry.accounts.filter(a => a.enabled !== false && a.credential.host === from).map(a => { const k = kinds.get(a.runtime) ?? a.runtime, ad = runtimeAdapter(k); return ad?.headless?.program ?? ad?.recipe?.program ?? k; }))];
+    const writer = config.run?.mergeWriter, rawKey = writer?.deployKeyFile;
+    const keyFile = rawKey ? (rawKey === '~' ? homedir() : rawKey.startsWith('~/') ? join(homedir(), rawKey.slice(2)) : rawKey) : join(directory, DEPLOY_KEY_FILE);
+    const deployKey = !writer?.tokenFile && !writer?.pushAuth && (rawKey || !existsSync(join(directory, 'merge-writer.token'))) && existsSync(keyFile) ? await readFile(keyFile, 'utf8').catch(() => null) : null;
+    const gitRemote = deployKey ? ((await capture('git', ['-C', root, 'remote', 'get-url', '--push', 'origin']).then(r => r.code === 0 ? firstLine(r.stdout) : '')) || sshOrigin(config.repository)) : null;
+    const sourceServed = serverPort !== null && Object.entries((await readSourceTailnetServe())?.Web ?? {}).some(([a, w]) => Object.values(w?.Handlers ?? {}).some(h => servesInstall(a, h?.Proxy, String(serverPort))));
+    const loginHomeUrl = config.loginHome?.url ?? (registry.loginHome?.host !== to ? registry.loginHome?.target : null) ?? null, loginHomeHost = registry.loginHome?.host ?? null;
+    const buildHosts = hasMachineDir ? parseHostRecords(await readFile(join(sourceMachineDir, 'hosts.json'), 'utf8').catch(() => '[]')) : [];
+    const hostKeys = [...['id_ed25519', 'id_ecdsa', 'id_rsa', 'id_ed25519_sk', 'id_ecdsa_sk'].map(n => `"$HOME/.ssh/${n}"`), shellQuote(join(targetMachineDir, 'helper-signing-key'))].join(' ');
+    const missingTool = (tool: string): TargetCheck => ['sh', ['-c', `command -v ${tool} >/dev/null 2>&1`], r => r.code ? [`is missing ${tool}`, `install ${tool} on ${to} (e.g. apt install ${tool}) and rerun`] : null];
+    const portScript = "const net=require('node:net'),s=net.createServer();s.once('error',e=>{if(e&&e.code==='EADDRINUSE'){process.stdout.write('occupied\\n');process.exit(0);}process.exit(1);});s.listen(Number(process.argv[1]),'127.0.0.1',()=>s.close(()=>process.exit(1)));";
+    const checks: TargetCheck[] = [
+      missingTool('rsync'),
+      ['docker', ['info'], r => r.code ? [`cannot run Docker${detailOf(r)}`, `install Docker and ensure this user can run \`docker info\` on ${to}, then rerun`] : null],
+      ...(!local ? [['docker', ['compose', 'version'], r => r.code ? [`is missing the Docker Compose plugin${detailOf(r)}`, `install the Docker Compose plugin on ${to} (e.g. apt install docker-compose-plugin) and rerun`] : null] as TargetCheck] : []),
+      ['sh', ['-c', `${existingAncestor(targetDirectory)} [ -d "$p" ] && [ -w "$p" ] && [ -x "$p" ]`], r => r.code ? [`cannot write the install directory ${targetDirectory}`, `create or grant write permission on ${targetDirectory} (or its parent) on ${to}, then rerun`] : null],
+      ...writableDestinations.map((path): TargetCheck => ['sh', ['-c', `${existingAncestor(path)} [ -d "$p" ] && f="$p/.mainworks-move-probe-$$" && (: > "$f") 2>/dev/null && (/bin/rm -f "$f" 2>/dev/null || rm -f "$f")`], r => r.code ? [`cannot write ${path}`, `create or grant write permission on ${path} (or its parent) on ${to}, then rerun`] : null]),
+      missingTool('git'),
+      ...(gitRemote && deployKey ? [[e => probeRemoteWithDeployKey(gitRemote, deployKey, e), [], r => r.code ? [`cannot reach Git remote ${gitRemote} with the merge writer's deploy key${detailOf(r)}`, `check network/SSH access to ${gitRemote} from ${to} and that ${keyFile}.pub is registered on ${config.repository}, then rerun`] : null, 'git'] as TargetCheck] : []),
+      ['systemctl', ['--user', 'show-environment'], r => r.code ? [`has no reachable user systemd${detailOf(r)}`, `enable user systemd on ${to} (e.g. \`sudo loginctl enable-linger $USER\` and verify \`systemctl --user show-environment\`) and rerun`] : null],
+      ['sh', ['-c', 'loginctl show-user "${USER:-$(id -un)}" -p Linger'], r => { const l = nonEmptyLines(r.stdout).find(s => s.startsWith('Linger=')) ?? firstLine(r.stdout); return r.code || l !== 'Linger=yes' ? [`has user systemd linger off${r.code ? detailOf(r) : l ? ` (${l})` : ''}`, `enable linger on ${to} with \`loginctl enable-linger $USER\` (or \`sudo loginctl enable-linger $USER\`) and rerun`] : null; }, 'systemd'],
+      ...unitNames.map((u): TargetCheck => ['systemctl', ['--user', 'is-active', u], r => { const s = firstLine(r.stdout); return /^(active|activating|reloading)$/.test(s) ? [`already has ${u} ${s}`, `stop it on ${to} with \`systemctl --user stop ${u}\` before moving, then rerun`] : null; }, 'systemd']),
+      ['node', ['-v'], r => {
+        if (r.code) return [`is missing node${requiredNode ? ` (needs ${requiredNode.raw})` : ''}`, `install Node${requiredNode ? ` ${requiredNode.raw}` : ''} on ${to} and rerun`];
+        if (!requiredNode) return null;
+        const text = firstLine(r.stdout), found = parseSemver(text);
+        return !found ? [`has an unreadable node version (needs ${requiredNode.raw})`, `install Node ${requiredNode.raw} on ${to} and rerun`] : semverAtLeast(found, requiredNode.min) ? null : [`has node ${text} (needs ${requiredNode.raw})`, `upgrade Node to ${requiredNode.raw} on ${to} and rerun`];
+      }],
+      ['bwrap', ['--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--', '/bin/true'], r => r.code ? [`cannot run bubblewrap (bwrap)${detailOf(r)}`, `install bubblewrap (e.g. apt install bubblewrap) and allow unprivileged user namespaces on ${to}, then rerun`] : null],
+      ...(externalCliPath ? [['test', ['-f', externalCliPath], r => r.code ? [`is missing CLI ${externalCliPath}`, `install or copy it to ${externalCliPath} on ${to}, or point cliPath inside the install, then rerun`] : null] as TargetCheck] : []),
+      ...(config.herdrWorkspace || config.herdrInstance || existingRecord?.herdrInstance ? [['herdr', ['--version'], r => r.code ? [`is missing herdr${detailOf(r)}`, `install herdr on ${to} (or ensure it is on PATH) and rerun`] : null] as TargetCheck] : []),
+      ...runtimeClis.map((cli): TargetCheck => [cli, ['--version'], r => r.code ? [`is missing ${cli}${detailOf(r)}`, `install ${cli} on ${to} (or ensure it is on PATH) and rerun`] : null]),
+      ...(!local ? [['docker', ['volume', 'inspect', volume], r => r.code === 0 ? [`already has Docker volume ${volume}`, `remove or rename it on ${to} (e.g. \`docker volume rm ${volume}\`) before moving, then rerun`] : null] as TargetCheck] : []),
+      ...(serverPort !== null ? [['node', ['-e', portScript, String(serverPort)], r => r.code === 0 && r.stdout.trim() === 'occupied' ? [`already has a process listening on 127.0.0.1:${serverPort}`, `stop whatever uses port ${serverPort} on ${to} or change this install's port before moving, then rerun`] : null] as TargetCheck] : []),
+      ...(sourceServed ? [['tailscale', ['status', '--json'], r => tailscaleSelf(r) ? null : [`has Tailscale missing or offline${r.code ? detailOf(r) : ''}, so people reaching this install over Tailscale will lose access after the move`, `install Tailscale on ${to} and sign in (\`tailscale up\`) before moving`], 'warn'] as TargetCheck] : []),
+      ...(loginHomeUrl ? [['sh', ['-c', (() => { const q = shellQuote(`${loginHomeUrl.replace(/\/+$/, '')}/health`); return `if command -v curl >/dev/null 2>&1; then curl -fsS --max-time 5 ${q} >/dev/null; elif command -v node >/dev/null 2>&1; then node -e 'fetch(process.argv[1],{signal:AbortSignal.timeout(5000)}).then(r=>{if(!r.ok){process.stderr.write("HTTP "+r.status+"\\n");process.exit(1)}}).catch(e=>{process.stderr.write(((e&&e.message)||String(e))+"\\n");process.exit(1)})' ${q}; else echo "neither curl nor node is available on target" >&2; exit 127; fi`; })()], r => r.code ? [`cannot reach login-home service ${loginHomeHost ? `${loginHomeHost} (${loginHomeUrl})` : loginHomeUrl}${detailOf(r)}, so sessions on ${to} will fail to borrow account logins`, `ensure ${to} can reach ${loginHomeUrl.replace(/\/+$/, '')}/health (e.g. start \`mainworks host login-home serve\`${loginHomeHost ? ` on ${loginHomeHost}` : ''} and check Tailscale/firewall access) before moving`] : null, 'warn'] as TargetCheck] : []),
+      ...buildHosts.map((host): TargetCheck => [e => e('sh', ['-c', `set --; for f in ${hostKeys}; do [ -f "$f" ] && set -- "$@" -i "$f"; done; ssh ${['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '"$@"', '-o', `UserKnownHostsFile=${join(targetMachineDir, 'known_hosts')}`, '-o', 'StrictHostKeyChecking=accept-new', ...sshTarget(host.target), 'true'].map(w => w === '"$@"' ? w : shellQuote(w)).join(' ')}`], { timeout: 20_000 }), [], r => r.code === 255 || r.code === 127 ? [`cannot reach build machine ${host.target} over SSH${detailOf(r, lastLine)}, so its trials would run on ${to} alone`, `run \`${hostAddCommand(host.target, host.login)}\` on ${to}`] : null, 'warn']),
+      spaceCheck(targetDirectory),
+    ];
+    const probed = await runTargetChecks(to, checks, remoteExec);
+    targetRefusals.push(...probed.refusals); warnings.push(...probed.warnings);
+  }
+  const summary = (next: string) => [next, ...warnings].join('\n');
+
+  const serverImage = local ? null : (composeServerImage(composeFile) ?? existingRecord?.deployment?.image ?? `mainworks-local:${installId}`);
+  const serverImageSource = [join(directory, 'deploy', 'build', '.mainworks', 'cli-published'), join(directory, 'deploy', 'build', `.${legacyName}`, 'cli-published'), join(directory, 'deploy', 'build'), root, dirname(dirname(config.cliPath))].find(c => existsSync(join(c, 'Dockerfile')));
+  const mappedServerImageSource = serverImageSource ? mapPath(serverImageSource) : root;
+  const database = local ? { kind: 'directory' as const, path: postgres } : { kind: 'volume' as const, volume, archive: volumeArchive };
+  const published = publishedSourceImages(root)?.trial ?? null, trialImage = trialImagePlan({ sourceRoot: root }, published);
+
+  const sourceKey = join(sourceMachineDir, 'helper-signing-key'), targetKey = join(targetMachineDir, 'helper-signing-key');
+  const sourceKeyText = hasMachineDir && existsSync(sourceKey) ? await readFile(sourceKey, 'utf8').catch(() => null) : null;
+  const targetKeyText = sourceKeyText !== null ? await target.readText(targetKey) : null;
+  const targetKeyExists = sourceKeyText !== null && (targetKeyText !== null || target.exists(targetKey));
+  const signingKeyConflict = targetKeyExists && (targetKeyText === null || targetKeyText.trim() !== sourceKeyText!.trim());
+
+  const { work } = await api.read('work-snapshot?view=bounded') as { work: { key: string; lease?: { owner: string } | null }[] };
+  const state = await readDaemonState(root, config).catch(() => null);
+  const workRefusals = [
+    ...work.filter(i => i.lease).map(i => `${i.key} is leased to ${i.lease!.owner}`),
+    ...(state?.mergeWriter.inFlight ? [`${state.mergeWriter.inFlight.key} is in a merge trial`] : []),
+    ...(state?.mergeWriter.queue ?? []).map(e => `${e.key} is queued to merge`),
+  ];
+
+  const refusals = [...targetRefusals, ...workRefusals, ...(signingKeyConflict ? [`${targetKey} on ${to} differs from ${sourceKey}; refusing to overwrite the target's helper signing key`] : [])];
+  const accounts = registry.accounts.filter(a => a.credential.host === from).map(a => a.name);
+  const loopUnitNames = (units ? [units.master, units.deploy] : []).filter(n => existsSync(join(unitDirectory, n)));
+  const loopStop = loopUnitNames.map(n => ['systemctl', '--user', 'stop', n]), localPlaneUnit = local ? localUnit(installId, dirname(directory)) : null;
+  const planeStop = localPlaneUnit ? [['systemctl', '--user', 'stop', localPlaneUnit]] : [['docker', 'compose', '--project-directory', join(directory, 'compose'), 'stop']];
+  const stop = [...loopStop, ...planeStop], sourceSystemdUnits = [...loopUnitNames, ...(localPlaneUnit ? [localPlaneUnit] : [])];
+  const skipped = specials.length ? `Left behind ${specials.length} socket, FIFO or device file${specials.length === 1 ? '' : 's'}, which nothing can copy: ${specials.join(', ')}` : null;
+  const start = [
+    ...(options.into ? [trialImageStartCommand(root)] : []),
+    ...(local ? [] : [
+      `docker volume create ${volume}`,
+      `docker run --rm -v ${volume}:/data -v ${shellQuote(targetDirectory)}:/in postgres:17-alpine tar -C /data -xf /in/mainworks-data.tar`,
+      `docker image inspect ${shellQuote(serverImage!)} >/dev/null 2>&1 || docker build --tag ${shellQuote(serverImage!)} ${shellQuote(mappedServerImageSource)}`,
+      `docker compose --project-directory ${shellQuote(join(targetDirectory, 'compose'))} up -d`,
+    ]),
+    ...(unitNames.length ? ['systemctl --user daemon-reload', `systemctl --user enable --now ${unitNames.join(' ')}`] : []),
+    `cd ${root} && mainworks master status`,
+  ];
+  const plan = { from, to, target: options.into ? resolve(options.into) : `${to} over SSH`, database, files, worktrees, credentials, accounts, refusals, warnings, unreadable, skipped,
+    trialImage: { title: trialImage.title, command: trialImage.command }, stop: stop.map(c => c.join(' ')), start };
+  const onlyWorkRefusals = workRefusals.length > 0 && !signingKeyConflict && !targetRefusals.length;
+  if (options.plan) {
+    const next = !refusals.length ? (options.start ? `Rerun without --plan to move and start the install on ${to}` : 'Rerun without --plan to move the install')
+      : onlyWorkRefusals ? 'Wait until nothing is leased, trialled or queued, then rerun without --plan' : `Resolve the refusals above on ${to}, then rerun without --plan`;
+    return { ...plan, applied: false, started: false, next: summary(next) };
+  }
+  if (refusals.length) throw new Error(onlyWorkRefusals ? `The install cannot move while work is in flight: ${refusals.join('; ')}` : refusals.length === 1 ? `The install cannot move: ${refusals[0]}` : `The install cannot move:\n${refusals.join('\n')}`);
+  if (unreadable.length) throw new Error(`Nothing was moved: the move cannot read ${unreadable.join(', ')}; make each readable or remove it, then rerun`);
+
+  await persistLoopStateScope(masterFile, stored);
+  const each = async (cmds: string[][], strict = false) => { for (const [p, ...a] of cmds) await (strict ? exec(p!, a) : exec(p!, a).catch(() => {})); };
+  const stopping = dependencies.stop ?? (c => each(c)), starting = dependencies.start ?? (c => each(c, true)), disabling = dependencies.disable ?? (c => each(c));
+  const baseUrl = config.url.replace(/\/+$/, '');
+
+  let expectedCommit: string | null = null;
+  if (options.start) {
+    try { const r = await fetch(`${baseUrl}/healthz`, { signal: AbortSignal.timeout(10_000) }); if (r.ok) expectedCommit = healthCommit(await r.json()); } catch { /* fall back */ }
+    expectedCommit ??= recordedCommit(root) ?? cliCommit(root);
+  }
+
+  const teardown: (() => Promise<string>)[] = [], repointed: string[] = [];
+  const removeArchive = async (side: 'source' | 'target') => {
+    const label = side === 'source' ? `${volumeArchive} on ${from}` : `${targetArchive} on ${to}`;
+    try { await (side === 'source' ? rm(volumeArchive, { force: true }) : target.remove(targetArchive)); return { ok: true as const, label }; }
+    catch (err) { return { ok: false as const, label: `${label} (${(err as Error).message})` }; }
+  };
+  const undoArchive = (side: 'source' | 'target') => () => removeArchive(side).then(r => `${r.ok ? 'removed' : 'could not remove'} ${r.label}`);
+  const stopNow = async (commands: string[][], what: string) => { if (!commands.length) return; teardown.push(async () => { await starting(commands.map(([p, ...a]) => [p!, ...a.map(w => w === 'stop' ? 'start' : w)])); return `started ${what} again`; }); await stopping(commands); };
+  const runTargetStep = async (step: string, program: string, args: string[], runOptions: RunOptions = {}) => { const res = await remoteExec(program, args, runOptions); if (res.code !== 0) throw new Error(`step "${step}" failed: ${commandOutput(res)}`); };
+  const stopRemote = (program: string, args: string[], what: string) => async () => { const res = await remoteExec(program, args, { timeout: 60_000 }); if (res.code !== 0) throw commandFailure(program, res); return what; };
+  const mergeMachineFile = async (name: string, merge: (existing: string, incoming: string) => string) => {
+    const sourceFile = join(sourceMachineDir, name); if (!existsSync(sourceFile)) return;
+    const mode = (await lstat(sourceFile)).mode & 0o777, sourceText = await readFile(sourceFile, 'utf8'), targetFile = join(targetMachineDir, name), existing = await target.readText(targetFile);
+    await target.writeText(targetFile, existing !== null ? merge(existing, sourceText) : sourceText, mode);
+  };
+
+  try {
+    await stopNow(loopStop, loopStop.map(c => c.at(-1)).join(', '));
+    for (const path of directories) {
+      const exclude = [...(path === root ? rootSkipped : path === directory ? databaseFiles : []), ...(hasMachineDir && sourceMachineDir.startsWith(`${path}/`) ? [relative(path, sourceMachineDir)] : [])];
+      await target.copy(path, { dest: mapPath(path), contents: true, exclude });
+    }
+    for (const file of unitFiles) await (targetDirectory !== directory ? target.writeText(file, (await readFile(file, 'utf8')).replaceAll(directory, targetDirectory), 0o644) : target.copy(file));
+    for (const file of credentials) await target.copy(file, { dest: mapPath(file), mode: 0o600 });
+    if (hasMachineDir) {
+      await target.copy(sourceMachineDir, { dest: targetMachineDir, contents: true, exclude: ['hosts.json', 'known_hosts', 'helper-signing-key'] });
+      if (sourceKeyText !== null && !targetKeyExists) await target.copy(sourceKey, { dest: targetKey, mode: 0o600 });
+      await mergeMachineFile('hosts.json', (a, b) => `${JSON.stringify(deduplicateHostRecords([...parseHostRecords(a), ...parseHostRecords(b)]), null, 2)}\n`);
+      await mergeMachineFile('known_hosts', (a, b) => { const lines = [...new Set([...a.split(/\r?\n/), ...b.split(/\r?\n/)].filter(Boolean))]; return lines.length ? `${lines.join('\n')}\n` : ''; });
+    }
+    if (otherDirectory) await target.symlink(otherDirectory, join('..', basename(targetConfigHome), installId));
+    if (!existingRecord) {
+      const now = new Date().toISOString();
+      const record = installRecordSchema.parse({ version: 1, installId, repository: config.repository, provider: local ? 'local' : 'compose', baseBranch: config.baseBranch, url: config.url, deployment: { local, port: urlPort, image: serverImage }, createdAt: now, updatedAt: now });
+      await target.writeText(join(targetDirectory, 'install.json'), `${JSON.stringify(record, null, 2)}\n`, 0o600);
+    }
+    for (const file of [masterFile, connectionFile].filter(existsSync)) await target.writeText(file, JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), hostId: to }, null, 2), 0o600);
+    if (!options.into) await provisionTrialImage({ transport: dependencies.transport ?? targetTransport(to, exec), sourceRoot: root }, published);
+    for (const name of accounts) {
+      await registryCommand(config, ['account', 'set', name, '--host', to, '--reason', `Install moved from ${from} to ${to}`], api);
+      if (repointed.push(name) === 1) teardown.push(async () => {
+        for (let attempt = 1; ; attempt++) {
+          try { for (const n of repointed) await registryCommand(config, ['account', 'set', n, '--host', from, '--reason', `Install move to ${to} failed`], api); break; }
+          catch (retry) { if (attempt >= 30) throw retry; await new Promise(w => setTimeout(w, 1000)); }
+        }
+        return `${repointed.join(', ')} point at ${from} again`;
+      });
+    }
+    await stopNow(planeStop, 'the control plane');
+    if (local) await target.copy(postgres, { dest: join(targetDirectory, 'postgres'), contents: true });
+    else {
+      teardown.unshift(undoArchive('source'));
+      await exec('docker', ['run', '--rm', '-v', `${volume}:/data`, '-v', `${directory}:/out`, 'postgres:17-alpine', 'tar', '-C', '/data', '-cf', '/out/mainworks-data.tar', '.']);
+      teardown.push(undoArchive('target'));
+      await target.copy(volumeArchive, { dest: targetArchive });
+    }
+    if (options.into) await writeFile(join(resolve(options.into), 'start.sh'), `#!/bin/sh\nset -e\n${start.join('\n')}\n`, { mode: 0o700 });
+    if (options.start) {
+      if (!local) {
+        await runTargetStep('create database volume on target', 'docker', ['volume', 'create', volume], { timeout: 60_000 });
+        teardown.push(stopRemote('docker', ['volume', 'rm', volume], `removed Docker volume ${volume} on ${to}`));
+        await runTargetStep('restore database volume on target', 'docker', ['run', '--rm', '-v', `${volume}:/data`, '-v', `${targetDirectory}:/in`, 'postgres:17-alpine', 'tar', '-C', '/data', '-xf', '/in/mainworks-data.tar'], { timeout: 300_000 });
+        await runTargetStep('prepare server image on target', 'sh', ['-c', `docker image inspect ${shellQuote(serverImage!)} >/dev/null 2>&1 || docker build --tag ${shellQuote(serverImage!)} ${shellQuote(mappedServerImageSource)}`], { timeout: 300_000 });
+        const targetCompose = ['compose', '--project-directory', join(targetDirectory, 'compose')];
+        teardown.push(stopRemote('docker', [...targetCompose, 'down'], `removed the control plane containers on ${to}`), stopRemote('docker', [...targetCompose, 'stop'], `stopped the control plane on ${to}`));
+        await runTargetStep('start control plane on target', 'docker', [...targetCompose, 'up', '-d'], { timeout: 120_000 });
+      }
+      if (unitNames.length) {
+        await runTargetStep('reload user systemd on target', 'systemctl', ['--user', 'daemon-reload'], { timeout: 60_000 });
+        teardown.push(stopRemote('systemctl', ['--user', 'stop', ...unitNames], `stopped ${unitNames.join(', ')} on ${to}`));
+        await runTargetStep('start units on target', 'systemctl', ['--user', 'start', ...unitNames], { timeout: 60_000 });
+      }
+      await waitForTargetHealth(remoteExec, `${baseUrl}/healthz`, expectedCommit, dependencies.healthTimeoutMs ?? 60_000, dependencies.healthIntervalMs ?? 1_000);
+      if (unitNames.length) {
+        await verifyTargetUnitsActive(remoteExec, unitNames, dependencies.unitSettleMs ?? 2_000);
+        await runTargetStep('enable units on target', 'systemctl', ['--user', 'enable', ...unitNames], { timeout: 60_000 });
+      }
+    }
+  } catch (error) {
+    const undone: string[] = [];
+    try { for (const undo of teardown.reverse()) undone.push(await undo()); }
+    catch (undo) { throw new Error(`The move to ${to} failed (${(error as Error).message}) and could not be fully undone (${(undo as Error).message})${undone.length ? `; it ${undone.join('; ')}` : ''}`); }
+    throw new Error(`The move to ${to} failed: ${(error as Error).message}. Undone: ${undone.length ? undone.join('; ') : 'nothing had changed'}; the install still runs on ${from}`);
+  }
+  if (options.start) {
+    const disabled: string[] = [], removed: string[] = [], removeFailed: string[] = [];
+    if (sourceSystemdUnits.length) { await disabling(sourceSystemdUnits.map(n => ['systemctl', '--user', 'disable', n])); disabled.push(...sourceSystemdUnits); }
+    if (!local && existsSync(composeFile)) {
+      const current = await readFile(composeFile, 'utf8'), updated = current.replace(/^([ \t]*restart:[ \t]*).+$/gm, '$1no');
+      if (updated !== current) await writeFile(composeFile, updated, 'utf8');
+      disabled.push(`${composeNames.project} (compose)`);
+    }
+    const sourceServe = await clearSourceTailnetServe(serverPort, from);
+    disabled.push(...sourceServe.disabled);
+    if (!local) for (const side of ['source', 'target'] as const) { const r = await removeArchive(side); (r.ok ? removed : removeFailed).push(r.label); }
+    const tailnet = await serveOnTargetTailnet(remoteExec, to, config.url, join(targetDirectory, 'compose', 'serve', 'serve.sock'));
+    const next = `The install is running on ${to}${disabled.length ? `; disabled on ${from}: ${disabled.join(', ')}` : ''}${removed.length ? `; removed ${removed.join(' and ')}` : ''}${removeFailed.length ? `; could not remove ${removeFailed.join(' and ')}` : ''}. ${tailnet}${sourceServe.note ? ` ${sourceServe.note}` : ''}`;
+    return { ...plan, applied: true, started: true, disabled, removed, ...(expectedCommit ? { commit: expectedCommit } : {}), next: summary(next) };
+  }
+  return { ...plan, applied: true, started: false, next: summary(`On ${to}, run: ${start.join(' && ')}`) };
+}

@@ -1,0 +1,28 @@
+{
+  "id": "workers-host-list",
+  "title": "Workers lists this machine and an added host with cores, temperature, steal and runs now, and an unreachable host as away",
+  "description": "The added host is a fixture prepared by running the script `mainworks host prepare` prints: dedicated unprivileged gy-compute user, rootless Docker on its own socket, key restricted to the forced-command mainworks-host-shim, not in the docker group. `host add` accepts it through the shim and refuses an unrestricted key, a root target and a docker-group user. Each loop cycle reads this machine and every added host (cores, hottest CPU sensor, steal, trial containers running now); /api/status serves them and the Workers page lists them in a Hosts table, this machine first; a host that does not answer reads Away with its reason. At 1280 px and 390 px.",
+  "tags": ["dashboard", "hosts"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the prepared host: the script host prepare prints, run, leaves gy-compute with rootless Docker and a shim-only key; host add refuses an unrestricted key, root and a docker-group user",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/host-security.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "host add records the prepared host and writes nothing on it; one without Docker or unreachable is refused with a plain reason",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/host-add.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "the host list on the served Workers page, read from the prepared fixture through its shim",
+      "run": "npm run test:browser -- browser-tests/workers-host-list.spec.ts",
+      "timeoutSeconds": 420
+    }
+  ]
+}

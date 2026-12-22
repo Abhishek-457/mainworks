@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "with the Lead over its cores, build machines with room, Claude logins the login home will not lend while in use on the Lead and a Lead-only account tried last, the Builders line names each account's own refusal once, within 300 characters (GY-5434)",
+  "run": "test ! -e tests/builders-line-names-login-lending-refusals.test.ts || node --import tsx tests/helpers/run-tests.ts tests/builders-line-names-login-lending-refusals.test.ts",
+  "timeoutSeconds": 300
+}

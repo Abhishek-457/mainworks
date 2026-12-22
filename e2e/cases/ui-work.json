@@ -1,0 +1,11 @@
+{
+  "id": "ui-work",
+  "title": "Work is a filtered, searchable list of one-line cards, and each item opens on Checks and diff, Live session, Lead and Details",
+  "description": "A real browser on the built dashboard over a real control plane, as operator and as viewer at 1280 and 390 px: Work shows filter tabs (In flight, Blocked, Up next, Shipped today, All), a search by title, key or commit, goal chips, one card per item with key and goal, title, Builder and revision, a status of at most three words and an age, the flow metrics behind Flow details, and Human requests as a row that opens every request and answer. The operator files a work item, holds and releases one for real; the viewer's New work item is disabled and the API refuses the viewer's create, hold and priority with 403. An item opens in one click on four tabs, and its Details tab shows requirements, review and gates, deployment and activity. Over 25 not-moving, 5 held and 4,000 delivered items with a failed and a stale item at 1280x800 and 390x844, every filter and every item tab has no sideways scroll, primary content above the fold, at most one alert, search by commit finds a delivered item, and full-page screenshots are kept.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "Work list, item tabs, roles and crowded layout at 1280 and 390 px", "run": "npm run test:browser -- browser-tests/ui-work.spec.ts", "timeoutSeconds": 600 }
+  ]
+}

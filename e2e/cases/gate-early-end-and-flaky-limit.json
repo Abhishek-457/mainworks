@@ -1,0 +1,11 @@
+{
+  "id": "gate-early-end-and-flaky-limit",
+  "title": "The release check ends a round early on a case that fails the same way twice, and an open flaky item no longer hides a case that fails the same way every round",
+  "description": "Run the batch gate over stubbed batches with its record written to disk between rounds: a case whose re-run fails at the batch run's step goes straight to blame, the other failing cases neither re-run nor probed, and the reason names the case and its step; a case with an open flaky item failing at one step three rounds running is blamed and reverted, while one failing at different steps stays flaky.",
+  "tags": ["api", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "the gate ends a round early and lifts the flaky exemption on a repeated step", "run": "node --import tsx tests/helpers/run-tests.ts tests/gate-early-end-and-flaky-limit.test.ts", "timeoutSeconds": 300 }
+  ]
+}

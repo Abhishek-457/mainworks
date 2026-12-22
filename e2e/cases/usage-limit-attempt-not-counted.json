@@ -1,0 +1,11 @@
+{
+  "id": "usage-limit-attempt-not-counted",
+  "title": "An attempt its provider's usage limit ends counts toward no bound of the item",
+  "description": "Real dispatch with a stub runtime that commits, then exits on cursor's weekly-limit notice: the account is held, the loop charges no strike, and the item relaunches on another account told to carry the finished commit over. Against a real control plane, three attempts the loop ends on the limit neither block the item nor move it to the strong runtimes, and a lease refusal printed after a quota ending is no strike; three equal launch refusals still block it, refused attempts still count, and an ordinary ending's lease refusal is still a strike.",
+  "tags": ["dispatch", "workers"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    { "kind": "command", "name": "usage-limit attempt not counted", "run": "node --import tsx tests/helpers/run-tests.ts tests/usage-limit-attempt-not-counted.test.ts", "timeoutSeconds": 600 }
+  ]
+}

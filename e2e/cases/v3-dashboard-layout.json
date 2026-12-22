@@ -1,0 +1,14 @@
+{
+  "id": "v3-dashboard-layout",
+  "title": "Check the V3 dashboard observer in combined and standalone repositories",
+  "description": "Verify the observer selects the Go module without losing revision stamping and preserves probe failure handling.",
+  "target": "any",
+  "required": false,
+  "tags": ["deployment", "regression"],
+  "steps": [{
+    "kind": "command",
+    "name": "Check the observer build command and HTTP evidence rules",
+    "run": "cd v3 && bash tests/dashboard-http.sh",
+    "timeoutSeconds": 60
+  }]
+}

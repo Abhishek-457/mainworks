@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Engine } from '../src/engine.js';
+import type { Store } from '../src/store.js';
+import type { server } from '../src/server.js';
+import { verificationRequest } from '../src/cli/verification-request.js';
+import { useTestStore } from './helpers/test-store.js';
+import { lifecycle } from './helpers/work-lifecycle.js';
+import { apiOk } from './helpers/api.js';
+import { until } from './helpers/until.js';
+
+const operator = { id: 'operator', role: 'admin' as const, sessionKind: 'human' as const };
+const worker = { id: 'worker', role: 'worker' as const, token: 'worker-test-token' };
+const host = { id: 'host', role: 'coordinator' as const, token: 'host-test-token' };
+let store: Store, engine: Engine, http: ReturnType<typeof server>, url = '';
+useTestStore('long-verification', { leaseSeconds: 600, principals: [operator, worker, host], credentials: [worker, host] }, ctx => {
+  ({ store, engine, http, url } = ctx);
+  engine.gitRunner = null;
+});
+
+test('unit:server-keeps-long-verification-open — a simulated verification past 300 seconds receives its HTTP reply', async () => {
+  let work = await lifecycle(engine, operator, { type: 'chore', title: 'Long verification', criteria: [{ id: 'AC-1', text: 'Replies', proofs: ['unit:server-keeps-long-verification-open', 'e2e:fixture'] }] }, { claim: worker, workspace: { host: 'test', path: process.cwd(), branch: 'mainworks/test' } });
+  // Scale socket time by 1000: 300 ms represents the reported 300 s cutoff.
+  // Use real socket timers and a real delayed host reply, not a mocked response.
+  http.setTimeout(300);
+  const timeouts: number[] = [];
+  http.prependListener('request', (_req, res) => {
+    const original = res.setTimeout;
+    res.setTimeout = function (ms, callback) {
+      timeouts.push(ms);
+      return original.call(this, ms / 1000, callback);
+    };
+  });
+  const api = (path: string, body: unknown, token = host.token) => apiOk(url, token, path, { method: 'POST', body });
+  const head = 'a'.repeat(40);
+  // The waiting client is the one `complete` really sends: node:http behind verificationRequest, with no
+  // 300 s undici header deadline; GY-5794: neither it nor the server's socket bounds the wait, the run's own limit does.
+  const pending = verificationRequest(`${url}/api/work/${work.id}/worker-verification`, { method: 'POST', headers: {
+    Authorization: `Bearer ${worker.token}`, 'Content-Type': 'application/json',
+  }, body: JSON.stringify({ head, epoch: 1, mode: 'verify' }) })
+    .then(async response => {
+      const value = await response.json();
+      assert.equal(response.status, 200, JSON.stringify(value));
+      return { value, error: null };
+    }, error => ({ value: null, error }));
+  const jobs = await until(async () => {
+    const taken = await api('worker-verifications/take', { host: 'test' });
+    return taken.length ? taken : null;
+  }, 'worker verification job is queued and taken', 1_000, 10);
+  assert.equal(jobs.length, 1);
+  await delay(400); // 400 simulated seconds, beyond the old cutoff.
+  const result = { record: { key: work.key, head, clean: true, at: new Date().toISOString(), ran: [], outstanding: [] },
+    rerun: { flaked: [], baseFailures: [] } };
+  await api('worker-verifications/finish', { id: jobs[0].id, result });
+  const reply = await pending;
+  assert.equal(reply.error, null);
+  assert.deepEqual(reply.value, result);
+  assert.deepEqual(timeouts, [0], 'this reply waits as long as its verification queues');
+  assert.equal(http.timeout, 300, 'other routes retain the ordinary socket timeout');
+  assert.equal(http.requestTimeout, 300_000, 'request uploads retain their limit');
+  assert.equal(http.headersTimeout, 60_000, 'headers retain their limit');
+  assert.equal((await store.events(work.id)).filter(event => event.kind === 'work.self-verified').length, 1);
+});

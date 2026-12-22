@@ -1,0 +1,9 @@
+{
+  "id": "ui-delivery",
+  "title": "Delivery separates main, observed serving and verified live",
+  "description": "Exercise Delivery tabs, retained controls and role restrictions, release failures and stale observations, and desktop and phone layouts, including a 566-case library with five-row expansion, collapse and search.",
+  "tags": ["dashboard", "delivery"],
+  "target": "any",
+  "required": false,
+  "steps": [{ "kind": "command", "name": "Delivery browser proof", "run": "npm run test:browser -- browser-tests/ui-delivery.spec.ts", "timeoutSeconds": 3600 }]
+}

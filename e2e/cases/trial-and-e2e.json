@@ -1,0 +1,19 @@
+{
+  "id": "trial-and-e2e",
+  "title": "E2E trials and their checkouts get the serve environment they need",
+  "description": "A stopped trial's checkouts are removed, and review-serve, reviewer and e2e-trial hand the candidate's serve its MAINWORKS_E2E variables.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a stopped trial's checkout and unowned trial checkouts older than an hour are taken back (GY-4971)",
+      "run": "test ! -e tests/trial-checkout-removed.test.ts || node --import tsx tests/helpers/run-tests.ts tests/trial-checkout-removed.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

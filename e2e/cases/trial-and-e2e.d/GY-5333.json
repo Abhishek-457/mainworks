@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "review-serve, reviewer and e2e-trial hand a candidate's serve MAINWORKS_E2E_* beside the former prefix's names, and a head declared in mainworks.json alone is served (GY-5333)",
+  "run": "test ! -e tests/mainworks-e2e-serve-env.test.ts || node --import tsx tests/helpers/run-tests.ts tests/mainworks-e2e-serve-env.test.ts",
+  "timeoutSeconds": 600
+}

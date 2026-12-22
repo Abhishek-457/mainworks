@@ -1,0 +1,16 @@
+{
+  "id": "hold-lifts-when-named-fix-served",
+  "title": "A hold naming a fix lifts once that fix is in the served build",
+  "description": "A hold whose reason names an item (or lead hold --until-item) waits on that item. The loop keeps it held while the item is unmerged or merged but not served, and releases it once the item's merge commit is an ancestor of the served commit, even a later merge only the deploy's clone holds, naming both. A check git cannot answer is noted once per item and revision, and the hold stays.",
+  "tags": ["regression"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a hold on a named fix lifts when the fix is served",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:hold-lifts-when-named-fix-served tests/hold-lifts-when-named-fix-served.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

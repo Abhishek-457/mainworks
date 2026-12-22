@@ -1,0 +1,11 @@
+{
+  "id": "goal-seam-spec",
+  "title": "A goal's seam spec reaches the builder and reviewer of each of its items",
+  "description": "A real control plane on a temporary Postgres. The Lead files a goal's first item with a seam spec (where the code goes, what to reuse, what is out of scope), a second item under the goal and an item of a goal with none. The loop's coordination and bounded reads attach the seam to both items of the goal and to no other; the builder's prompt and the reviewer's code, product and retry requests list every seam line as a criterion; the goal page lists each line; revising the seam reaches every item on the next read. A builder the loop dispatches reads the lines in its request, and a reviewer the loop launches judges the real diff by them: the launch registers on the control plane and keeps the seam with its review inputs, and its BLOCKING verdict naming a broken seam line posts through the real route and returns the item to rework. The goal without a seam gets the exact prompts of an item with no goal, in its prompts, its dispatched request and its launched review.",
+  "tags": ["review", "dispatch"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "the seam reaches the dispatched builder and the launched reviewer of each item, shows on the goal page, a BLOCKING seam line reworks, and no seam changes nothing", "run": "node --import tsx tests/helpers/run-tests.ts tests/goal-seam-spec.test.ts", "timeoutSeconds": 300 }
+  ]
+}

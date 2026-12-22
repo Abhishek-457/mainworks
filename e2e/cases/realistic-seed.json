@@ -1,0 +1,22 @@
+{
+  "id": "realistic-seed",
+  "title": "One realistic seed restores in under 2 s, reviewer screenshots render against it at 1140 px, and every dashboard page holds at a sweep of widths on it",
+  "description": "GY-5264: one seed shaped like the live install (counts and string lengths from e2e/realistic-seed-profile.json, measured by scripts/realistic-seed-profile.mjs) restores on a real temporary Postgres from its prebuilt template in under 2 seconds with at least 5,000 closed items, 40 open items, 5 Caretaker faults and titles of 200+ characters. A reviewer screenshot request for a web/ change captures its pages from the real control plane on a fresh copy of it, at 1140 px among its widths. The same walk is the layout guard: every dashboard page and Settings tab at 390, 800, 1140 and 1280 px fails on content that spills, sits off-screen, is cut off, overlaps or is still loading; a page with each fault is reported.",
+  "tags": ["seed", "screenshots", "dashboard"],
+  "target": "uat",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the seed restores in under 2 s with the install's volumes, and a reviewer's screenshots render against it at 1140 px",
+      "run": "node --import tsx --test --test-name-pattern=e2e:realistic-seed tests/realistic-seed.test.ts",
+      "timeoutSeconds": 1200
+    },
+    {
+      "kind": "command",
+      "name": "every dashboard page holds at 390, 800, 1140 and 1280 px on the seed",
+      "run": "node --import tsx --test --test-name-pattern=e2e:layout-guard tests/realistic-seed.test.ts",
+      "timeoutSeconds": 1800
+    }
+  ]
+}

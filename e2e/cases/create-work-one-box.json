@@ -1,0 +1,9 @@
+{
+  "id": "create-work-one-box",
+  "title": "File a title; the master writes criteria before ordinary release and dispatch",
+  "description": "A served dashboard files a draft with title, why and simplest but no criteria, against a real control plane and isolated Postgres. Empty drafts cannot release, claim or dispatch, and wake the master once. Strict master requirements clear draft attention but leave ready false; the ordinary loop releases and dispatches. Advanced still files validated criteria.",
+  "tags": ["dashboard", "filing", "master"],
+  "target": "any",
+  "required": false,
+  "steps": [{ "kind": "command", "name": "draft filing through master requirements to dispatch", "run": "npm run test:browser -- browser-tests/create-work-one-box.spec.ts", "timeoutSeconds": 240 }]
+}

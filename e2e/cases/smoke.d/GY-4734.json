@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "tests/reviewer-size.test.ts keeps its byte-identical prompt digest assertions without a line-count cap on src/reviewer.ts (GY-4734)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/reviewer-size.test.ts",
+  "timeoutSeconds": 60
+}

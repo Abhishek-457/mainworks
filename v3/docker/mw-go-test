@@ -1,0 +1,21 @@
+#!/bin/sh
+# Offline fast test for the V3 dashboard and guide packages. mw-test extracts
+# the candidate to /tmp/src. Exit 1 means a test or compile failure. Exit 75
+# means this image cannot judge the candidate and the job may retry.
+set -u
+src=/tmp/src/v3
+seed=/opt/mw-go/seed
+cache=/tmp/mw-go-cache
+fail() {
+  echo "mw-go-test: $*" >&2
+  exit 75
+}
+test "$(id -u):$(id -g)" = 65534:65534 || fail "run as UID and GID 65534"
+test -f "$src/go.mod" && test -f "$src/go.sum" || fail "missing candidate $src/go.mod or go.sum"
+cmp -s /opt/mw-go/go.mod "$src/go.mod" && cmp -s /opt/mw-go/go.sum "$src/go.sum" ||
+  fail "candidate go.mod or go.sum differs from this image; build a new image after that change is released"
+test ! -e "$cache" || fail "$cache already exists"
+cp -R "$seed" "$cache" || fail "cannot copy the compiler cache seed"
+export GOCACHE="$cache" GOMODCACHE=/opt/mw-go/mod GOFLAGS=-mod=readonly GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local CGO_ENABLED=0
+cd "$src" || fail "cannot enter $src"
+exec go test -count=1 -mod=readonly ./internal/dashboard ./internal/guide

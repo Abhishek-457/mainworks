@@ -1,0 +1,14 @@
+{
+  "id": "help-opens-how-mainworks-works",
+  "title": "Help and the first-time checklist open How Mainworks works, served by the dashboard itself",
+  "description": "A real browser on the built dashboard, signed in as the owner. Settings → Help's guide link and the first-time checklist's guide link both read 'How Mainworks works' and open /how-mainworks-works.html from the same origin in a new tab. The page answers 200 as text/html, shows 'Version 10 · updated 8 Dec 2026' in its bottom-left corner, is titled 'How Mainworks works', says every page is checked at many screen widths, draws eight steps from Idea to Live, and choosing Combine shows Combine in its readout, with no script errors at 1280 and 380 px wide. No link to the old artifact remains under web/.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Help and the checklist open the served guide",
+    "run": "npm run test:browser -- browser-tests/help-opens-how-mainworks-works.spec.ts",
+    "timeoutSeconds": 420
+  }]
+}

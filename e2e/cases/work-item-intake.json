@@ -1,0 +1,119 @@
+{
+  "id": "work-item-intake",
+  "title": "An operator creates a work item, finds it in the work list and releases it",
+  "description": "POST /api/work creates an item with its criteria, GET /api/work lists it, the board reads it once startup has completed (GY-4001), and POST /api/work/:id/ready releases it from the backlog. When the target is a checkout's e2e serve, its seed file is keyed by its own port, so another serve in the checkout never overwrites or removes it (GY-3666). Each item's own proof step is now a file under the .d/ directory of the area case whose steps reach its files.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "http",
+      "name": "create the item",
+      "method": "POST",
+      "path": "/api/work",
+      "body": {
+        "why": "The E2E case files work as a person would.",
+        "simplest": "One item with the fields the case needs.",
+        "title": "E2E case {{case}} run {{run}}",
+        "description": "Created by the work-item-intake E2E case.",
+        "type": "chore",
+        "priority": 3,
+        "criteria": [
+          {
+            "id": "AC-1",
+            "text": "The target accepts work created by an E2E case",
+            "proofs": [
+              "e2e:work-item-intake"
+            ]
+          }
+        ],
+        "policy": {
+          "checks": [
+            "test"
+          ],
+          "review": true
+        }
+      },
+      "status": 200,
+      "expect": [
+        {
+          "path": "title",
+          "equals": "E2E case {{case}} run {{run}}"
+        },
+        {
+          "path": "stage",
+          "equals": "backlog"
+        },
+        {
+          "path": "key",
+          "type": "string"
+        }
+      ],
+      "save": {
+        "id": "id",
+        "key": "key"
+      }
+    },
+    {
+      "kind": "http",
+      "name": "list the work",
+      "method": "GET",
+      "path": "/api/work",
+      "status": 200,
+      "expect": [
+        {
+          "path": "",
+          "includes": {
+            "id": "{{id}}",
+            "key": "{{key}}"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "http",
+      "name": "read the board once startup has completed",
+      "method": "GET",
+      "path": "/api/work-snapshot",
+      "status": 200,
+      "expect": [
+        {
+          "path": "work",
+          "includes": {
+            "id": "{{id}}",
+            "key": "{{key}}"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "http",
+      "name": "release the item",
+      "method": "POST",
+      "path": "/api/work/{{id}}/ready",
+      "body": {
+        "reason": "Released by the work-item-intake E2E case."
+      },
+      "status": 200,
+      "expect": [
+        {
+          "path": "key",
+          "equals": "{{key}}"
+        },
+        {
+          "path": "ready",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "kind": "command",
+      "name": "the served head's seed is its own port's",
+      "run": "node --input-type=module <<'JS'\nimport{existsSync,readFileSync} from 'node:fs';\nconst target=process.env.TARGET_URL;\nconst own='.mainworks/e2e-serve-'+new URL(target).port+'.json', shared='.mainworks/e2e-serve.json';\nconst accepted=async file=>(await fetch(new URL('/api/scenarios',target),{headers:{Authorization:'Bearer '+JSON.parse(readFileSync(file,'utf8')).delivery.coordinatorToken}})).status===200;\nif(existsSync(own)&&!await accepted(own)){console.error(own+' names another serve\\'s credentials');process.exit(1);}\nif(!existsSync(own)&&existsSync(shared)&&await accepted(shared)){console.error('the served head seeds the shared '+shared+', which another serve in this checkout overwrites or removes (GY-3666)');process.exit(1);}\nJS",
+      "timeoutSeconds": 60
+    }
+  ]
+}

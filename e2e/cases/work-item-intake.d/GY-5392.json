@@ -1,0 +1,4 @@
+{
+  "kind": "http", "name": "read the bounded Feature Map the work ledger derives (GY-5392)", "method": "GET", "path": "/api/feature-map", "status": 200,
+  "expect": [{ "path": "schema", "equals": "mainworks.feature-map/1" }, { "path": "pillars", "type": "array" }, { "path": "omittedFeatures", "type": "number" }]
+}

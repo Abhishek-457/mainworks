@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "pinned regressions pass: each smoke.d/GY-N.json pin file adds its test to this step (smoke.d/pins.json), so heads adding smoke checks never edit the same line (GY-5013)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/base-moved-top-file-pinned.test.ts",
+  "timeoutSeconds": 300
+}

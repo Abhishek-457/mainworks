@@ -1,0 +1,16 @@
+{
+  "id": "lead-criteria-checklist",
+  "title": "The Lead's criteria guidance covers the four feature risks without restating guard rules, and the reviewer prompt blocks weakening the page guard or seed",
+  "description": "GY-5270: verifies mainworks lead guide carries the four feature-risk criteria checks for web/ and user-read CLI changes plus the rule against restating page-guard rules, and the reviewer prompt built for a diff adding data-layout-guard-ignore without authorizing criteria lists it as blocking.",
+  "tags": ["guide", "review", "criteria"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "lead guide lists the four checks and no-restate rule, and reviewer prompt blocks guard/seed weakening",
+      "run": "node --import tsx --test tests/lead-criteria-checklist.test.ts",
+      "timeoutSeconds": 120
+    }
+  ]
+}

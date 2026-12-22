@@ -1,0 +1,15 @@
+{
+  "id": "builder-retake-unavailable-host",
+  "title": "A Builder check whose build machine went away while it yielded never blocks the queue",
+  "description": "Runs the real Builder check (runBuilderTrial) over a git checkout and a heavy-job directory with two build machines: a priority-0 check starts on host A and yields it; A goes away while host B is ready and a lower-priority check queues. The check ends at once with a retryable error, its priority-0 ticket is gone and the queued check runs on B; cancelling a check that waits to take its machine back also frees its ticket.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "an away host ends the retake at once; cancellation frees the ticket",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:builder-retake-unavailable-host tests/builder-retake-unavailable-host.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

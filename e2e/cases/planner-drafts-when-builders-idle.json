@@ -1,0 +1,16 @@
+{
+  "id": "planner-drafts-when-builders-idle",
+  "title": "On a running test install with idle builders, the planner drafts however many items are open",
+  "description": "Starts a real temporary Postgres control plane with 30 open items all in build, held or waiting on dependencies, no ready item and a free builder: the next cycle starts a planner run that files drafts. With 30 open items of which 5 are ready and every builder busy, no planner run starts. Lead status never shows 'exceeds cap'.",
+  "tags": ["master", "api"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "planner drafts when builders run out of work, regardless of open item count",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/planner-drafts-when-builders-idle-e2e.test.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

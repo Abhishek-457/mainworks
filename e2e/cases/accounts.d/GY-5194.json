@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a dispatch whose usable accounts are all at their session limit, beside signed-out, spent or broken ones, waits for a slot with no wake or back-off and starts when one frees; any other refusal still wakes and a two-hour wait wakes once (GY-5082, GY-5194)",
+  "run": "test ! -e tests/capacity-wait-no-wake.test.ts || node --import tsx tests/helpers/run-tests.ts tests/capacity-wait-no-wake.test.ts",
+  "timeoutSeconds": 180
+}

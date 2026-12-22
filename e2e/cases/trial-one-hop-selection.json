@@ -1,0 +1,18 @@
+{
+  "id": "trial-one-hop-selection",
+  "title": "An item trial's selection takes only its direct importers and the static rules",
+  "description": "In a scratch Git repository, scripts/ci-tests.mjs selection for a one-file exported-signature change picks the test importing the file directly and the six static rule files, not the test reaching the file through another module; the batch gate selection (no importer narrowing) still picks the transitive importer; master status shows the median share of all tests before and after one-hop selection.",
+  "tags": [
+    "trial"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Select tests for a one-file change with and without importer narrowing",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=^integration:trial-one-hop-selection tests/trial-one-hop-selection.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

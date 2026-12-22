@@ -1,0 +1,1 @@
+.release-form label{display:block;margin:8px 0;overflow-wrap:anywhere}.release-form label.inline{display:flex;gap:6px;align-items:center}.release-form input[type=checkbox]{width:auto}.release-form input:not([type=checkbox]){display:block;width:100%;max-width:100%;box-sizing:border-box;margin-top:4px}.release-page p,.release-history li{overflow-wrap:anywhere}

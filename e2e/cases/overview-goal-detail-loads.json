@@ -1,0 +1,11 @@
+{
+  "id": "overview-goal-detail-loads",
+  "title": "Opening a goal under Overview › Details lists its open items without fetching closed work, and Awaiting release settles within 15 seconds",
+  "description": "A real browser holds the served dashboard open against a database seeded with 5,000 closed items while real merges arrive every few seconds. Opening a goal under Overview › Details lists its open items within 2 seconds with no closed-work request. Awaiting release does not restart its closed-work fetch on incoming merges, lists its items or shows the failure text within 15 seconds, and no 'Loading…' status stays on the page longer than 15 seconds.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "Overview goal detail and Awaiting release under 5,000 closed items and live merges", "run": "npm run test:browser -- browser-tests/overview-goal-detail-loads.spec.ts", "timeoutSeconds": 300 }
+  ]
+}

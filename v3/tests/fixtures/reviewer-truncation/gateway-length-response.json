@@ -1,0 +1,21 @@
+{
+  "comment": "Offline representative shared-gateway (DeepInfra-style) provider response that ended at the output cap. max_tokens stays at the default 4096; finish_reason is length; usage is present so the cost is known and a bounded shorter-review retry may be priced.",
+  "model": "deepseek-ai/DeepSeek-V3",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"revision\": \"0123456789abcdef0123456789abcdef01234567\", \"verdict\": \"appr"
+      },
+      "logprobs": null,
+      "finish_reason": "length",
+      "stop_reason": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 6200,
+    "completion_tokens": 4096,
+    "total_tokens": 10296
+  }
+}

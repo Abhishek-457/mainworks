@@ -1,0 +1,43 @@
+{
+  "id": "master-watchdog-storage-recovery",
+  "title": "A slow master snapshot is one bounded failed cycle and a hung master still restarts without writing cores",
+  "description": "The loop's coordination read gets one 20-second attempt instead of two 30-second attempts, a timeout is not retried, and the failure is recorded with its supervisor unit, loaded revision, phase and wait source. A cycle that fails with its steps settled reports that progress to the watchdog and backs off; a snapshot step that outlives its bound skips the next cycle and sends nothing, so a genuinely hung master is still ended by its watchdog and restarted within its window. The generated loop and deploy units keep Restart=always and WatchdogSec and add LimitCORE=0, so repeated watchdog recovery writes no core and leaves earlier dumps untouched; an install or an upgrade reconciles units written before the bound. The real master run waits one bounded read on a plane that does not answer and recovers when it answers, and the realistic seed answers eight concurrent coordination reads bounded.",
+  "tags": [
+    "loop",
+    "recovery"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "one bounded read, settled and unsettled failures, real hung and failing master processes, the real master run, and concurrent reads of the realistic seed",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/master-watchdog-storage-recovery.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "a timed-out read is one failed cycle; a refused read is still retried inside the cycle",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/master-daemon.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "failing cycles raise the incident and feed the watchdog while a hung cycle is restarted within the window",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/failing-cycles-alarm-and-restart.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "install writes and an upgrade reconciles the generated loop and deploy units",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/deploy-unit.test.ts tests/one-refresh-lease-per-account-pinned.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "the existing snapshot latency assertions hold on this head",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/work-snapshot-latency.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

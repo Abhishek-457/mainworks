@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "the session image's opencode opens a conversation database the login home's OpenCode 2.x wrote (GY-5154)",
+  "run": "test ! -e tests/opencode-opens-login-home-database.test.ts || node --import tsx tests/helpers/run-tests.ts tests/opencode-opens-login-home-database.test.ts",
+  "timeoutSeconds": 180
+}

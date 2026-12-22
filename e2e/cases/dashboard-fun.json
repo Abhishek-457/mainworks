@@ -1,0 +1,11 @@
+{
+  "id": "dashboard-fun",
+  "title": "The dashboard is fun: named agents, a rotating line, playful empty states and a celebration when work ships",
+  "description": "A real browser on the built dashboard: the same agent account has the same friendly name on the Work page, the item history and the Workers page, with its account id on hover, and a master account reads the Master; the Work page header shows one of the lines and a tap shows another; an empty board shows the playful empty-state line; an item merging while the page is open brings a toast naming its builder and confetti; with reduced motion set, no confetti runs.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "names, lines, empty state and celebration on the dashboard", "run": "npm run test:browser -- browser-tests/dashboard-fun.spec.ts", "timeoutSeconds": 300 }
+  ]
+}

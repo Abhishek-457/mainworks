@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "an item is created with source refs it keeps, without them as before, and a malformed one is refused in one line (GY-5185)",
+  "run": "test ! -e tests/create-work-item-names-source-refs.test.ts || node --import tsx tests/helpers/run-tests.ts tests/create-work-item-names-source-refs.test.ts",
+  "timeoutSeconds": 180
+}

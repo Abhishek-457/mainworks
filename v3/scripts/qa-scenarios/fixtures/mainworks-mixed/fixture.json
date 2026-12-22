@@ -1,0 +1,16 @@
+{
+  "about": "Synthetic records for interactive QA of the Mainworks dashboard. Nothing here comes from a real project.",
+  "project": "qa-sample-shop",
+  "lead": { "synthetic": true, "name": "Sample Lead", "contact": "lead@qa-sample.invalid", "note": "Plans one goal at a time." },
+  "guide": { "synthetic": true, "title": "Sample project guide", "text": "Keep each change small. Describe the visible result in the work criteria." },
+  "features": [
+    { "id": "invoices", "area": "Product", "title": "Invoices", "journeys": ["download-invoice", "resend-invoice"], "tests": ["tests/invoices.spec.ts"] },
+    { "id": "reports", "area": "Product", "title": "Reports", "journeys": [], "tests": [] },
+    { "id": "onboarding", "area": "Product", "title": "Onboarding", "journeys": ["first-sign-in", "invite-teammate"], "tests": [] }
+  ],
+  "work": [
+    { "id": 101, "title": "Invoice download button", "stage": "validation", "journeys": ["download-invoice"] },
+    { "id": 102, "title": "Report filters", "stage": "queued", "journeys": [] },
+    { "id": 103, "title": "Invite copy", "stage": "released", "journeys": ["invite-teammate"] }
+  ]
+}

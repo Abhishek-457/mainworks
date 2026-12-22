@@ -1,0 +1,22 @@
+{
+  "id": "launch-holds-on-host-load",
+  "title": "The loop launches nothing new while the lead host is over twice its cores or swapping, and says so",
+  "description": "A loop reads /proc before each launch: with a 5-minute load average above twice the host's cores, or swap use grown in the last 5 minutes while available memory is under 10% (GY-5797), it starts no Builder or reviewer session on the lead host (compute hosts keep taking them, GY-5749) and leaves the sessions already running alone; the hold and its clearing are each one journal line, lead status and the Overview banner name the load or the growing swap, and launches resume on the next pass once both clear. Every session and process the loop starts on the lead host runs at CPU nice 10 and idle I/O, while /api/status and /api/work-snapshot answer under a second with three times the cores of CPU load.",
+  "tags": ["dispatch", "deployment"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the loop holds launches on load and swap, says so, and keeps its sessions and API at priority",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/launch-holds-on-host-load.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "growing swap holds new sessions only while available memory is under 10%; with ample memory the Builder still launches (GY-5797)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/swap-hold-needs-low-memory.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

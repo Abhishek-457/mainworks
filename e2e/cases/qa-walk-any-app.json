@@ -1,0 +1,16 @@
+{
+  "id": "qa-walk-any-app",
+  "title": "After a deploy, the QA walk opens the featureMap urls of any project's served app, or lead status says which declaration is missing",
+  "description": "On a real temporary Postgres, a real served app and the real browser walk with a stub runtime: a deploy of a repository whose configuration declares featureMap urls walks those urls on the serve record's url at every QA width and files the orders page's error once under its key; the Mainworks repository still walks its changed dashboard routes; a repository declaring no url is not walked and lead status names the missing featureMap urls.",
+  "tags": ["qa-walk", "browser"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "walks the featureMap urls of the served app after a deploy, and names the missing urls when none are declared",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/qa-walk-any-app.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

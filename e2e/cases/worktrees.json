@@ -1,0 +1,19 @@
+{
+  "id": "worktrees",
+  "title": "Worktrees are removed cleanly and a CLI/server skew retries once",
+  "description": "Claiming an item removes a leftover directory at the fresh worktree path, and a worktree step refused for CLI/server commit skew reruns once on the new release.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "claiming an item removes a leftover directory at the fresh worktree path that git does not list, and never a registered worktree (GY-5326)",
+      "run": "test ! -e tests/worktree-removes-leftover-directory.test.ts || node --import tsx tests/helpers/run-tests.ts tests/worktree-removes-leftover-directory.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

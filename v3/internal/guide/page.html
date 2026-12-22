@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mainworks · {{if .Overview}}Overview{{else if .Arch}}Mainworks architecture{{else}}Design decisions{{end}}</title>
+<link rel="stylesheet" href="/dashboard.css">
+<script src="/theme.js"></script>
+<script defer src="/agents.js"></script>
+<style>
+.bar{display:flex;align-items:center;gap:12px}
+.badge{border-radius:6px;font:600 12px/1.7 var(--mono);padding:1px 7px}
+summary{cursor:pointer;color:var(--a)}
+.hero{padding:10px 0 8px}
+.guide{margin:18px 0 8px}.guide a{min-height:40px;display:grid;align-items:center}
+.guide a[aria-current]{border-bottom:2px solid var(--a)}
+.guide a.deck{display:flex;gap:6px;justify-content:center;position:relative}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hero p{max-width:72ch;color:#d1e8e1;margin-top:8px}
+small{display:block;font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.intro-tour h1{font-size:clamp(21px,2.25vw,31px);font-weight:500;color:#cedde4;letter-spacing:-.035em}
+.intro-tour h1 span{display:block;font-size:clamp(25px,3.1vw,42px);font-weight:650;color:var(--a);letter-spacing:-.045em}
+.intro-tour p{max-width:78ch;font-size:15px;color:#bbced7;margin-top:12px}
+.hero h1{text-wrap:balance}
+.hero small{color:var(--a);margin-bottom:12px}
+.explain{max-width:78ch;margin:4px 0 18px;padding:12px 16px;border:1px solid #385360;border-radius:9px;background:#0d1c25}
+.explain summary{font-weight:600;min-height:24px}
+.explain p{font-size:14px;line-height:1.55;color:#bbced7;margin:8px 0 0}
+main{padding-bottom:64px}
+aside,article{padding:22px}
+aside{margin:18px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,355px),1fr));gap:16px}
+article{display:flex;flex-direction:column;gap:12px;scroll-margin:18px}
+article:target{outline:3px solid var(--a)}
+article[hidden]{display:none}
+h2{font-size:21px;line-height:1.2;letter-spacing:-.02em}
+.check{margin-top:auto;background:#0a141c;padding:14px;border-radius:9px}
+.badge{background:#193732;color:var(--a)}
+.Planned{background:#3f2b1d;color:var(--b)}.Experiment,.Manual{background:#303449;color:#c1baf9}
+input,select,button{font:inherit;color:inherit;background:#13212a;border:1px solid #415662;border-radius:9px;padding:10px;max-width:100%}
+.bar{margin:20px 0;flex-wrap:wrap}input{flex:1;min-width:min(220px,100%)}
+#decisions{display:grid;gap:7px}
+#decisions article{padding:0;display:block;border-radius:9px}
+#decisions article[hidden]{display:none}
+#decisions summary{display:grid;gap:10px;align-items:center;grid-template-columns:4ch 1fr auto 1em;padding:12px 15px;color:var(--ink);font-weight:600}
+#decisions summary::after{content:'+';color:var(--a);font:20px var(--mono)}
+#decisions details[open] summary::after{content:'−'}
+#decisions details[open] summary,#decisions summary:hover{background:#20353f}
+.copy{padding:14px 18px;display:grid;gap:10px}
+.copy .meta:empty{display:none}
+.copy .check p{margin-top:6px}
+.diagram{display:grid;gap:22px;grid-template-columns:minmax(320px,1fr) minmax(0,1fr);align-items:start;margin:20px 0}
+.flow{display:grid;gap:5px}
+.flow small{margin:12px 0 6px}
+.flow button.step{display:flex;gap:12px;align-items:center;background:#192d38;color:var(--ink);text-align:left;cursor:pointer;font-weight:650;padding:10px 14px;min-height:46px}
+.flow button.step:hover,.flow button[aria-pressed=true]{background:var(--a);color:#11343a}
+.flow em{margin-left:auto;font:14px/1.4 system-ui;opacity:.87;text-align:right}
+.flow .timing{font-size:12px;font-weight:400;opacity:.86}
+.flow button.step:hover:not([aria-pressed=true]){background:#25404c;color:var(--ink);border-color:var(--a)}
+#inspect{position:sticky;top:16px;margin:30px 0 0}
+#inspect p{margin:10px 0}
+#inspect a{display:inline-block;padding:8px 4px}
+#back{display:block;cursor:pointer;margin-top:12px}
+@media(max-width:760px){
+ .diagram{display:block}
+ #inspect{position:static;padding:14px;margin:2px 0 8px}
+ .guide{display:grid;grid-template-columns:1fr 1fr;text-align:center}
+ .bar{gap:8px}.bar input{flex-basis:100%}
+ #decisions summary{gap:7px;padding:11px 9px;font-size:14px}
+ #decisions .badge{font-size:11px;padding:1px 5px}
+ .flow button.step{font-size:14px;padding:9px}
+ .flow em{font-size:13px}
+}
+.eras{display:grid;grid-template-columns:minmax(0,.85fr) repeat(3,minmax(0,1fr));margin:18px 0;overflow:hidden}
+.eras article,.tasks{display:grid;grid-template-rows:54px repeat(4,56px) 48px;gap:0;padding:0;text-align:center}
+.eras article{border:0;border-left:1px solid var(--line);border-radius:0;background:transparent}
+.eras article:last-child{background:#183e393d;box-shadow:inset 0 2px var(--a)}
+.eras h2,.tasks b,.eras dd,.eras footer{display:flex;align-items:center;justify-content:center;padding:4px;margin:0;font-size:16px}
+.eras article:last-child h2,.journey span{color:var(--a)}
+.eras dl{display:contents}
+.eras dt{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.eras dd,.tasks b:not(:first-child),.eras footer{border-top:1px solid var(--line)}
+.eras dd{gap:10px;flex-direction:row-reverse;font-size:14px}
+.eras dd span{display:flex;align-items:center;justify-content:center;gap:5px;padding:4px 7px;border-radius:6px;font:550 12px system-ui,sans-serif}
+.eras dd svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tasks b{justify-content:start;text-align:left;padding-left:18px;font-weight:500;font-size:14px}
+.eras h2{font-weight:650}
+.tasks b:first-child,.eras footer{color:#adc2cc;font-size:13px}
+.tasks b:first-child{font-weight:600}
+.lifecycle h2,.access h2{font-size:20px}
+.lifecycle p,.access p,.access dl{font-size:14px}
+.human{color:#ffbd82;background:#322820}
+.agent{color:var(--a);background:#133830}
+.auto{color:#94caff;background:#152f47}
+.lifecycle p,.access p,.access dd{color:#bbced7;line-height:1.55;margin:0}
+@media(min-width:1111px){.eras dd{justify-content:start;padding-left:clamp(10px,calc(14vw - 142px),70px)}.eras dd span{width:108px;flex-shrink:0;white-space:nowrap}}
+@media(max-width:1110px){
+ .eras article,.tasks{grid-template-rows:54px repeat(4,84px) 54px}
+ .eras dd{flex-direction:column-reverse;gap:4px}
+ .eras dd span{flex-direction:column;gap:1px;padding:3px 5px}
+}
+@media(max-width:600px){
+ .eras h2,.tasks b,.eras dd,.eras footer,.tasks b:first-child{font-size:clamp(11px,3.5vw,14px);padding:2px;line-height:1.25}
+ .eras dd span{font-size:11px;padding:3px 1px;background:none}
+ .tasks b{padding-left:7px}
+ .eras h2{font-size:clamp(12px,3.7vw,15px)}
+}
+.journey span{background:#0d1c25;border:1px solid #385360;border-radius:7px;padding:6px 4px;position:relative;white-space:nowrap}
+.lifecycle,.access{display:grid;gap:14px;padding:22px}
+.journey{display:grid;grid-template-columns:repeat(7,1fr);column-gap:22px;text-align:center;font:14px var(--mono)}
+.journey span+span:before{content:"→";position:absolute;right:100%;width:24px;color:#83aaba}
+.journey strong{grid-column:1/5;position:relative;margin:0 calc(12.5% - 8px);padding:14px 0 7px;border:1px solid;border-top:0;border-radius:0 0 10px 10px;font-weight:500}
+.journey strong:before{content:"▲";position:absolute;top:-2px;left:-.36em}
+.lifecycle strong{color:#ffbd82}
+.access dl{display:grid;grid-template-columns:180px 1fr;gap:14px;margin:0}
+.access dt{font-weight:bold}
+@media(max-width:920px){.access dl{grid-template-columns:1fr;gap:4px}.access dd+dt{margin-top:10px}.guide{display:flex;flex-wrap:wrap}.access,.lifecycle{padding:15px}
+ .journey{grid-template-columns:1fr 92px;gap:18px 0}
+ .journey span{grid-column:1}
+ .journey span+span:before{content:"↓";right:0;width:100%;bottom:100%;height:19px}
+ .journey strong{grid-area:1/2/5/3;display:grid;align-items:center;margin:15px 0;padding:0 4px;border:1px solid;border-left:0;border-radius:0 10px 10px 0;font-size:12px}
+ .journey strong:before{content:"◀";left:0;top:-.65em}
+}
+</style><script defer src="/help.js"></script></head><body>
+<header>
+ <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27V7l10 7V7l10 7V5h5v22Z" fill="none" stroke="#7af2d0" stroke-width="2"/><path d="M8 22h4m3 0h4m3 0h3" stroke="#ffab67" stroke-width="3"/></svg><span class="brand-text"><span class="brand-line">Mainworks</span></span></div>
+<nav aria-label="Main"><a href="/overview">Overview</a><a href="/product">Product</a><a href="/factory">Factory</a><a href="/lead">Lead</a><a href="/performance">Performance</a></nav>
+<span class="meta">Local pilot · Design guide</span><a class="help-link" href="/help" title="Mainworks guide" aria-label="Mainworks guide" {{if .Overview}}aria-current="page"{{end}}>?</a></header><main>
+<nav class="guide" aria-label="Guide"><a href="/help" {{if .Overview}}aria-current="page"{{end}}>Overview</a>{{if .Deck}}<a class="deck" href="/help/deck/" target="_blank" rel="noopener">Slide deck<span class="sr"> (opens in a new tab)</span><span aria-hidden="true">↗</span></a>{{end}}<a href="/map" {{if and (not .Arch) (not .Overview)}}aria-current="page"{{end}}>Design decisions</a><a href="/architecture" {{if .Arch}}aria-current="page"{{end}}>Mainworks architecture</a></nav>
+{{if .Overview}}
+<section class="hero intro-tour">
+<small>Why a software factory?</small>
+<h1>Claude Code is a robotic arm. <span>Mainworks is the factory.</span></h1>
+<p>The engineer sets the goals. Mainworks coordinates AI agents and automated checks from the first line of code to the live app.</p>
+</section>
+<details class="explain"><summary>How do parallel changes ship?</summary>
+<p>Independent changes can build at the same time, each in its own Builder checkout.</p>
+<p>With adaptive releases, ready changes can be tested and released together. If the group fails, it splits and each change is tested on its own. If a test lease is lost, the changes return to the queue and can regroup.</p>
+<p>When a project configures interactive browser QA, an agent uses the app in a browser before merge. Its screenshots, and a recording if enabled, appear in Factory Work when shared.</p>
+</details>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+<symbol id="human" viewBox="0 0 20 20"><circle cx="10" cy="6" r="3.5"/><path d="M3 18v-1a7 5 0 0 1 14 0v1"/></symbol>
+<symbol id="agent" viewBox="0 0 20 20"><rect x="3" y="5" width="14" height="12" rx="3"/><path d="M10 2v3M7 10v2m6-2v2M1 10v2m18-2v2"/></symbol>
+<symbol id="auto" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="2"/><path d="M10 1v3m0 12v3M1 10h3m12 0h3M4 4l2 2m8 8 2 2M4 16l2-2m8-8 2-2"/></symbol>
+</svg>
+<section class="eras panel" aria-label="Who does the work at each stage">
+<div class="tasks" aria-hidden="true"><b>Who does what?</b><b>Write code</b><b>Review code</b><b>Check usability</b><b>Assign next step</b><b>Where is state kept?</b></div>
+<article><h2>Pre-AI</h2>
+<dl>
+<dt>Write code</dt><dd>Engineer <span class="human"><svg aria-hidden="true"><use href="#human"/></svg>Human</span></dd>
+<dt>Review code</dt><dd>Peer <span class="human"><svg aria-hidden="true"><use href="#human"/></svg>Human</span></dd>
+<dt>Check usability</dt><dd>QA engineer <span class="human"><svg aria-hidden="true"><use href="#human"/></svg>Human</span></dd>
+<dt>Assign next step</dt><dd>Project manager <span class="human"><svg aria-hidden="true"><use href="#human"/></svg>Human</span></dd>
+</dl>
+<footer aria-label="Where state is kept">Tickets + memory</footer></article>
+<article><h2>Today with AI</h2>
+<dl>
+<dt>Write code</dt><dd>Coding assistant <span class="agent"><svg aria-hidden="true"><use href="#agent"/></svg>AI agent</span></dd>
+<dt>Review code</dt><dd>Engineer <span class="human"><svg aria-hidden="true"><use href="#human"/></svg>Human</span></dd>
+<dt>Check usability</dt><dd>QA engineer <span class="human"><svg aria-hidden="true"><use href="#human"/></svg>Human</span></dd>
+<dt>Assign next step</dt><dd>Project manager <span class="human"><svg aria-hidden="true"><use href="#human"/></svg>Human</span></dd>
+</dl>
+<footer aria-label="Where state is kept">Tools + memory</footer></article>
+<article><h2>Software factory</h2>
+<dl>
+<dt>Write code</dt><dd>Builder <span class="agent"><svg aria-hidden="true"><use href="#agent"/></svg>AI agent</span></dd>
+<dt>Review code</dt><dd>Code Reviewer <span class="agent"><svg aria-hidden="true"><use href="#agent"/></svg>AI agent</span></dd>
+<dt>Check usability</dt><dd>QA agent <span class="agent"><svg aria-hidden="true"><use href="#agent"/></svg>AI agent</span></dd>
+<dt>Assign next step</dt><dd>Coordinator <span class="auto"><svg aria-hidden="true"><use href="#auto"/></svg>Automation</span></dd>
+</dl>
+<footer aria-label="Where state is kept">Shared Ledger</footer></article>
+</section>
+<section class="panel lifecycle"><h2>The factory is a state machine<mw-help label="Where does Mainworks keep state?">Mainworks saves each change, who’s working on it and which checks passed. After a restart, work can pick up where it left off.</mw-help></h2>
+<p>The Ledger saves each change’s current step. Passing checks move it forward. A failed QA check sends it back.</p>
+<div class="journey" role="img" aria-label="Example flow. Building, testing, review and validation. If validation fails, rework returns to the Builder. If it passes, the change can merge, release and pass its live check.">
+<span>Building</span><span>Testing</span><span>Review</span><span>Validation</span><span>Merged</span><span>Released</span><span>Live</span>
+<strong>Rework after failed QA</strong></div>
+<p><strong>Example</strong> · Tests check who can download an invoice. With AI review enabled, the QA agent also checks whether the button is visible.</p>
+<a href="/factory">See the full pipeline →</a></section>
+<section class="access"><h2>What access does a factory need?</h2>
+<p>The engineer sets the goals. The owner approves the accounts and budget. Each role gets only the access it needs.</p>
+<dl>
+<dt>Plan and build</dt><dd>The Lead turns those goals into work items. Builders need the code, a private workspace, a machine and an approved AI account.</dd>
+<dt>Test and review</dt><dd>The Code Reviewer reads the changes. The Test Runner needs test data. The QA agent needs screenshots and the feature requirements.</dd>
+<dt>Merge and deploy</dt><dd>Only the Merge writer can change the main branch. The Deployer publishes the release. Automated checks run again on the live app.</dd>
+<dt>Coordinate</dt><dd>The Coordinator needs to update the shared record and see which machines are free.</dd>
+</dl>
+<a href="/architecture">Explore the roles and handoffs →</a></section>
+{{else if .Arch}}
+<section class="hero"><h1>Mainworks architecture<mw-help label="How to read the architecture">Select a role or step to see what it does and what happens if it fails.</mw-help></h1>
+<p>Follow the stages on the <a href="/factory">Factory floor</a>. The engineer setting the goal acts as the Owner. Mainworks checks the app before merge and after deployment. Projects can configure interactive browser QA, where an agent uses the app before merge. Separately, a QA agent can review screenshots at both stages.</p>
+{{if .Film}}<p class="meta"><a href="/help/deck/#architecture-film" target="_blank" rel="noopener">Watch the architecture film<span class="sr"> (opens in a new tab)</span> <span aria-hidden="true">↗</span></a></p>{{end}}
+</section>
+<div class="diagram">
+<div class="flow">
+<small>Control and memory</small>
+<button>Lead<em>Define outcomes</em></button>
+<button>Coordinator<em>Assign one step</em></button>
+<button>Ledger<em>PostgreSQL history</em></button>
+<button>Dashboard<em>Read-only views</em></button>
+<small>Delivery pipeline</small>
+<button>Ready<em>Builder</em></button>
+<button>Building<em>Builder</em></button>
+<button>Testing<em>Test Runner</em></button>
+<button>Review<em>Code Reviewer</em></button>
+<button>Validation<span class="timing">Before merge</span><em>QA checks</em></button>
+<button>Approved<em>Merge writer</em></button>
+<button>Merged<em>Deployer</em></button>
+<button>Released<span class="timing">After deployment</span><em>QA checks</em></button>
+<small>Outcomes</small>
+<button>Live<em>Live check passed</em></button>
+<button>Rework<em>Builder</em></button>
+</div>
+<aside id="inspect" aria-live="polite"></aside>
+</div>
+<h2>Where state lives</h2>
+<div class="grid" style="margin-top:14px"><article><small>PostgreSQL</small><h2>Who may act?</h2>Work, the current assignment and evidence survive process restarts. An expired assignment cannot change the verdict.</article><article><small>Local bare Git repository</small><h2>What was tested?</h2>The submitted commit and proposed merge stay separate. Only the approved candidate may advance the expected base.</article><article><small>Release directory</small><h2>What works?</h2>The demo installs a revision in its own directory. A separate process starts that copy and probes it over HTTP. A release tag alone is insufficient.</article></div>
+<script>
+const parts=[
+['The Lead turns a goal into outcomes, prerequisites and acceptance criteria. An operator can also supply the plan. The same brief travels through rework.',1,3,18],
+['Each worker claims one assignment, runs it outside the database transaction and records its verdict. Restart after expiry to recover abandoned work.',2,6,16,20],
+['The work update and its event commit together. A repeated identical result receives the same acknowledgement.',15],
+['The dashboard reads one consistent snapshot for replay. It cannot approve a change.',7,10,14],
+['The Coordinator checks prerequisites, priority and available capacity before assigning a Builder.',2,6],
+['A trusted command edits a disposable checkout. Its submitted commit frees the Builder before testing. Local checkpoints can recover eligible edits after interruption.',6,8,13,17],
+['Changes wait here until their prerequisites pass and a test slot opens. The Test Runner checks the proposed merge in a fresh checkout. A conflict goes back to the Builder.',4,5,6,9,11,12],
+['A separate command examines the change and its requirements. The demo uses a narrow scripted rule. Human-quality judgment remains unproven.',4,16],
+['Automated checks exercise the app. When configured, interactive browser QA gives an agent the running app to use before merge and records screenshots and an optional recording. Separate screenshot review is optional: a QA agent compares screenshots with the requirements and flags usability problems. Any failed check can block the merge.',4,5,19],
+['Compare the approved base to main and advance atomically. On a mismatch discard approval and verify again.',11],
+['Publish the approved revision and create a stable release tag. The deployment command must tolerate a retry.',9,11],
+['Verify the deployed revision and repeat the required checks. If enabled, the QA agent reviews fresh screenshots. Failed pre-merge validation sends the change to Rework. A failed live check keeps it at Released unless live repair is enabled. Then it returns to the Builder for rework.',4,14,19],
+['The deployed revision passed the live check. Factory counts it separately from unfinished work.',4,14],
+['The Builder gets the findings and the same acceptance criteria. A corrected commit returns to the queue.',1,4]]
+const buttons=[...document.querySelectorAll('.flow button')]
+const inspect=document.querySelector('#inspect'),phone=matchMedia('(max-width:760px)')
+let selected=1
+function place(){
+ if(phone.matches)buttons[selected].after(inspect)
+ else document.querySelector('.diagram').append(inspect)
+}
+function select(i){
+ selected=i
+ buttons.forEach((b,n)=>b.setAttribute('aria-pressed',n===i))
+ const b=buttons[i],[text,...ids]=parts[i]
+ const label=b.firstChild.textContent.replace(/^\d+ · /,'')
+ inspect.innerHTML='<h2>'+label+' · '+b.querySelector('em').textContent+'</h2><p>'+text+'</p><small>Related decisions</small>'+ids.map(id=>'<a href="/map#f'+id+'">#'+id+'</a>').join(' · ')+'<button id="back">Back to diagram ↑</button>'
+ place()
+ document.querySelector('#back').onclick=()=>{b.focus();b.scrollIntoView({block:'center'})}
+}
+buttons.forEach((b,i)=>{
+ b.classList.add('step')
+ b.setAttribute('aria-controls','inspect')
+ b.onclick=()=>{select(i);if(phone.matches)inspect.scrollIntoView({block:'nearest'})}
+})
+phone.onchange=place
+select(selected)
+</script>
+{{else}}
+<section class="hero"><h1>Design decisions<mw-help label="Decision scope">Pilot means local testing. Manual means someone needs to act. Planned work hasn’t been built yet. Experiments compare different approaches.</mw-help></h1>
+<p>Each check describes evidence you can look for. It does not report a test result or request approval. See <a href="/product">Product</a> for this project’s features and releases.</p></section>
+<div class="bar"><input type="search" aria-label="Search specs" placeholder="Search role, decision or check"><select aria-label="Scope"><option value="">All scopes</option><option>Pilot</option><option>Manual</option><option>Experiment</option><option>Planned</option></select><strong id="count" role="status"></strong></div>
+<p id="linkStatus" class="meta"></p>
+<div id="decisions">{{range .Rows}}
+<article id="f{{.ID}}" data-scope="{{.Scope}}"><details>
+<summary><small>#{{.ID}}</small><span>{{.Name}}</span><span class="badge {{.Scope}}">{{.Scope}}</span></summary>
+<div class="copy"><small>{{.Component}}</small><h2>{{.Question}}</h2><p>{{.Decision}}</p>
+<div class="check"><small>How to check this decision</small><p>{{.Check}}</p></div><div class="meta related"></div></div>
+</details></article>
+{{end}}</div>
+
+<script>
+const input=document.querySelector('.bar input'),scope=document.querySelector('.bar select'),cards=[...document.querySelectorAll('#decisions article')]
+function filter(){
+ for(const c of cards)c.hidden=!!((scope.value&&c.dataset.scope!==scope.value)||!c.textContent.toLowerCase().includes(input.value.trim().toLowerCase()))
+ const matches=cards.filter(c=>!c.hidden).length
+ document.querySelector('#count').textContent=matches+(matches===1?' match':' matches')+' of '+cards.length
+}
+function reveal(){
+ const target=cards.find(c=>'#'+c.id===location.hash)
+ if(!target)return
+ input.value=scope.value=''
+ filter()
+ target.querySelector('details').open=true
+ target.scrollIntoView({block:'start'})
+}
+input.oninput=scope.onchange=filter
+filter()
+reveal()
+window.addEventListener('hashchange',reveal)
+let reading=false
+async function refreshLinks(){
+ if(reading||document.hidden)return
+ reading=true
+ const status=document.querySelector('#linkStatus')
+ try{
+  const response=await fetch('/api/state?overview',{signal:AbortSignal.timeout(8000)})
+  if(!response.ok)throw Error()
+  const {work}=await response.json()
+  const focused=document.activeElement.closest('.related a')?.href
+  const links=new Map()
+  for(const item of work){
+   const box=document.getElementById('f'+item.feature)?.querySelector('.related')
+   if(!box)continue
+   const a=document.createElement('a')
+   a.href='/?work='+item.id+'#detail'
+   a.textContent='#'+item.id+' · '+(item.stage==='verifying'?'testing':item.stage)
+   if(!links.has(box))links.set(box,['Related Factory work · '])
+   links.get(box).push(a,' ')
+  }
+  for(const box of document.querySelectorAll('.related'))box.replaceChildren(...(links.get(box)||[]))
+  filter()
+  if(focused)Array.from(document.querySelectorAll('.related a')).find(a=>a.href===focused)?.focus({preventScroll:true})
+  status.textContent=''
+ }catch{
+  status.textContent=document.querySelector('.related a')?'Work links may be stale. Retrying.':'Work links unavailable. Retrying.'
+ }finally{reading=false}
+}
+document.addEventListener('visibilitychange',refreshLinks)
+setInterval(refreshLinks,10000)
+refreshLinks()
+if(location.hash==='#product')location.replace('/product')
+</script>
+{{end}}</main></body></html>

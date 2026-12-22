@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a daily-diagnostics failure is filed only when its case still fails on newest main (GY-5325)",
+  "run": "test ! -e tests/diagnostics-recheck-newest-main.test.ts || node --import tsx tests/helpers/run-tests.ts tests/diagnostics-recheck-newest-main.test.ts",
+  "timeoutSeconds": 600
+}

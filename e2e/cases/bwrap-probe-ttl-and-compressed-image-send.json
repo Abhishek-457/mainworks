@@ -1,0 +1,16 @@
+{
+  "id": "bwrap-probe-ttl-and-compressed-image-send",
+  "title": "Failed bwrap probes expire after 5 minutes and remote Docker image sends compress over SSH",
+  "description": "Verifies that sessionMountNamespaceWorks and coordinatorConfinementRefusal expire negative bwrap probe results after a 5-minute TTL and recover automatically, and that sendImagePipe compresses docker save streams with gzip while host-shim receive-image handles compressed, uncompressed, and truncated streams.",
+  "tags": ["confinement", "remote-shards"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "bwrap probe TTL and compressed image send",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/bwrap-probe-ttl-and-compressed-image-send.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "the README and package.json name Mainworks an open-source AI software factory with its search terms, and the README grows no longer and drops no image or section (GY-5545)",
+  "run": "test ! -e tests/readme-software-factory-search-terms.test.ts || node --import tsx tests/helpers/run-tests.ts tests/readme-software-factory-search-terms.test.ts",
+  "timeoutSeconds": 300
+}

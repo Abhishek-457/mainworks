@@ -1,0 +1,16 @@
+{
+  "id": "typed-hold-auto-release",
+  "title": "A hold with a release condition is lifted by the loop once the condition holds",
+  "description": "lead hold with --until-item, --until-deployed or --until stores the condition on the item; the loop releases each held item once its dependency is done, a descendant of its commit is served, or its instant passes. A plain hold stays held and raises the stall alarm after 24 hours.",
+  "tags": ["regression"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "typed holds release themselves; a plain hold alarms after 24h",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:typed-hold-auto-release tests/typed-hold-auto-release.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

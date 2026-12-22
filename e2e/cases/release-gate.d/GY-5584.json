@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a release check that times out after its own runs failed cases reads main red until a later run verifies (GY-5584)",
+  "run": "test ! -e tests/sre-fault-pinned.test.ts || node --import tsx tests/helpers/run-tests.ts tests/sre-fault-pinned.test.ts",
+  "timeoutSeconds": 300
+}

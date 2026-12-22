@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "an install created under the old name keeps its recorded commands, its upgrader handover and its database across the rename, its trial image takes the new trial paths, then work is created and lands (GY-5025)",
+  "run": "for f in tests/old-name-upgrade.test.ts tests/old-name-trial-image.test.ts; do test ! -e $f || node --import tsx tests/helpers/run-tests.ts $f || exit 1; done",
+  "timeoutSeconds": 600
+}

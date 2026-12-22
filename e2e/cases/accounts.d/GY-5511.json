@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a worker account's own maxSessions replaces the worker role's per-account cap: maxSessions 10 takes ten Builders at concurrency 4, maxSessions null stops at 4 (GY-5511)",
+  "run": "test ! -e tests/account-max-sessions-raises-worker-cap.test.ts || node --import tsx tests/helpers/run-tests.ts tests/account-max-sessions-raises-worker-cap.test.ts",
+  "timeoutSeconds": 300
+}

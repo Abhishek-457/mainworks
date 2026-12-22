@@ -1,0 +1,16 @@
+{
+  "id": "tests-page-coverage-map",
+  "title": "The Tests page shows the product E2E coverage map across featureMap, contract outcomes, and freshness",
+  "description": "On the Tests page against the real /api/tests endpoint, the Coverage Overview renders the Contract Outcomes strip, Freshness bar, and clickable Feature Coverage tiles (including uncovered blind spots and proof depth); clicking a feature tile filters the test cases list below to that feature at 1280 px and 390 px with no horizontal scroll.",
+  "tags": ["dashboard", "tests"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "verify Tests page coverage map at 1280 px and 390 px",
+      "run": "npm run test:browser -- browser-tests/tests-page-coverage-map.spec.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

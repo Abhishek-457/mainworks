@@ -1,0 +1,22 @@
+{
+  "id": "login-home-personal-shared",
+  "title": "Builders share a login the owner's own Claude Code reads through ~/.claude without ever signing it out",
+  "description": "On a real temporary Postgres, a temporary HOME whose .claude links to a fleet account's login home, and an OAuth stand-in that rotates single-use refresh tokens: over a simulated day with builders borrowing the account through the real login-home run and access tokens expiring every hour, the person's own session never receives invalid_grant, no lent copy holds a refresh token, and every builder keeps a valid access token. A builder that held the refresh lease gives it up once the person's session starts and borrows through it again once that session ends. Settings › Agents shows the account once as shared with your own sign-in at 1280 and 390 px, and stops once that session ends.",
+  "tags": ["api", "fleet", "ui"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "builders borrow a login the person's own session reads through ~/.claude for a simulated day without signing it out, a lease holder gives up its lease and gets it back, and the agents page marks the account shared",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/login-home-personal-shared.test.ts",
+      "timeoutSeconds": 420
+    },
+    {
+      "kind": "command",
+      "name": "Settings › Agents shows the account once as shared with your own sign-in in the browser at 1280 and 390 px",
+      "run": "npm run test:browser -- browser-tests/login-home-personal-shared.spec.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

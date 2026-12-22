@@ -1,0 +1,13 @@
+{
+  "id": "master-relaunch-name-taken",
+  "title": "A stale pane holding the master's name is closed and the launch retried once",
+  "description": "When Herdr refuses the master launch with agent_name_taken, the loop closes only the pane holding the master's own name and retries the launch once in the same cycle; a second refusal records one failed launch naming both, and the next cycle tries again.",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "master relaunch after agent_name_taken",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/cycle-master-name-taken.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

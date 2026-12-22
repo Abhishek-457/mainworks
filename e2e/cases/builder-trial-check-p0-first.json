@@ -1,0 +1,14 @@
+{
+  "id": "builder-trial-check-p0-first",
+  "title": "A waiting priority-0 Builder check takes the next free build-machine slot before priority 1-3 checks",
+  "description": "Proves that while a priority-0 item's `check trial` waits for a build-machine slot, priority 1-3 checks that poll twenty times as often wait and are told why in one line, and the priority-0 check takes the freed slot first; with none waiting the others take slots as today. A waiting priority-0 check that is aborted, or whose process is killed, leaves no ticket that holds the others (GY-5818).",
+  "tags": ["trial", "cli"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "A waiting priority-0 Builder check goes first, and leaves no ticket when it ends",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/p0-builder-check-ticket.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

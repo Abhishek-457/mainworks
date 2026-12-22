@@ -1,0 +1,307 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { gateLimitMs, gateSummary, writeGateRecord } from '../src/batch-gate.js';
+import { batchGateStep, noteBatchGateStopping } from '../src/daemon/cycle-batch-gate.js';
+import { runCycle } from '../src/daemon/cycle.js';
+import { mergeWriterIdle, type MergeWriterReads } from '../src/daemon/cycle-merge-writer.js';
+import { batchGateFlights } from '../src/daemon/trial-slots.js';
+import type { MergeTrialRun } from '../src/merge-writer/executor.js';
+import type { HostReading } from '../src/merge-writer/remote-shards.js';
+import { trialStartOrder, trialStartOwner } from '../src/merge-writer/trial-load.js';
+import type { WorkerProfile } from '../src/master/profiles.js';
+import { gateSlot, heldSlots, hostShardRoom, slotsDirectoryVariable, writeMachines } from '../src/master/verification-slots.js';
+import { loopFixture } from './helpers/loop-fixture.js';
+import { patchEnv } from './helpers/env.js';
+import { gateWorld, iso, passingTrial as passing, type Land } from './helpers/gate-world.js';
+import { until } from './helpers/until.js';
+import { workFixture } from './helpers/work-fixture.js';
+
+// GY-3444: two batch gates in a row ran into their 45-minute bound on a loaded host, so nothing
+// deployed — the fixes that relieve the load included. The gate now has first claim on trial slots,
+// implementation can continue within resource limits, and a timed-out run starts
+// again at once on main's newest tip.
+
+const repository = 'owner/project';
+const start = Date.parse('2030-04-01T00:00:00Z');
+const minute = 60_000;
+const sha = (seed: string) => createHash('sha1').update(seed).digest('hex');
+const firstMerge = (land: Land) => land.merge('item-1', 'src/f1.ts', 'ok\n', 'change 1', 'Merge GY-1: change 1');
+
+async function workerDuringGate(hold: 'heat' | 'pressure' | 'capacity' | null = null) {
+  const world = await gateWorld(`worker-during-gate-${hold ?? 'free'}`, { start, files: { 'README.md': 'base\n' }, change: firstMerge });
+  const tip = world.tip;
+  const worker = { name: 'w1', principal: 'w1-principal', agentName: 'agent-w1', mode: 'launch', kind: 'claude', credentialFile: '/outside/w1.token', agentArgs: [], environment: {} } as unknown as WorkerProfile;
+  const gates = (passed: string[]) => ['ready', 'build', 'review', 'test', 'merge'].map(name => ({ name, passed: passed.includes(name), reasons: passed.includes(name) ? [] : [`${name} refused`] }));
+  const item = (fields: Record<string, unknown>) => workFixture({ priority: 1, criteria: [{ id: 'AC-1', text: 'Works', proofs: ['unit:item-works'] }],
+    createdAt: iso(start), updatedAt: iso(start), stageEnteredAt: iso(start - 60_000), sessions: [], gates: gates(['ready']), ...fields });
+  const candidate = { sha: sha('head2'), baseSha: tip, pr: 2, branch: 'mainworks/gy-2-1', author: 'worker' };
+  const work = [
+    item({ id: 'w1', key: 'GY-1', title: 'Repair known red on main', type: 'bug', priority: 0, releasedBy: 'master' }),
+    item({ id: 'w2', key: 'GY-2', title: 'Queued merge', stage: 'build', epoch: 1, submission: { epoch: 1, pr: 2 }, candidate, gates: gates(['ready', 'build', 'review', 'test']),
+      observation: { source: 'control-plane', candidate, files: ['src/app.ts'], checks: [], reviews: [], merged: false, mergeSha: null, mergeable: true, protected: false, baseTip: tip, baseTipContained: true, at: iso(start) } }),
+  ];
+  if (hold === 'capacity') work.push(item({ id: 'busy', key: 'GY-3', title: 'Running worker', stage: 'build', epoch: 1, lease: { owner: worker.principal, epoch: 1, expiresAt: iso(start + 10 * minute) } }));
+  let started!: () => void;
+  const gateStarted = new Promise<void>(resolve => { started = resolve; });
+  let settle!: () => void;
+  const gateHold = new Promise<void>(resolve => { settle = resolve; });
+  const seen = { dispatched: [] as string[], trials: 0, ticks: 0 };
+  const ports = world.reads({
+    fetch: async () => tip,
+    merge: async head => ({ mergeSha: sha(`merge:${head}`), files: ['src/app.ts'] }),
+    trial: async commit => { if (commit === tip) { started(); await gateHold; } else seen.trials += 1; return { build: 'pass', tests: { passed: 1, failed: [], files: 1 }, durationMs: 10, logTail: '', files: ['tests/item.test.ts'], proofs: { 'unit:item-works': { executed: 1, failed: 0 } } }; },
+    holds: async () => false,
+  });
+  const { config, state, effects } = loopFixture({
+    config: { repository, workers: [worker], run: { mergeWriter: { deployKeyFile: '/keys/deploy' } } },
+    effects: {
+      snapshot: async () => ({ work, now: iso(start) }),
+      cpuPressure: async () => ({ pressure: hold === 'pressure' ? 'some avg60=90.00' : 'some avg60=0.00', stat: null, celsius: hold === 'heat' ? 96 : 60 }),
+      herdr: () => ({ agents: hold === 'capacity' ? [{ name: worker.agentName, agent_status: 'working' }] : [], available: true }),
+      credentials: async () => ({ w1: { available: true, reason: null } }),
+      dispatch: async target => { seen.dispatched.push(target.key); return { pane: 'p1', epoch: 1 }; },
+      // The dispatcher's tick launches the reviewer and producer sessions; a held launch would name its line.
+      dispatchTick: async (_snapshot, held) => { if (hold === 'pressure') assert.match(held ?? '', /CPU pressure/, 'saturation holds reviews too'); else assert.equal(held, undefined, 'reviews are not held by the gate'); seen.ticks += 1; },
+      mergeWriter: ports,
+    },
+  });
+  const flights = await batchGateStep({ state, effects, snapshot: { work, now: iso(start) }, now: () => start, log: () => {} });
+  try {
+    await Promise.race([gateStarted, flights!.gate!.then(() => { throw new Error('Gate ended before starting its checks'); })]);
+    await runCycle(config, state, effects, () => start);
+    await mergeWriterIdle(state);
+    assert.ok(flights?.gate, 'the batch gate remains in flight');
+    assert.equal(batchGateFlights.get(state)?.gate, flights.gate);
+    const held = hold === 'pressure' || hold === 'capacity';
+    assert.deepEqual(seen.dispatched, held ? [] : ['GY-1'],
+      held ? `${hold} still holds implementation` : hold === 'heat' ? 'a hot sensor alone holds no launch (GY-3501), so the repair launches beside the gate' : 'the released repair is invited to claim while the gate runs');
+    assert.equal(seen.trials, 0, 'the queued merge trial leaves the slot to the gate');
+    assert.equal(seen.ticks, 1, 'reviews and producers still launch');
+    const record = world.record();
+    assert.equal(record.verified, world.verified, 'the in-flight tip is not yet verified');
+    assert.match(gateSummary(record)!.inFlight!.holds, /implementation continues/);
+    assert.equal(work[0]!.policy.review, true);
+    assert.deepEqual(work[0]!.criteria[0]!.proofs, ['unit:item-works']);
+    assert.ok(work[0]!.gates.filter(gate => ['build', 'review', 'test', 'merge'].includes(gate.name)).every(gate => !gate.passed), 'dispatch bypasses no delivery gate');
+  } finally {
+    settle();
+    await flights?.gate;
+  }
+  assert.equal(world.record().verified, tip, 'the batch checks finish normally');
+}
+
+test('integration:worker-dispatch-during-batch-gate — a released repair launches beside the gate; a hot sensor holds no launch, while measured saturation and worker capacity still hold', async () => {
+  await workerDuringGate();
+  await workerDuringGate('heat');
+  await workerDuringGate('pressure');
+  await workerDuringGate('capacity');
+});
+
+test('e2e:worker-dispatch-during-batch-gate — a ready repair reaches a worker while real batch checks remain in flight and every delivery gate remains required', async () => {
+  await workerDuringGate();
+});
+
+/**
+ * One loop over the fixture with every merge slot taken by a queued merge trial: the first gate trial
+ * waits on `hold`, then lands another merge on main and overruns the gate's bound, so the run times out.
+ */
+async function gateFirstWorld(label: string) {
+  const world = await gateWorld(label, { start, files: { 'README.md': 'base\n' }, change: firstMerge });
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const gated: string[] = [];
+  let newest: string | null = null;
+  const reads = world.reads({
+    trial: async commit => {
+      gated.push(commit);
+      if (gated.length === 1) { await hold; newest = await world.merge('item-2', 'src/f2.ts', 'ok\n', 'change 2', 'Merge GY-2: change 2'); world.advance(gateLimitMs + 1); }
+      return passing;
+    },
+  });
+  const cycle = world.cycle(reads);
+  // The one merge slot (two cores, parallel 1) is taken by a running merge trial.
+  cycle.state.mergeWriter.inFlight = { key: 'GY-9', head: sha('queued'), startedAt: iso(start) } as any;
+  return { ...world, cycle, gated, release, newest: () => newest };
+}
+
+test('integration:batch-gate-first — the gate starts though every merge slot is taken, its trial containers start before queued merge trials, and a timed-out run starts again at once on main\'s newest tip', async () => {
+  assert.ok(trialStartOrder.gate < trialStartOrder.merge, 'a freed trial container slot goes to the gate before a queued merge trial');
+  assert.ok(trialStartOrder.gate < trialStartOrder.verification);
+  const world = await gateFirstWorld('batch-gate-first-slots');
+  const flights = await batchGateStep(world.cycle);
+  assert.ok(flights?.gate, 'the gate starts with every merge slot taken');
+  world.release();
+  await flights!.gate;
+  assert.equal(world.gated.length, 2, 'the timed-out run started again in the same flight, without waiting for a cycle or a slot');
+  assert.equal(world.gated[0], world.tip);
+  assert.equal(world.gated[1], world.newest(), 'the retry is cut from main\'s newest tip');
+  const record = world.record();
+  assert.equal(record.verified, world.newest(), 'the retry verified the newest tip, so it deploys');
+  assert.equal(record.held, null);
+});
+
+test('e2e:batch-gate-first — with a gate in flight and merge trials queued, master status shows the gate holding first claim and implementation continuing; a forced timeout restarts the gate on the newest tip', async () => {
+  const world = await gateFirstWorld('batch-gate-first-status');
+  const flights = await batchGateStep(world.cycle);
+  assert.ok(flights?.gate, 'the gate runs beside the queued merge trial');
+  await until(() => world.record()?.inFlight, 'the batch gate starts in flight', 10_000);
+  const inFlight = gateSummary(world.record())!.inFlight!;
+  assert.equal(inFlight.tip, world.tip.slice(0, 12));
+  assert.match(inFlight.holds, /first claim on trial slots/, 'master status shows the gate holding first claim');
+  assert.match(inFlight.holds, /implementation continues/, 'and implementation can continue');
+  world.release();
+  await flights!.gate;
+  const record = world.record();
+  assert.deepEqual(world.gated, [world.tip, world.newest()], 'the forced timeout restarted the gate on the newest tip');
+  assert.equal(record.verified, world.newest());
+  assert.equal(gateSummary(record)!.inFlight, null, 'once settled the gate holds nothing');
+});
+
+test('integration:batch-gate-survives-restart — a loop restart during a gate run adopts the detached run instead of orphaning it, and neither the restart nor the wait of its own start counts against the bound', async () => {
+  const world = await gateWorld('batch-gate-restart', { start, files: { 'README.md': 'base\n' }, change: firstMerge });
+  const launches: string[] = [], adoptions: string[] = [];
+  let endFirst!: (error: Error) => void;
+  const loop = (adopt: MergeWriterReads['adoptTrialRun']) => world.cycle(world.reads({
+    trial: async () => { throw new Error('the gate trials detached'); },
+    launchTrialRun: request => {
+      launches.push(request.mergeSha);
+      return { directory: '/runs/gate-1', mergeSha: request.mergeSha, trial: () => new Promise<MergeTrialRun>((_, reject) => { endFirst = reject; }), detach: () => {}, cancel: () => {} };
+    },
+    adoptTrialRun: adopt,
+  }));
+
+  // The first loop launches the gate's check as a detached run, whose own container start then waits 30 minutes (GY-3474: its own wait, not the loop's heat hold on other launches).
+  const first = loop(async () => null);
+  const firstFlight = await batchGateStep(first);
+  await until(() => launches.length > 0, 'the batch gate launches a detached run', 10_000);
+  assert.deepEqual(launches, [world.tip], 'the check runs detached');
+  await writeFile(join(world.trialSlots, `wait-0-${process.pid}`), trialStartOwner(world.coordinator, world.tip));
+  world.advance(30 * minute);
+  await until(() => (world.record().inFlight?.waitedMs ?? 0) >= 30 * minute, 'the gate records 30 minutes waited', 10_000, 50);
+  await rm(join(world.trialSlots, `wait-0-${process.pid}`));
+  const kept = world.record().inFlight!;
+  assert.equal(kept.run?.directory, '/runs/gate-1', 'the run\'s directory rides the record');
+  assert.ok((kept.waitedMs ?? 0) >= 30 * minute, 'its own start\'s wait is not the gate\'s own time');
+  assert.ok(kept.seenAt, 'the loop records when it last saw the run');
+
+  // The loop restarts — a CLI upgrade — and is down for 20 minutes: 50 minutes have passed since the cut.
+  noteBatchGateStopping(first.state);
+  world.advance(20 * minute);
+  const second = loop(async ref => { adoptions.push(ref.directory); return { directory: ref.directory, mergeSha: ref.mergeSha, trial: async () => passing, detach: () => {}, cancel: () => {} }; });
+  const secondFlight = await batchGateStep(second);
+  await secondFlight!.gate;
+  assert.deepEqual(adoptions, ['/runs/gate-1'], 'the next loop adopts the detached run');
+  assert.deepEqual(launches, [world.tip], 'and launches no second run');
+  const record = world.record();
+  assert.equal(record.verified, world.tip, 'the adopted run\'s verdict verifies the tip: neither the restart nor the wait of its start timed it out');
+  assert.equal(record.held, null);
+  endFirst(new Error('the first loop stopped'));
+  await firstFlight!.gate;
+});
+
+test('integration:batch-gate-survives-restart — a gate timeout that overlapped a restart or heat pause re-runs once on the newest main instead of holding', async () => {
+  const world = await gateFirstWorld('batch-gate-restart-timeout');
+  const flights = await batchGateStep(world.cycle);
+  world.release();
+  await flights!.gate;
+  assert.deepEqual(world.gated, [world.tip, world.newest()], 'the timed-out run re-ran on the newest main');
+  const record = world.record();
+  assert.equal(record.held, null, 'a timeout never holds');
+  assert.equal(record.verified, world.newest());
+});
+
+test('integration:batch-gate-first-release-check-over-sweep — while a post-verify sweep runs on a build machine, the release check keeps its first claim on trial slots and the sweep yields its extra slots to it', { timeout: 60_000 }, async t => {
+  const build = 'gy-compute@build-a';
+  const caseIds = Array.from({ length: 8 }, (_, index) => `case-${index + 1}`);
+  const files: Record<string, string> = {
+    'README.md': 'base\n',
+    'tests/helpers/timing-baseline.json': JSON.stringify({ files: { 'tests/slow.test.ts': 200_000 } }),
+    'tests/slow.test.ts': 'export const ok = true;\n',
+    ...Object.fromEntries(caseIds.map(id => [`e2e/cases/${id}.json`, JSON.stringify({ id, title: id, target: 'any', steps: [{ kind: 'command', name: 'runs', run: 'node tests/slow.test.ts' }] })])),
+  };
+  const world = await gateWorld('batch-gate-first-over-sweep', { start, files, change: firstMerge });
+  // Verified at world.tip with swept still at world.verified: a post-verify sweep of world.tip is due now.
+  await writeGateRecord(world.file, { ...world.record(), verified: world.tip, swept: world.verified, diagnosticsAt: iso(start) });
+  writeMachines(world.slots, [
+    { name: 'lead', local: true, away: false, cores: 12, busy: 0, celsius: 40 },
+    { name: build, away: false, cores: 24, busy: 0, celsius: 40 },
+  ]);
+  patchEnv({ [slotsDirectoryVariable]: world.slots, MAINWORKS_VERIFICATION_POLL_MS: '10' }, t);
+
+  let newest: string | null = null;
+  let catalogOpen = false, activeParts = 0;
+  let gateStartedResolve!: () => void;
+  const gateStarted = new Promise<void>(resolve => { gateStartedResolve = resolve; });
+  let releaseGate!: () => void;
+  const gateHold = new Promise<void>(resolve => { releaseGate = resolve; });
+  const reading: HostReading = { name: build, cores: 24, busy: 0, steal: 0, celsius: null, limit: 90, away: false };
+  const reads = world.reads({
+    trial: async commit => {
+      if (newest && commit === newest) { gateStartedResolve(); await gateHold; }
+      return passing;
+    },
+    gate: {
+      root: world.coordinator,
+      repository,
+      slots: world.trialSlots,
+      catalogHosts: async () => ({
+        hosts: [reading],
+        close: async () => {},
+        run: async (_host: string, _index: number, cases: readonly string[], signal?: AbortSignal) => {
+          signal?.throwIfAborted();
+          activeParts++;
+          try {
+            await new Promise<void>((resolve, reject) => {
+              if (signal?.aborted) { reject(signal.reason ?? new Error('aborted')); return; }
+              let done = false;
+              const onAbort = () => { if (done) return; done = true; clearInterval(poll); reject(signal?.reason ?? new Error('aborted')); };
+              signal?.addEventListener('abort', onAbort, { once: true });
+              const poll = setInterval(() => {
+                if (catalogOpen && !done) { done = true; clearInterval(poll); signal?.removeEventListener('abort', onAbort); resolve(); }
+              }, 10);
+              poll.unref();
+            });
+            return cases.map(proof => ({ proof, case: proof.slice(4), executed: 1, failed: 0 }));
+          } finally { activeParts--; }
+        },
+      }),
+    },
+  });
+  const cycle = world.cycle(reads);
+  let flights: Awaited<ReturnType<typeof batchGateStep>> = null;
+  try {
+    // 1. Start the post-verify sweep with nothing else queued: it expands onto all 4 build-machine slots.
+    flights = await batchGateStep(cycle);
+    await flights?.gate;
+    await until(() => activeParts === 4, 'the post-verify sweep fills all four build-machine slots while idle', 10_000);
+
+    // 2. A new merge lands on main: the release check starts immediately with first claim on trial slots.
+    newest = await world.merge('item-2', 'src/f2.ts', 'ok\n', 'change 2', 'Merge GY-2: change 2');
+    flights = await batchGateStep(cycle);
+    assert.ok(flights?.gate, 'the release check starts without waiting for the post-verify sweep');
+    await Promise.race([gateStarted, flights!.gate!.then(() => { throw new Error('the release check ended before holding its slot'); })]);
+    assert.ok(heldSlots(world.slots).some(entry => entry.slot === gateSlot && entry.owner?.step === 'batch gate'), 'the release check holds its reserved gate slot');
+    assert.match(gateSummary(world.record())!.inFlight!.holds, /first claim on trial slots/, 'master status shows the release check holding first claim');
+
+    // 3. While the release check is in flight, the sweep yields its extra slots immediately so the build machine keeps room for the release check.
+    const hostSlots = () => heldSlots(world.slots).filter(entry => entry.owner?.host === build).length;
+    await until(() => activeParts <= 1 && hostSlots() <= 1, 'the post-verify sweep yields its extra build-machine slots to the release check', 5_000);
+    assert.ok(hostShardRoom(world.slots, build) >= 12, `the build machine keeps shard room for the release check (room=${hostShardRoom(world.slots, build)})`);
+
+    // 4. The release check finishes and verifies newest; the sweep settles and frees every slot.
+    releaseGate();
+    await flights!.gate;
+    assert.equal(world.record().verified, newest, 'the release check verified the newest tip');
+    catalogOpen = true;
+    await flights?.diagnostics;
+    assert.equal(heldSlots(world.slots).length, 0, 'every release-check and sweep slot is released');
+  } finally {
+    catalogOpen = true;
+    releaseGate();
+    noteBatchGateStopping(cycle.state);
+    await Promise.allSettled([flights?.gate, flights?.diagnostics].filter(Boolean));
+  }
+});

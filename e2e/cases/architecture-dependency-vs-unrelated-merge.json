@@ -1,0 +1,24 @@
+{
+  "id": "architecture-dependency-vs-unrelated-merge",
+  "title": "After each merge the loop maps the new base tip: an unrelated merge reuses the previous map, a new dependency adds an edge",
+  "description": "The loop's real cycle runs against a stand-in repository whose base tip moves: the first tip gets a graph, a merge touching only tests/ and docs/ posts same_as the previous revision without reading a blob, a merge adding an import between two components posts the new edge with file:line evidence, a first extraction larger than one pass posts partial counts and completes over the following passes, and a failing or hung step is a step-failure line while dispatch and the merge writer run.",
+  "tags": [
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "drive the loop cycle over a moving base tip and check what it posts",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-loop-step.test.ts",
+      "timeoutSeconds": 240
+    },
+    {
+      "kind": "command",
+      "name": "the loop cycle on the Architecture world fixture: the dependency change's edge at its revision, the docs-only commit same_as",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-world-dependency.test.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

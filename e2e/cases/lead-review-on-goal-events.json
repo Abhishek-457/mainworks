@@ -1,0 +1,16 @@
+{
+  "id": "lead-review-on-goal-events",
+  "title": "A goal done, a stalled goal and a reactive-fix spike each wake the Lead once to review the plan",
+  "description": "GY-5233: on a real temporary Postgres control plane with real merges and a fake clock, finishing a goal's last item, a goal whose open items none can move for 30 minutes, and reactive fixes over 30% of the last 24 hours' merges each wake the Lead exactly once per episode with the review prompt; lead status shows the last review and its cause.",
+  "tags": ["master", "api"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "goal done, stalled goal and reactive spike each wake the Lead once; lead status shows the last review",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/lead-review-on-goal-events.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

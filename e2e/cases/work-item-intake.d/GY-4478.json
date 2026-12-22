@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "requirements checker refuses unbounded file-set criteria wording with one line saying how to bound it (GY-4478)",
+  "run": "test ! -e tests/unbounded-criteria-refusal.test.ts || node --import tsx --test tests/unbounded-criteria-refusal.test.ts",
+  "timeoutSeconds": 60
+}

@@ -1,0 +1,16 @@
+{
+  "id": "loop-herdr-environment",
+  "title": "The loop unit resolves herdr and its socket, and names missing pieces on failure",
+  "description": "Runs the loop's Herdr snapshot step under the loop unit's environment (bare PATH, no interactive profile) with a stub herdr installed where the interactive shell finds it: the step lists workspaces. With the stub's socket variable missing, the step's failure names herdr's stderr and exit code, and lead status shows one attention line naming the missing piece and its fix rather than a bare 'Command failed'.",
+  "target": "any",
+  "required": false,
+  "secrets": [],
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Loop unit carries herdr binary and socket env; missing socket reports stderr, exit code, and one lead status attention line",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/loop-herdr-environment.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

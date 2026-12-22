@@ -1,0 +1,14 @@
+{
+  "id": "stale-worktree-lock-cleared",
+  "title": "A dispatch recovers a worktree whose Git index lock was left by a killed process",
+  "description": "Runs the real dispatcher, launcher and git against a control plane that records every write. A Git process takes an index lock and is killed: the next dispatch of a rework removes the lock and prepares the worktree, whether it returns to the worktree its earlier attempt left, or to a recorded one that is gone while an older worktree still holds the branch, cleanly or stopped inside git am. A fresh lock, or one a live Git process holds, is left alone and the dispatch fails quoting git; the next dispatch succeeds once the lock is stale or gone (GY-4840).",
+  "tags": ["dispatch", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Dispatch items whose worktrees hold stale, fresh and live Git index locks",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/stale-worktree-lock-cleared.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

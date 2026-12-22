@@ -1,0 +1,19 @@
+{
+  "id": "loop-and-status",
+  "title": "The loop's steps, attempts, leases and flow numbers are recorded",
+  "description": "A new repository lands its first release and names the minutes, an attempt that ended without a merge shows its cause, a loop step keeps its own bounded wait, flow splits filing-to-live and unchanged-base failures, the disk floor wakes once, a peer message is trusted only by its sender token, and reconciliation keeps ticking through compaction.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a new repository lands its first release and lead status shows the event-based minutes (GY-5018)",
+      "run": "test ! -e tests/first-item-minutes-in-status.test.ts || node --import tsx tests/helpers/run-tests.ts tests/first-item-minutes-in-status.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

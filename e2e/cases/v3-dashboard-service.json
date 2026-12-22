@@ -1,0 +1,16 @@
+{
+  "id": "v3-dashboard-service",
+  "title": "Follow the running V3 dashboard through a service release and rollback",
+  "description": "Check the actual HTTP revision and reject a stale process or incomplete shutdown.",
+  "target": "any",
+  "required": false,
+  "tags": ["deployment", "regression"],
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Verify dashboard service activation, rollback and shutdown on loopback",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/v3-dashboard-service.test.ts",
+      "timeoutSeconds": 90
+    }
+  ]
+}

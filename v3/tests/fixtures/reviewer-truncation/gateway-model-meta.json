@@ -1,0 +1,10 @@
+{
+  "comment": "Recorded model metadata satisfying the gateway's verified pricing contract, checked per request exactly as the installed gateway checks it.",
+  "id": "deepseek-ai/DeepSeek-V3",
+  "context_length": 1048576,
+  "pricing": {
+    "input_tokens": 0.14,
+    "output_tokens": 0.55,
+    "cache_read_tokens": 0.014
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a Builder on a build machine running its test script in the container is not stopped for no file change, and is stopped 20 minutes after the run ends (GY-5324)",
+  "run": "test ! -e tests/remote-test-run-keeps-attempt.test.ts || node --import tsx tests/helpers/run-tests.ts tests/remote-test-run-keeps-attempt.test.ts",
+  "timeoutSeconds": 600
+}

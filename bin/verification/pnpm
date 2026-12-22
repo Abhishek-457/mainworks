@@ -1,0 +1,3 @@
+#!/bin/sh
+# Mainworks host heavy-job wrapper (GY-612, GY-3290): see bin/mainworks-verify.mjs.
+exec node "$(dirname "$0")/../mainworks-verify.mjs" pnpm "$@"

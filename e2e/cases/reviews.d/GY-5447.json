@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a review whose login the login home will not lend to a build machine runs on the Lead instead of failing (GY-5447)",
+  "run": "test ! -e tests/review-login-not-lent-runs-on-lead.test.ts || node --import tsx tests/helpers/run-tests.ts tests/review-login-not-lent-runs-on-lead.test.ts",
+  "timeoutSeconds": 120
+}

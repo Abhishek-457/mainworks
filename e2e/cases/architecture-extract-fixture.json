@@ -1,0 +1,18 @@
+{
+  "id": "architecture-extract-fixture",
+  "title": "The architecture command maps a repository into components, services, storage and evidence-backed links",
+  "description": "On a fixture repository shaped like Mainworks (src/ directories, root modules with a barrel, web/ pages and components, tests), mainworks architecture run through the real launcher writes a JSON document with one component per source directory, root modules, external packages, module lists without tests, responsibilities with the rule that produced them, and import edges with file:line evidence; an unknown revision fails with its name. On a fixture deployed like Mainworks (compose server and db, a Dockerfile CMD, a package.json bin, CREATE TABLE strings) it adds the server and CLI services, Postgres storage with its tables, a deploy edge server→db and data edges with file:line. The loop identity posts the document to the control plane, a worker cannot, a repeat post stores nothing new, and GET /api/architecture answers it unchanged.",
+  "tags": [
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "run mainworks architecture on the fixture repository, check the document and store it",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-extract-fixture.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "architecture-served-revision-rollback",
+  "title": "The architecture map follows what serves: pending while a release's graph is missing, and back to the old graph on rollback",
+  "description": "Over the real control plane and the real serve pass on a fixture checkout: the loop posts revision A's extracted graph; when B serves before its graph is stored, GET /api/architecture answers shown=A, served=B, pending=B; once B's graph is posted it answers shown=B with nothing pending; when what serves moves back to A it answers shown=A with rolledBackFrom=B on the next read, and main still names the merged tip B.",
+  "tags": [
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "move what serves through B and back to A and read the map's revision fields",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-served-revision-rollback.test.ts",
+      "timeoutSeconds": 180
+    },
+    {
+      "kind": "command",
+      "name": "the Architecture world fixture served back and forth: the shown revision follows the serve record",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-world-rollback.test.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

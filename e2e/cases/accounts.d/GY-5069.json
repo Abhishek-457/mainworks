@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a quick exit with no commit and no CLI call cools its account on the host, with no strike (GY-5069)",
+  "run": "test ! -e tests/quick-exit-cools-account.test.ts || node --import tsx tests/helpers/run-tests.ts tests/quick-exit-cools-account.test.ts",
+  "timeoutSeconds": 660
+}

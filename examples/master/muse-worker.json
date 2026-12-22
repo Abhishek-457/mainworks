@@ -1,0 +1,11 @@
+{
+  "name": "muse-primary",
+  "principal": "muse-1",
+  "agentName": "engineering-muse-1",
+  "mode": "launch",
+  "kind": "muse",
+  "credentialFile": "/home/operator/.config/mainworks/workers/muse-1.token",
+  "agentArgs": ["--approval-mode", "never", "--trust-workspace"],
+  "approvals": "auto",
+  "environment": {}
+}

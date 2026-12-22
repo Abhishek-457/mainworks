@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "the serving and health readers are declared in deploy-serving.ts and deploy-watch.ts re-exports the same functions, read over a real deploy pass, main's declaration and a health endpoint that answers, then fails (GY-5416)",
+  "run": "test ! -e tests/deploy-serving-readers.test.ts || node --import tsx tests/helpers/run-tests.ts tests/deploy-serving-readers.test.ts",
+  "timeoutSeconds": 180
+}

@@ -1,0 +1,16 @@
+{
+  "id": "catalog-names-unstarted-cases",
+  "title": "A diagnostics sweep that runs out of time names the catalog cases it never started and files only the genuine defect",
+  "description": "The daily diagnostics filed e2e-catalog three times as a trial timeout while the part's own cases vanished. Drives the real catalog ports and diagnostic filing with a clock that passes the sweep's deadline: the held slot's next part and an extra slot's handed-back part never start, a remaining part's trial times out on the held build machine and in this machine's lane, and a remote part's run times out. Each names every case once as never ran with its part's context, files nothing and is neither a flake nor a pass, while a part that ran keeps its failing case's own assertion and files it alone. A part that failed for any other reason still fails the catalog naming it.",
+  "tags": ["diagnostics", "catalog"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "drive a sweep past its deadline through the real catalog ports and diagnostic filing",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/catalog-names-unstarted-cases.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

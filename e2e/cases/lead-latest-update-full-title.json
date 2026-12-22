@@ -1,0 +1,16 @@
+{
+  "id": "lead-latest-update-full-title",
+  "title": "The Lead page's Latest update shows a long title and its text whole",
+  "description": "A real control plane records a plan review whose title is over 200 characters through the loop's work-snapshot poll. At 1280x800 and 390x844 the Lead page's Latest update shows the whole title and, opened, the whole text: every word on one line, no ellipsis, clamp or scroll box hiding any of it, and no sideways scroll.",
+  "tags": ["dashboard", "master"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Latest update at 1280 and 390 px with a 200-character title",
+      "run": "npm run test:browser -- browser-tests/lead-latest-update-full-title.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

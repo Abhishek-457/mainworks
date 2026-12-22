@@ -1,0 +1,19 @@
+{
+  "id": "tailscale-tokenless-login",
+  "title": "A browser opens the dashboard without a token on this machine and on the tailnet",
+  "description": "A real control plane answers a browser request on its serve socket carrying Tailscale-User-Login as the owner admin (the owner's login) or a reader (anyone else on the tailnet, or only invited tailnet logins when configured in Settings), and a loopback browser request as the owner admin, with no bearer token; with requireBrowserToken on in settings both are refused with 401; tokenless agent clients still cannot act and their scoped tokens still name them. In a real browser with empty localStorage the owner lands directly on the dashboard without ever rendering the 'Keep the work moving forward' or 'Use another token' login screen, and types into the Lead terminal at 1280 and 390 px, on this machine and through the serve socket, with nothing to sign in to or out of; turning on 'Require browser token' in Settings causes a fresh browser session to see the token sign-in form and sign in with a token, and turning it back off restores tokenless opening; adding and removing invited tailnet users in Settings restricts and restores tailnet reader access.",
+  "tags": [
+    "dashboard",
+    "authentication"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Tailnet and loopback browsers sign in without a token",
+      "run": "node --import tsx --test tests/tailscale-tokenless-login.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

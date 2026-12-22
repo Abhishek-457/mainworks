@@ -1,0 +1,111 @@
+import { test,type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { gateLimitMs } from '../src/batch-gate.js';
+import { batchGateStep,noteBatchGateStopping } from '../src/daemon/cycle-batch-gate.js';
+import { heavyTrial } from '../src/daemon/cycle-merge-writer.js';
+import type { MergeTrialRun } from '../src/merge-writer/executor.js';
+import { declarationSlot,heldSlots } from '../src/master/verification-slots.js';
+import { until } from './helpers/until.js';
+import { gateWorld } from './helpers/gate-world.js';
+
+// GY-3449: a batch gate on e27e5826 timed out while a step of its check that cannot be cancelled —
+// the trial image's build — was still settling, and its host heavy-job slot stayed taken; with two
+// slots host-wide, merge trials (the fixes for those timeouts among them) could not start. A gate
+// run that ends for any reason now gives its slot back at once.
+
+const repository = 'owner/project';
+const start = Date.parse('2030-05-01T00:00:00Z');
+const sha = (seed: string) => createHash('sha1').update(seed).digest('hex');
+const passing = { build: 'pass', tests: { passed: 1, failed: [], files: 1 }, durationMs: 1, logTail: '', files: [], proofs: { 'unit:item-works': { executed: 1, failed: 0 } }, e2e: [] } as unknown as MergeTrialRun;
+const failing = { ...passing, build: 'fail' } as unknown as MergeTrialRun;
+
+/** The jobs holding the test host's heavy-job slots, by label. */
+const holders = (directory: string) => heldSlots(directory).filter(entry => entry.slot < declarationSlot).map(entry => entry.owner?.label);
+
+/**
+ * A main with a verified base and one merge past it, a host heavy-job budget of `limit` in the
+ * test's own directory, and a loop whose gate launches its checks detached. The trial image build
+ * before each launch is `image` (it cannot be cancelled); the detached run answers `verdict`. A probe
+ * on the verified commit trials in process (GY-3800), where the build passes (GY-5137).
+ */
+async function world(t: TestContext, label: string, options: { limit: number; image: (call: number) => Promise<void>; verdict: (key: string) => Promise<MergeTrialRun> }) {
+  const yard = await gateWorld(label, { start, slots: { t, limit: options.limit } });
+  let images = 0;
+  const launches: string[] = [];
+  const reads = yard.reads({
+    merge: async head => ({ mergeSha: sha(`merge:${head}`), files: ['src/app.ts'] }),
+    trial: async () => passing,
+    ensureTrialImage: () => options.image(++images),
+    launchTrialRun: request => {
+      launches.push(request.key);
+      return { directory: join(yard.base, 'runs', request.key), mergeSha: request.mergeSha, trial: () => options.verdict(request.key), detach: () => {}, cancel: () => {} };
+    },
+    adoptTrialRun: async () => null,
+    gate: { root: yard.coordinator, repository, slots: join(yard.base, 'trial-slots') },
+  });
+  const cycle = yard.cycle(reads);
+  return { ...yard, reads, state: cycle.state, cycle, launches, images: () => images };
+}
+
+/** A merge trial queued behind the gate: it starts once it holds a slot of the host budget. */
+const mergeTrial = () => {
+  let started = false;
+  const done = heavyTrial('GY-9', undefined, undefined, async () => { started = true; });
+  return { started: () => started, done };
+};
+
+test('integration:gate-releases-heavy-slot — a gate run that verifies, is held, times out or is interrupted by a loop restart releases its host heavy-job slot, and a merge trial waiting on that slot starts at once', { timeout: 120_000 }, async t => {
+  // Verified: the slot is the gate's while its check runs, and free once the run settles.
+  {
+    let during: (string | undefined)[] = [];
+    const yard = await world(t, 'gate-slot-verified', { limit: 1, image: async () => {}, verdict: async () => { during = holders(yard.slots); return passing; } });
+    await (await batchGateStep(yard.cycle))!.gate;
+    assert.deepEqual(during, ['test merge batch-gate'], 'the gate\'s check holds a host heavy-job slot');
+    assert.equal(yard.record()!.verified, yard.tip);
+    assert.deepEqual(holders(yard.slots), [], 'a verified gate holds no slot');
+  }
+
+  // Held: the build fails twice and no merged item is left to revert.
+  {
+    const yard = await world(t, 'gate-slot-held', { limit: 1, image: async () => {}, verdict: async () => failing });
+    await (await batchGateStep(yard.cycle))!.gate;
+    assert.ok(yard.record()!.held, 'the gate is held');
+    assert.deepEqual(holders(yard.slots), [], 'a held gate holds no slot');
+  }
+
+  // Timed out: the first run's image build is still settling when the gate's bound passes. Its slot
+  // is reclaimed at once, so the retry on the newest main starts, verifies, and a merge trial follows.
+  {
+    let finishImage!: () => void;
+    const hung = new Promise<void>(resolve => { finishImage = resolve; });
+    const yard = await world(t, 'gate-slot-timeout', { limit: 1, image: call => call === 1 ? hung : Promise.resolve(), verdict: async () => passing });
+    const flight = (await batchGateStep(yard.cycle))!.gate!;
+    await until(() => yard.images() === 1, 'the gate\'s first run builds the trial image');
+    assert.deepEqual(holders(yard.slots), ['test merge batch-gate']);
+    yard.advance(gateLimitMs + 1);
+    await until(() => yard.images() === 2, 'the timed-out run\'s slot goes to the retry', 15_000);
+    await flight;
+    assert.equal(yard.record()!.verified, yard.tip, 'the retry verified main');
+    assert.deepEqual(holders(yard.slots), [], 'the timed-out run left no slot behind though its image build has not settled');
+    const merge = mergeTrial();
+    await until(merge.started, 'a waiting merge trial takes the freed slot');
+    await merge.done;
+    finishImage();
+  }
+
+  // Interrupted by a loop restart: the slot frees when the loop stops; the detached run is left for the next loop to adopt.
+  {
+    let finishImage!: () => void;
+    const hung = new Promise<void>(resolve => { finishImage = resolve; });
+    const yard = await world(t, 'gate-slot-restart', { limit: 1, image: () => hung, verdict: async () => passing });
+    const flight = (await batchGateStep(yard.cycle))!.gate!;
+    await until(() => holders(yard.slots).length === 1, 'the gate takes its slot');
+    // GY-3450: the gate's check holds its reserved slot; item work never waits on it.
+    noteBatchGateStopping(yard.state);
+    await until(() => holders(yard.slots).length === 0, 'the stopping loop frees the gate\'s slot');
+    finishImage();
+    await flight;
+  }
+});

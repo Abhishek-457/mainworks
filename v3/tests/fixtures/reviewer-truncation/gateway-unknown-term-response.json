@@ -1,0 +1,22 @@
+{
+  "comment": "Offline representative provider response with unknown pricing terms: usage carries a cache_write_tokens term the verified contract does not price. The gateway must fail closed instead of pricing by assumption.",
+  "model": "deepseek-ai/DeepSeek-V3",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"revision\": \"0123456789abcdef0123456789abcdef01234567\", \"verdict\": \"approve\", \"reason\": \"ok\"}"
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 5100,
+    "completion_tokens": 180,
+    "cache_write_tokens": 900,
+    "total_tokens": 6180
+  }
+}

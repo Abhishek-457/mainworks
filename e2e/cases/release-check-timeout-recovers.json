@@ -1,0 +1,13 @@
+{
+  "id": "release-check-timeout-recovers",
+  "title": "A release check that timed out runs only its blocking checks next",
+  "description": "Seeds a test install with a prior release check timeout, runs the release check, and verifies it runs only the blocking checks and verifies the commit.",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "prior timeout recovers by running only the blocking checks",
+    "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:release-check-timeout-recovers tests/release-check-timeout-recovers.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

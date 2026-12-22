@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Install a newer verified Mainworks V3 minor or patch bundle from a trusted local feed.
+
+Run from the legacy transfer working directory that contains ./mw:
+
+    auto-upgrade PROJECT PORT FEED
+
+PROJECT is the bare installation name that mw-upgrade knows, such as opensdr.
+./mw reads its configuration from the inherited MW_PROJECT and MW_DATABASE_URL,
+which are passed through unchanged. Major upgrades, downgrades, same-version
+replacements and stable/dev switches are never automated. See
+docs/automatic-updates.md.
+"""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+from http.client import HTTPConnection
+from pathlib import Path
+
+VERSION = re.compile(r"(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-dev)?")
+REVISION = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+PLATFORM = re.compile(r"[a-z0-9]{1,32}")
+MANIFEST_LINE = re.compile(r"([0-9a-f]{64}) [ *]([A-Za-z0-9._/-]+)")
+NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9_-]{0,62}[A-Za-z0-9])?")
+FIELDS = ("version", "revision", "os", "arch")
+PENDING = {"approved", "merged", "released"}
+LOCK = ".mw-auto-upgrade.lock"
+
+
+class Stop(Exception):
+    """End this run. Code 0 means nothing was changed on purpose."""
+
+    def __init__(self, message, code=0):
+        super().__init__(message)
+        self.code = code
+
+
+def parse_version(text):
+    match = VERSION.fullmatch(text) if isinstance(text, str) else None
+    if not match:
+        return None
+    return tuple(int(part) for part in match.groups()[:3]), bool(match[4])
+
+
+def check(path, kind, private=False):
+    """Refuse symlinks, other owners and paths that other users can write."""
+    st = os.lstat(path)
+    plain = stat.S_ISDIR(st.st_mode) if kind == "dir" else stat.S_ISREG(st.st_mode)
+    if not plain:
+        raise Stop(f"refused: {path} is not a plain {kind}", 1)
+    if st.st_uid != os.geteuid():
+        raise Stop(f"refused: {path} is not owned by this operator", 1)
+    if st.st_mode & (0o077 if private else 0o022):
+        raise Stop(f"refused: {path} is not private to this operator", 1)
+
+
+def open_regular(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    f = os.fdopen(fd, "rb")
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        f.close()
+        raise Stop(f"refused: {path} is not a plain file", 1)
+    return f
+
+
+def read_bounded(path, limit):
+    with open_regular(path) as f:
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise Stop(f"refused: {path} is too large", 1)
+    return data
+
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    with open_regular(path) as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def run(command, env, timeout):
+    done = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+    if done.returncode != 0:
+        raise Stop(f"{' '.join(command[:2])} failed: {done.stderr.strip()[-500:]}", 1)
+    return done.stdout
+
+
+def version_of(binary, env):
+    data = json.loads(run([binary, "version", "--json"], env, 30))
+    if not isinstance(data, dict) or not all(isinstance(data.get(key), str) for key in FIELDS):
+        raise Stop(f"{binary} version --json returned unexpected fields", 1)
+    return {key: data[key] for key in FIELDS}
+
+
+def served_revision(port):
+    connection = HTTPConnection("127.0.0.1", int(port), timeout=10)
+    try:
+        connection.request("GET", "/api/version", headers={"Cache-Control": "no-cache"})
+        response = connection.getresponse()
+        data = json.loads(response.read(65536)) if response.status == 200 else None
+        return data.get("revision") if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+    finally:
+        connection.close()
+
+
+def healthy(env, port, want):
+    """The local ./mw and the served dashboard both report the wanted build."""
+    try:
+        installed = version_of("./mw", env)
+    except (Stop, OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return all(installed[key] == want[key] for key in FIELDS) and served_revision(port) == want["revision"]
+
+
+def ledger_state(env):
+    """Return the persisted pause flag and why the installation is not idle, if it is not."""
+    state = json.loads(run(["./mw", "state"], env, 60))
+    if not isinstance(state, dict) or not isinstance(state.get("paused"), bool):
+        raise Stop("./mw state returned unexpected fields", 1)
+    # Empty legacy installations report "work": null. Null or absent work means no work.
+    work = state.get("work")
+    if work is None:
+        work = []
+    if not isinstance(work, list):
+        raise Stop("./mw state returned unexpected work", 1)
+    for item in work:
+        if not isinstance(item, dict):
+            raise Stop("./mw state returned unexpected work", 1)
+        # An owner without a live lease is an assignment awaiting recovery.
+        if item.get("owner") or item.get("expires"):
+            return state["paused"], f"work {item.get('id')} is assigned or awaiting recovery"
+        if item.get("stage") in PENDING:
+            return state["paused"], f"work {item.get('id')} has a pending merge or deployment"
+    return state["paused"], None
+
+
+def load_latest(path):
+    check(path, "file")
+    latest = json.loads(read_bounded(path, 4096))
+    if not isinstance(latest, dict) or set(latest) != set(FIELDS) | {"sha256"}:
+        raise Stop("corrupt: latest.json must contain exactly version, revision, os, arch and sha256", 1)
+    if not all(isinstance(value, str) for value in latest.values()):
+        raise Stop("corrupt: latest.json values must be strings", 1)
+    valid = (parse_version(latest["version"]) is not None and REVISION.fullmatch(latest["revision"])
+             and PLATFORM.fullmatch(latest["os"]) and PLATFORM.fullmatch(latest["arch"])
+             and DIGEST.fullmatch(latest["sha256"]))
+    if not valid:
+        raise Stop("corrupt: latest.json has a malformed field", 1)
+    return latest
+
+
+def verify_bundle(bundle, latest):
+    """Check the pinned manifest, then every listed file, before running anything."""
+    check(bundle, "dir")
+    check(bundle / "SHA256SUMS", "file")
+    manifest = read_bounded(bundle / "SHA256SUMS", 1 << 20)
+    if hashlib.sha256(manifest).hexdigest() != latest["sha256"]:
+        raise Stop("corrupt: SHA256SUMS does not match the pinned digest in latest.json", 1)
+    entries = {}
+    for line in manifest.decode("utf-8").splitlines():
+        match = MANIFEST_LINE.fullmatch(line)
+        name = match[2] if match else ""
+        if not match or name in entries or any(part in ("", ".", "..") for part in name.split("/")):
+            raise Stop("corrupt: malformed SHA256SUMS", 1)
+        entries[name] = match[1]
+    if "mw" not in entries or not any(name.startswith("help-deck/") for name in entries):
+        raise Stop("corrupt: SHA256SUMS must list mw and help-deck/", 1)
+    check(bundle / "help-deck", "dir")
+    for name, digest in sorted(entries.items()):
+        parts = name.split("/")
+        for depth in range(1, len(parts)):
+            check(bundle.joinpath(*parts[:depth]), "dir")
+        check(bundle.joinpath(*parts), "file")
+        if file_digest(bundle.joinpath(*parts)) != digest:
+            raise Stop(f"corrupt: {name} does not match SHA256SUMS", 1)
+    if not os.lstat(bundle / "mw").st_mode & stat.S_IXUSR:
+        raise Stop("corrupt: bundle mw is not executable", 1)
+
+
+def upgrade(project, port, feed, env):
+    check(feed, "dir", private=True)
+    latest = load_latest(os.path.join(feed, "latest.json"))
+    local = version_of("./mw", env)
+    current, target = parse_version(local["version"]), parse_version(latest["version"])
+    if current is None or current[0][0] != 3:
+        raise Stop(f"refused: installed version {local['version']} is not a V3 release", 1)
+    if target[0][0] != current[0][0]:
+        raise Stop(f"refused: {latest['version']} changes the major version from {local['version']}. Major upgrades are explicit only.")
+    if target[1] != current[1]:
+        raise Stop(f"refused: {latest['version']} would switch between stable and dev channels from {local['version']}")
+    if (latest["os"], latest["arch"]) != (local["os"], local["arch"]):
+        raise Stop(f"refused: the bundle targets {latest['os']}/{latest['arch']}, not {local['os']}/{local['arch']}")
+    if target[0] == current[0]:
+        raise Stop(f"up to date: {local['version']} is installed. Same-version replacement is never automatic.")
+    if target[0] < current[0]:
+        raise Stop(f"refused: {latest['version']} is older than {local['version']}")
+    bundle = Path(feed) / latest["revision"]
+    verify_bundle(bundle, latest)
+    actual = version_of(str(bundle / "mw"), env)
+    if actual != {key: latest[key] for key in FIELDS}:
+        raise Stop(f"corrupt: bundle mw reports {actual}, which does not match latest.json", 1)
+    tool = Path(__file__).resolve().parent / "mw-upgrade"
+    if not tool.is_file() or not os.access(tool, os.X_OK):
+        raise Stop(f"missing trusted sibling {tool}", 1)
+    paused, busy = ledger_state(env)
+    if busy:
+        raise Stop(f"deferred: {busy}")
+    paused_here = not paused
+    if paused_here:
+        run(["./mw", "pause"], env, 60)
+        try:
+            # Work claimed before the pause took effect must finish first.
+            paused, busy = ledger_state(env)
+            if not paused:
+                raise Stop("deferred: the pause was not confirmed", 1)
+            if busy:
+                raise Stop(f"deferred: {busy}. Dispatch resumed.")
+        except BaseException:
+            run(["./mw", "resume"], env, 60)
+            raise
+    command = [str(tool), "apply", "--project", project, "--port", port, "--bundle", str(bundle),
+               "--manifest", str(bundle / "SHA256SUMS"), "--manifest-sha256", latest["sha256"],
+               "--revision", latest["revision"]]
+    try:
+        applied = subprocess.run(command, env=env, stdin=subprocess.DEVNULL).returncode == 0
+    except OSError as error:
+        print(f"mw-upgrade did not start: {error}", file=sys.stderr)
+        applied = False
+    held = "Dispatch stays paused for recovery." if paused_here else "The installation stays paused."
+    if applied and healthy(env, port, latest):
+        if paused_here:
+            run(["./mw", "resume"], env, 60)
+        print(f"upgraded {local['version']} ({local['revision'][:12]}) to {latest['version']} ({latest['revision'][:12]})")
+        return
+    if applied:
+        raise Stop(f"mw-upgrade reported success but ./mw or port {port} does not report {latest['revision']}. {held}", 1)
+    if healthy(env, port, local):
+        if paused_here:
+            run(["./mw", "resume"], env, 60)
+        raise Stop(f"upgrade to {latest['version']} failed. The prior {local['version']} ({local['revision'][:12]}) is restored and healthy.", 1)
+    raise Stop(f"upgrade to {latest['version']} failed and the prior version is not confirmed healthy. {held}", 1)
+
+
+def main(argv):
+    try:
+        if len(argv) != 3:
+            raise Stop("usage: auto-upgrade PROJECT PORT FEED", 2)
+        project, port, feed = argv
+        if not NAME.fullmatch(project):
+            raise Stop("PROJECT must be the bare installation name, such as opensdr, not a path", 2)
+        if not (port.isascii() and port.isdigit()) or not 0 < int(port) < 65536:
+            raise Stop("PORT must be a TCP port number", 2)
+        if not os.path.isabs(feed):
+            raise Stop("FEED must be an absolute path", 2)
+        env = dict(os.environ)
+        if not os.path.isabs(env.get("MW_PROJECT", "")):
+            raise Stop("refused: MW_PROJECT must be inherited as the absolute config path, for example from the EnvironmentFile", 2)
+        if not env.get("MW_DATABASE_URL"):
+            raise Stop("refused: MW_DATABASE_URL must be inherited, for example from the EnvironmentFile", 2)
+        lock = os.open(LOCK, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Stop("deferred: another auto-upgrade run holds the lock") from None
+        upgrade(project, port, feed, env)
+        return 0
+    except Stop as stop:
+        print(stop, file=sys.stderr if stop.code else sys.stdout)
+        return stop.code
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f"auto-upgrade failed: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

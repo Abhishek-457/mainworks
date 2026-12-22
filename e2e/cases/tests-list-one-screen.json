@@ -1,0 +1,11 @@
+{
+  "id": "tests-list-one-screen",
+  "title": "The Tests list fits one screen: one collapsed line per group with its counts, failing and never-run cases above them, and a search box",
+  "description": "A real control plane and its Postgres hold 600 cases in 6 groups, written through the operator's own routes: 597 passed, one failed and two never ran. At 1280x800 the Tests page lists the failing case and the two never-run cases above one collapsed line per group with its counts, all inside the first screen with nothing scrolled; a group's line expands it on click and folds it again; the search box leaves only the cases whose name matches, from every group, folded or not, and clearing it brings the six lines back. At 390 px the page does not scroll sideways. A full-page screenshot is kept for product review.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "the Tests list fits one screen at 1280x800 with 600 cases in 6 groups, and its search box filters by name", "run": "npm run test:browser -- browser-tests/tests-list-one-screen.spec.ts", "timeoutSeconds": 300 }
+  ]
+}

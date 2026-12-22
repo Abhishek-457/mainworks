@@ -1,0 +1,22 @@
+{
+  "id": "install-records-upstream-peer",
+  "title": "Installing a project beside Mainworks's own install records it as upstream and peers the two Leads",
+  "description": "Two installs on one host, each on its own temporary Postgres control plane. With no Mainworks install on the host, install --apply of a second project records no upstream and doctor prints one FAIL upstream line naming the fix. Once Mainworks's loop unit is on the host, the next install --apply records Mainworks's install as the project's upstream and as a peer on both sides through master peer issue, with the reporter token at mode 0600 under the project's config directory; a stuck control-plane upgrade seen by the project's real loop cycle arrives as an item on Mainworks reported by the project. The project's caretaker files a Mainworks launcher fault (twice) through caretaker fault and a project-code fault through create: the Mainworks fault arrives on Mainworks once, redacted, and the project holds only the project-code item.",
+  "tags": ["deployment", "master"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Install a project beside Mainworks, peer both Leads, and file a host fault upstream",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/install-records-upstream-peer.test.ts",
+      "timeoutSeconds": 900
+    },
+    {
+      "kind": "command",
+      "name": "SRE role files one anonymised fault upstream via mainworks sre report-fault and non-SRE roles are refused (GY-5230)",
+      "run": "test ! -e tests/sre-report-fault.test.ts || node --import tsx tests/helpers/run-tests.ts tests/sre-report-fault.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "peer-send-survives-restart",
+  "title": "A Lead's message to a peer install survives the peer's server restarting mid-request",
+  "description": "Two real control planes on their own temporary Postgres databases. Install A's Lead sends to peer B through the real master send command; B stores it, its server drops the connection before answering (UND_ERR_SOCKET) and listens again 5 seconds later: the send succeeds and exactly one message is stored on B and one record on A. With B down for longer than the retry window, the send fails with one line naming B and the last error, and nothing is stored. A 4xx refusal fails at once on its one request.",
+  "tags": [
+    "api",
+    "master"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "A peer send survives a restart, fails after the retry window, and fails at once on a refusal",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/peer-send-survives-restart.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

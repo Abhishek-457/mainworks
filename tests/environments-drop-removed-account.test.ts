@@ -1,0 +1,42 @@
+import { installedMaster } from './helpers/installed-master.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { setupAgentEnvironments } from '../src/master/environments.js';
+import { saveReviewerProfile } from '../src/reviewer.js';
+import { registryCommand } from '../src/cli/master-registry.js';
+import { applyRegistryMutation } from '../src/model-boundary/registry.js';
+import type { AgentRegistry } from '../src/model/registry.js';
+import { registryDocFixture } from './helpers/registry-fixture.js';
+import { temporaryDirectory } from './helpers/temp-dirs.js';
+import { patchEnv } from './helpers/env.js';
+
+// GY-3242: after `master registry account remove a`, `master environments --apply` takes a out of
+// every launch profile, deletes a profile left with no account and reports both changes.
+test('e2e:environments-drop-removed-account — environments --apply drops a removed registry account from every profile', async t => {
+  const environments = await temporaryDirectory('drop-account-envs');
+  patchEnv({ MAINWORKS_AGENT_ENVIRONMENTS: environments }, t);
+  const { root } = await installedMaster('drop-account', { input: { herdrWorkspace: 'workspace-mainworks' } });
+  await saveReviewerProfile(root, { name: 'review-pair', agentName: 'review-pair', kind: 'claude', accounts: ['a', 'b'] });
+  await saveReviewerProfile(root, { name: 'review-solo', agentName: 'review-solo', kind: 'claude', accounts: ['a'] });
+
+  // The control plane's registry, in memory, behind the same API the CLI writes to.
+  const context = () => ({ actor: 'master', at: new Date().toISOString() });
+  let registry: AgentRegistry = registryDocFixture({ runtimes: ['claude'],
+    accounts: ['a', 'b'].map(name => ({ name, runtime: 'claude', model: 'default', credential: { host: 'host-1', home: null } })), ...context() });
+  const api = {
+    read: async (path: string) => { assert.equal(path, 'agent-registry/document'); return structuredClone(registry); },
+    write: async (path: string, data: any) => {
+      const name = /^agent-registry\/accounts\/([^/]+)\/remove$/.exec(path)![1];
+      registry = applyRegistryMutation(registry, 'account.remove', { name: decodeURIComponent(name), reason: data.reason }, context()).registry; return { revision: registry.revision };
+    },
+  };
+  await registryCommand({ hostId: 'host-1' }, ['account', 'remove', 'a', '--reason', 'retired'], api);
+
+  const applied = await setupAgentEnvironments(root, { apply: true, verify: async () => ({}), registry: () => api.read('agent-registry/document') });
+  const config = JSON.parse(await readFile(join(root, '.mainworks/master.json'), 'utf8'));
+  assert.deepEqual(config.reviewers.map((profile: any) => [profile.name, profile.accounts]), [['review-pair', ['b']]], 'the first profile names only b; the second is gone');
+  assert.deepEqual(applied.profiles.map(change => [change.profile, change.action, change.accounts, change.dropped]),
+    [['review-pair', 'accounts', ['b'], ['a']], ['review-solo', 'removed', [], ['a']]], 'the apply output lists both changes');
+});

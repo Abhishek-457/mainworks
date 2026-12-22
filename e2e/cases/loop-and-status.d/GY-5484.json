@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a slow control plane costs the close step its own 10 s wait, not its 60 s timeout: the step settles, the calls still waiting finish beside the cycle, and no new round starts until they settle (GY-5484)",
+  "run": "test ! -e tests/loop-step-bounded.test.ts || node --import tsx tests/helpers/run-tests.ts tests/loop-step-bounded.test.ts",
+  "timeoutSeconds": 180
+}

@@ -1,0 +1,196 @@
+#!/bin/sh
+# Dedicated nested-worker profile for an operator-owned offline test host.
+# For projects whose worker fixtures need Bubblewrap inside the sandbox.
+# Explicit: only an operator sets this wrapper as the project's TestRunner
+# command. No candidate input selects this profile and there is no host-mode
+# fallback. The default scripts/mw-gate-isolated and its --disable-userns
+# stay unchanged for every other project.
+set -u
+if [ "$#" -ne 1 ] || [ "${1#/}" = "$1" ] || [ ! -x "$1" ] || [ ! -d .git ]; then
+    echo 'Expected one absolute path to mw-gate and a standalone checkout.' >&2
+    exit 75
+fi
+root=$(pwd -P) || exit 75
+gate=$1
+[ -x /usr/bin/bwrap ] || { echo "Nested worker test unavailable: Bubblewrap missing at /usr/bin/bwrap" >&2; exit 75; }
+[ -x /usr/bin/flock ] || { echo "Nested worker test unavailable: flock missing at /usr/bin/flock" >&2; exit 75; }
+[ -x /usr/bin/node ] || { echo "Nested worker test unavailable: node missing at /usr/bin/node" >&2; exit 75; }
+
+# Every writable location this wrapper provisions lives in one operator-owned
+# disposable scratch directory under the private runtime dir, never in the
+# candidate checkout: the suite's data directory, the dashboard build output
+# (tests/helpers/run-tests.ts creates .mainworks/test-data and builds into
+# <cwd>/dist) and the hydrated embedded-Postgres tree. Nothing is written
+# into the checkout, no checkout path is followed as a bind source, and no
+# host interpreter reads checkout-controlled content; the hydration runs
+# inside the boundary, in the scratch overlay, with the boundary's own node.
+# Share the host's heavy-test slots with mw-test before starting any checks.
+# Keep the chosen lock in this parent. The sandbox cannot see the runtime
+# directory. MW_TEST_SLOTS matches the mw-test adapter: empty or unset means
+# two shared slots; otherwise an integer from 1 to 16
+# admits this job on the first free numbered lock.
+case "${MW_TEST_SLOTS-}" in
+'') slots=2;;
+*[!0-9]*|'0') echo "MW_TEST_SLOTS must be empty or an integer from 1 to 16" >&2; exit 75;;
+*) slots=$MW_TEST_SLOTS;;
+esac
+test "$slots" -ge 1 && test "$slots" -le 16 || { echo "MW_TEST_SLOTS must be empty or an integer from 1 to 16" >&2; exit 75; }
+runtime="/run/user/$(id -u)"
+if ! test -w "$runtime"; then echo "Runner directory unavailable" >&2; exit 75; fi
+slot=1
+while test "$slot" -le "$slots"; do
+    if test "$slot" -eq 1; then lock="$runtime/mw-test.lock"; else lock="$runtime/mw-test-$slot.lock"; fi
+    exec 9>>"$lock" || { echo "Runner directory unavailable" >&2; exit 75; }
+    /usr/bin/flock -n 9 && break
+    exec 9>&-
+    slot=$((slot+1))
+done
+test "$slot" -le "$slots" || { echo "Test Runner slot unavailable" >&2; exit 76; }
+
+scratch=$(mktemp -d "$runtime/mw-gate-nested.XXXXXXXX") || { echo "Nested worker test unavailable: cannot create scratch" >&2; exit 75; }
+trap 'rm -rf "$scratch"' EXIT HUP INT TERM PIPE
+mkdir -p "$scratch/mainworks" "$scratch/dist" "$scratch/pg" || { echo "Nested worker test unavailable: cannot provision scratch" >&2; exit 75; }
+
+# Hydration is needed only when the dependency tree ships the manifests.
+pg=no
+for manifest in "$root"/node_modules/@embedded-postgres/*/native/pg-symlinks.json; do
+    [ -e "$manifest" ] && pg=yes
+done
+
+if ! LC_ALL=C awk '/^some / {sub(/^avg10=/,"",$2); ok=($2 ~ /^[0-9]+([.][0-9]+)?$/ && $2+0<=20)} END {exit !ok}' /proc/pressure/io; then
+    echo "Nested worker test unavailable: I/O pressure high or unavailable" >&2
+    exit 75
+fi
+
+# Same protections as the default profile except --disable-userns: nested
+# workers need a second Bubblewrap layer inside. Read-only system mounts and
+# checkout, private process, mount, home, network and loopback namespaces,
+# minimal devices, no credentials, host sockets or external networking. The
+# checkout is composed onto a fresh tmpfs /work: every top-level checkout
+# entry is bound read-only onto it, so a git-fresh checkout needs no host-side
+# preparation and no mountpoint is ever created inside the checkout. A
+# top-level symlink is never used as a bind source: --ro-bind would follow
+# it and expose the host target. Instead the link itself is recreated inside
+# the boundary with bwrap --symlink, so the link text is preserved without
+# being followed; its target resolves only inside the boundary, where the
+# host's private files do not exist. The scratch locations are bound
+# writable over their /work paths. The outer root pre-creates the EMPTY
+# /mnt and /run directories before --remount-ro / (never a host /run mount)
+# and /var/tmp is its own tmpfs so fixtures with TMPDIR outside /tmp survive
+# a worker's inner bind onto /tmp. /etc/passwd and /etc/group are bound
+# read-only so tools such as ssh-keygen resolve the unprivileged account.
+# Arguments are accumulated as quoted positionals, never re-expanded through
+# a string, so paths with spaces and candidate-supplied values stay single
+# arguments. The same boundary runs twice: first the probe, then the gate.
+set -- /usr/bin/env -i /usr/bin/bwrap \
+    --unshare-all --unshare-user --die-with-parent --new-session \
+    --ro-bind /usr/bin /usr/bin --symlink usr/bin /bin \
+    --ro-bind /usr/lib /usr/lib --ro-bind /usr/share /usr/share \
+    --ro-bind /lib /lib --ro-bind-try /lib64 /lib64 \
+    --ro-bind-try /etc/passwd /etc/passwd --ro-bind-try /etc/group /etc/group \
+    --proc /proc --dev /dev \
+    --size 2147483648 --tmpfs /tmp --size 34359738368 --tmpfs /var/tmp --tmpfs /dev/shm \
+    --tmpfs /work \
+    --dir /mnt --dir /run --dir /tmp/home
+for entry in "$root"/* "$root"/.[!.]* "$root"/..?*; do
+    [ -e "$entry" ] || continue
+    rel=${entry#$root/}
+    if [ -L "$entry" ]; then
+        # Recreate the link; never follow it as a bind source.
+        target=$(readlink "$entry") || exit 75
+        set -- "$@" --symlink "$target" "/work/$rel"
+    else
+        set -- "$@" --ro-bind "$entry" "/work/$rel"
+    fi
+done
+set -- "$@" \
+    --bind "$scratch/mainworks" /work/.mainworks \
+    --bind "$scratch/dist" /work/dist \
+    --ro-bind "$gate" /mw-gate
+[ "$pg" = yes ] && set -- "$@" \
+    --bind "$scratch/pg" /work/node_modules/@embedded-postgres \
+    --ro-bind "$root/node_modules/@embedded-postgres" /pg-ro
+set -- "$@" \
+    --remount-ro / --chdir /work \
+    --setenv PATH /usr/bin:/bin --setenv HOME /tmp/home --setenv LANG C.UTF-8 \
+    --setenv TMPDIR /var/tmp \
+    --setenv MW_GATE_NESTED 1 \
+    --setenv MW_BASE "${MW_BASE-}" --setenv MW_REVISION "${MW_REVISION-}" \
+    --setenv MW_PROOFS "${MW_PROOFS-}" \
+    --setenv MW_REUSED_SUITES "${MW_REUSED_SUITES-}"
+
+# Before any check runs, a probe inside this exact boundary verifies: the
+# /mnt and /run mount points, a writable /var/tmp tmpfs, the account
+# databases, writable .mainworks and dist, node, the offline interface set
+# (loopback only, no external route) and — when the dependency tree ships
+# the manifests — hydration of the embedded Postgres overlay in the scratch
+# (a copy made inside the boundary; never host Python, never a checkout
+# write); then a real nested Bubblewrap layer performs actual mount
+# operations onto /mnt and /run (a namespace probe alone misses destination
+# errors), writes a private tmpfs, and reports its user-namespace id, which
+# the boundary compares against its own — not two outer ids. The inner layer
+# binds /usr/lib, /lib and /lib64 like the outer boundary, so /bin/sh finds
+# its dynamic loader and a genuine refusal (exit 2 or 3) is distinguishable
+# from a loader failure. The probe's exit code is captured directly from the
+# command substitution assignment (never through if/then, which loses the
+# status): 2 or 3 from the real inner layer means its namespace creation was
+# refused, 4 unwritable private tmpfs, 5 failed mount point or account
+# database requirement, 6 hydration or tool failure, 7 offline network
+# requirement not met, anything else a Bubblewrap setup failure. Missing
+# requirements exit 75 with a named reason; nothing falls back to the host.
+"$@" -- /bin/sh -c '
+    test -d /mnt -a -d /run || exit 5
+    test -w /var/tmp || exit 4
+    grep -q "^[^:]*:[^:]*:$(id -u):" /etc/passwd || exit 5
+    [ "$(sed -n "3,\$p" /proc/net/dev | sed "s/:.*//" | tr -d " " | grep -c .)" -eq 1 ] || exit 7
+    sed -n "3,\$p" /proc/net/dev | sed "s/:.*//" | tr -d " " | grep -qx lo || exit 7
+    ! grep -q "^00000000" /proc/net/route || exit 7
+    mkdir /work/.mainworks/probe 2>/dev/null || exit 5
+    mkdir /work/dist/probe 2>/dev/null || exit 5
+    command -v node >/dev/null || exit 6
+    if [ -d /pg-ro ]; then
+        cp -a /pg-ro/. /work/node_modules/@embedded-postgres/ || exit 6
+        node -e "const fs=require(\"fs\"),p=\"/work/node_modules/@embedded-postgres\";for(const d of fs.readdirSync(p)){const b=p+\"/\"+d,f=b+\"/native/pg-symlinks.json\";if(!fs.existsSync(f))continue;let list=[];try{list=JSON.parse(fs.readFileSync(f))}catch(e){}if(!Array.isArray(list))continue;for(const e of list){if(!e||typeof e.source!==\"string\"||typeof e.target!==\"string\"||!e.source||!e.target)continue;const t=b+\"/\"+e.target;if(!fs.existsSync(t)&&fs.existsSync(b+\"/\"+e.source)){try{fs.symlinkSync(e.source.split(\"/\").pop(),t)}catch(e){}}}}" || exit 6
+    fi
+    inner=$(/usr/bin/bwrap --unshare-all --unshare-user --die-with-parent \
+        --ro-bind /usr/bin /usr/bin --symlink usr/bin /bin \
+        --ro-bind /usr/lib /usr/lib --ro-bind /lib /lib --ro-bind-try /lib64 /lib64 \
+        --proc /proc --dev /dev --tmpfs /tmp \
+        --dir /mnt --dir /run --tmpfs /mnt --tmpfs /run \
+        --setenv PATH /usr/bin:/bin -- \
+        /bin/sh -c "echo probe > /mnt/probe || exit 5; echo probe > /run/probe || exit 5; echo probe > /tmp/probe || exit 4; readlink /proc/self/ns/user")
+    rc=$?
+    [ "$rc" -eq 0 ] || { case "$rc" in 2|3) rc=3;; 4) ;; 5) ;; 7) ;; *) rc=1;; esac; exit "$rc"; }
+    [ -n "$inner" ] || exit 1
+    own=$(readlink /proc/self/ns/user)
+    [ "$inner" != "$own" ] || exit 3
+    echo "nested worker namespace $inner" >&2
+' >/dev/null 2>&1 </dev/null
+probe_rc=$?
+case "$probe_rc" in
+    0) ;;
+    3) echo "Nested worker test unavailable: inner user namespace refused" >&2; exit 75;;
+    4) echo "Nested worker test unavailable: inner private tmpfs not writable" >&2; exit 75;;
+    5) echo "Nested worker test unavailable: failed mount point or account database requirement in boundary" >&2; exit 75;;
+    6) echo "Nested worker test unavailable: embedded Postgres hydration or boundary tool failed" >&2; exit 75;;
+    7) echo "Nested worker test unavailable: offline network requirement not met in boundary" >&2; exit 75;;
+    *) echo "Nested worker test unavailable: Bubblewrap setup failed" >&2; exit 75;;
+esac
+
+# Only the inner gate can translate a defect to 42. A Bubblewrap setup
+# error (often exit 1) is an infrastructure failure, never a code verdict.
+# This wrapper sets MW_GATE_NESTED, its own answer to the gate's
+# nested-host routing request, so the gate runs instead of asking again.
+# A routed host asking again (gate exit 79 here) is an infrastructure
+# fault, not a wait; 79 passes through unmapped for the Coordinator.
+"$@" -- /bin/sh -c '
+    /mw-gate
+    case $? in 0) exit 0;; 1) exit 42;; 79) exit 79;; *) exit 75;; esac
+' 9>&- </dev/null
+gate_rc=$?
+case "$gate_rc" in
+    0) exit 0;;
+    42) exit 1;;
+    79) exit 79;;
+    *) echo "Nested worker test unavailable: Bubblewrap or gate setup failed (rc $gate_rc)" >&2; exit 75;;
+esac

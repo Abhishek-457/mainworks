@@ -1,0 +1,15 @@
+{
+  "id": "deploy-takes-next-heavy-job-slot-ahead-of-merge-trials",
+  "title": "A deploy takes the next freed heavy-job slot ahead of merge trials",
+  "description": "With every heavy-job slot held by merge trials and a deploy of a verified commit waiting, the deploy takes the next slot that frees, ordinary or reserved, before any waiting merge trial or batch gate.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "deploy takes the next freed slot ahead of waiting merge trials and the batch gate",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:deploy-takes-next-heavy-job-slot-ahead-of-merge-trials tests/deploy-slot-priority.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

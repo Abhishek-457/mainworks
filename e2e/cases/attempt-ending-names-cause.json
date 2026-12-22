@@ -1,0 +1,13 @@
+{
+  "id": "attempt-ending-names-cause",
+  "title": "An attempt's code-1 ending names its cause, and the top two causes no longer end attempts",
+  "description": "On a real temporary Postgres, through the real dispatch and watch supervisor: agy borrows its standard login folder from a login home whose unit predates it, and a Claude run whose sign-in expired mid-run starts once more and submits. A run that still fails on either ends naming the cause, and the flow's endings group by it.",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "code-1 endings name their cause",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/attempt-ending-names-cause.test.ts tests/remote-session-stderr-bound.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

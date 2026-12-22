@@ -1,0 +1,132 @@
+{
+  "id": "blocker-escalates",
+  "title": "A worker blocker becomes attention at once, prompts the master, and stays with the Master however long it waits",
+  "description": "GY-3280: on a fixture install, a worker blocker on an item becomes an attention line in master status within one cycle naming the item, the blocker and how long it has waited, and delivers a prompt to the master session naming both. GY-3394: the blocker is the Master's however long it stands — 40 minutes unanswered raises nothing on Needs you. The command step proves the loop-side behaviour on the cycle fixture; the seed, HTTP and browser steps prove the served fixture's dashboard: both the aged and the fresh blocker stay in the board's Blocked group, the human-only list carries neither, the Lead page shows the aged one, and the operator's unblock clears it and returns the item to waiting for a worker.",
+  "tags": [
+    "api",
+    "dashboard",
+    "attention"
+  ],
+  "target": "uat",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "one cycle: attention line and master prompt; the blocker stays the Master's; unblock clears both",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/blocker-escalates.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "seed a 40-minute-old and a fresh worker blocker into the fixture install",
+      "run": "node --import tsx scripts/e2e-seed-blocker-escalation.mjs",
+      "timeoutSeconds": 60
+    },
+    {
+      "kind": "http",
+      "name": "the board keeps both blockers in Blocked, Needs you out of it",
+      "method": "GET",
+      "path": "/api/board",
+      "status": 200,
+      "expect": [
+        {
+          "path": "groups.blocked",
+          "includes": {
+            "key": "GY-EBLOCKED",
+            "group": "blocked"
+          }
+        },
+        {
+          "path": "groups.blocked",
+          "includes": {
+            "key": "GY-EFRESH",
+            "group": "blocked"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "http",
+      "name": "the aged blocker clears with the operator's unblock",
+      "method": "POST",
+      "path": "/api/work/GY-EBLOCKED/unblock",
+      "body": {
+        "expectedRevision": 1,
+        "reason": "Granted the worker sandbox 127.0.0.1:5432; the blocker's one-line fix is applied"
+      },
+      "status": 200
+    },
+    {
+      "kind": "http",
+      "name": "the unblock cleared the blocker",
+      "method": "GET",
+      "path": "/api/work/GY-EBLOCKED",
+      "status": 200,
+      "waitSeconds": 30,
+      "expect": [
+        {
+          "path": "blocker",
+          "equals": null
+        }
+      ]
+    },
+    {
+      "kind": "http",
+      "name": "unblocking returned the item to waiting for a worker",
+      "method": "GET",
+      "path": "/api/board",
+      "status": 200,
+      "expect": [
+        {
+          "path": "groups.up-next",
+          "includes": {
+            "key": "GY-EBLOCKED",
+            "group": "up-next"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "name": "sign in to the dashboard",
+      "action": "open",
+      "path": "/?sign-in#work"
+    },
+    {
+      "kind": "browser",
+      "action": "fill",
+      "label": "Access token",
+      "value": "{{token}}"
+    },
+    {
+      "kind": "browser",
+      "action": "click",
+      "role": "button",
+      "text": "Open control plane",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "open the Lead page",
+      "action": "click",
+      "role": "link",
+      "text": "Lead",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "open the Lead page's Not moving fold",
+      "action": "click",
+      "text": "Not moving",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "the fresh blocker still waits on the Lead",
+      "action": "expectText",
+      "text": "Fresh worker blocker",
+      "role": "button",
+      "exact": false
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "approve-refuses-unmet-criterion",
+  "title": "An approval that rules any criterion unmet is refused, naming the unmet criteria",
+  "description": "Runs the code-review verdict rule: APPROVE with an AC-N ruled unmet is refused and the refusal names each unmet id; APPROVE with every criterion met and REQUEST_CHANGES with an unmet criterion still stand.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "an approval with an unmet criterion is refused",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/approve-refuses-unmet-criterion.test.ts",
+      "timeoutSeconds": 120
+    }
+  ]
+}

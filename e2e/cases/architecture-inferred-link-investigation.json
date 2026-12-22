@@ -1,0 +1,16 @@
+{
+  "id": "architecture-inferred-link-investigation",
+  "title": "An inferred table-queue link is investigated and its ruling follows the evidence across revisions",
+  "description": "On a workspace whose api inserts into the outbox table its worker polls with SKIP LOCKED, mainworks architecture maps an inferred event edge; Investigate files one read-only ask naming both components and the evidence, the host pump answers CONFIRMED on the revision's exported tree, the next revision keeps the ruling without a new ask, and a new producer file lapses it until a DENIED verdict hides the edge under ruled out. The map panel keeps the plain reason on Ask and under Ruled out; it does not open the investigator-asks API record on the owner path.",
+  "tags": ["architecture"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "map, investigate and rule the workspace's table-queue edge through the launcher, the server and the host pump",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-inferred-link-investigation.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

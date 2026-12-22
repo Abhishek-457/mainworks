@@ -1,0 +1,15 @@
+{
+  "id": "build-failure-culprit",
+  "title": "A build break on main reverts the landing tsc names, and a wrong revert bisects on instead of holding",
+  "description": "Runs the real batch gate over its production ports and a scratch Git remote whose trials build each commit's tree as tsc would. A build error naming a file only one landing changed reverts that landing without running any prefix; in the 12-09 shape, where tsc names a file an innocent landing edited, that revert's trial fails the build with the tip's own error, so the gate bisects, pushes the real culprit's revert and holds nothing (GY-5589).",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the named culprit is reverted without a bisect; a wrong revert bisects on and the real culprit is reverted",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:build-failure-culprit tests/build-failure-culprit.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

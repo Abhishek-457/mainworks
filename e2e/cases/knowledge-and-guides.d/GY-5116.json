@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "design/map holds the owner-approved Map reference byte-identical to 7dadc5a3964a (GY-5116)",
+  "run": "test ! -e tests/map-reference-present.test.ts || node --import tsx tests/helpers/run-tests.ts tests/map-reference-present.test.ts",
+  "timeoutSeconds": 60
+}

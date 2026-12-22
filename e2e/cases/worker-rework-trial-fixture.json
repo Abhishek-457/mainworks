@@ -1,0 +1,13 @@
+{
+  "id": "worker-rework-trial-fixture",
+  "title": "Rework fixture services its Builder trial before completing",
+  "description": "Runs the actual worker restoration CLI workload with required Builder verification. The disposable fixture owns the host pump: an unserved or failed final-head trial leaves the worker lease and submission untouched, then a passing verdict for exactly the synced head permits complete. Production verification policy and timeout bounds are unchanged.",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Restore the contaminated branch and complete through the fixture's trial pump",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/worker-rework-trial-fixture-pinned.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

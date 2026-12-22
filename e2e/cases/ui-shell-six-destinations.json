@@ -1,0 +1,11 @@
+{
+  "id": "ui-shell-six-destinations",
+  "title": "One shell with six destinations, sidebar on desktop and bottom bar on phone",
+  "description": "A real browser on the built dashboard. Over a real control plane, as operator and as viewer at 1280 and 390 px: exactly six destinations (Overview, Work, Goals, Delivery, Lead, Settings) in a left sidebar at 1280 px and a bottom bar at 390 px; the header keeps Cmd/Ctrl-K, Pause/Resume team, theme and sign-out and adds Delegate goal; every old route opens under one destination and no in-app link names a missing route; the operator delegates a goal, pauses and resumes for real, and the viewer's Delegate goal and Pause are disabled while the API refuses both with 403. Over 25 not-moving, 5 held and 4,000 delivered items with a failed trial and a stale lease at 1280x800 and 390x844, every destination has no sideways scroll, its heading above the fold, at most one alert, and a full-page screenshot. The owner design handoff sits unchanged in docs/design/factory-ui/.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "six destinations, old routes, roles and crowded layout at 1280 and 390 px", "run": "npm run test:browser -- browser-tests/ui-shell-six-destinations.spec.ts", "timeoutSeconds": 600 }
+  ]
+}

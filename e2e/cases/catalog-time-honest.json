@@ -1,0 +1,13 @@
+{
+  "id": "catalog-time-honest",
+  "title": "A release check timeout is persisted and the next release check verifies",
+  "description": "Runs a test install's release loop through a trial timeout, checks it is persisted, and verifies the retry runs the same blocking checks and verifies the commit.",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "release check timeout is persisted before the retry",
+    "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:catalog-time-honest tests/catalog-time-honest.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

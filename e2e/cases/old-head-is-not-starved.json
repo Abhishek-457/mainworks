@@ -1,0 +1,15 @@
+{
+  "id": "old-head-is-not-starved",
+  "title": "An old head is not starved by newer work of higher priority",
+  "description": "Seeds a lower-priority head ahead of a steady stream of higher-priority or Hotfix-titled priority 0 heads with one trial slot: aging to priority 0 ensures it is trialled within 70 simulated minutes, while base-branch and batch-gate repairs still trial first.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "aged heads are trialled within 70 simulated minutes while base and batch-gate repairs still trial first",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:old-head-is-not-starved tests/merge-queue-ages.test.ts",
+      "timeoutSeconds": 120
+    }
+  ]
+}

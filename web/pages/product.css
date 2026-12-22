@@ -1,0 +1,2 @@
+.product-brief{display:flex;flex-direction:column;gap:var(--space-4)}
+.product-brief :is(p,ul,h2,h3){margin:0;max-width:720px;line-height:1.65}

@@ -1,0 +1,50 @@
+/* Tests (GY-162): each result in its own tone; a skip is amber and never reads as a pass. */
+.case-filters{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-3) 0}
+.case-result{white-space:nowrap}.result-pass{color:var(--shipped)}.result-fail{color:var(--danger)}.result-skipped{color:var(--needs-you)}.result-none{color:var(--text-2)}
+.flaky-flag{color:var(--needs-you);font-weight:500}
+.run-history{list-style:none;padding:0;margin:var(--space-2) 0 0;display:grid;gap:6px;font-size:var(--type-small);color:var(--text-2)}
+.test-case-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+/* GY-3278 Tests rows: each proof's item and criterion; only a merged item's missing case file is an alarm. */
+.proof-item{margin-bottom:var(--space-2)}.proof-item a{display:block;white-space:nowrap}.proof-criterion{display:block;color:var(--text-2)}
+.case-items ul{list-style:none;padding:0;margin:var(--space-2) 0}.case-items li{margin-bottom:var(--space-2)}.case-items a{display:block;overflow-wrap:anywhere}
+.case-alarm{display:block;color:var(--danger);font-weight:500}.case-pending{display:block;color:var(--text-2);font-size:var(--type-small)}
+.unbuilt-proofs{margin:var(--space-3) 0}.unbuilt-proofs>summary{cursor:pointer;color:var(--text-2)}
+.case-filters input[type=search]{width:auto;min-width:200px;padding:4px 12px;border-radius:999px}
+/* GY-4829: on a phone the chip row scrolls sideways inside itself, so the search box comes first and stays in view. */
+@media(max-width:650px){.case-filters input[type=search]{order:-1}}
+.test-matrix .matrix-cell{white-space:nowrap}.test-matrix .matrix-cell small{color:var(--text-2)}.test-matrix .matrix-totals td,.test-matrix .matrix-totals th{font-size:var(--type-small);color:var(--text-2)}
+/* GY-4829: each case is one line, its title beside its id; a group is one line that unfolds its cases on click, and the failing and never-run cases sit above the lines, open. */
+.test-matrix th[scope=row] .mono{display:inline}.test-matrix th[scope=row] small{margin-left:var(--space-3)}
+.test-matrix .matrix-group th{background:var(--surface);text-align:left;padding:4px var(--space-4)}.test-matrix .matrix-group .muted{margin-left:var(--space-3)}
+@media(min-width:651px){.test-matrix .matrix-group th{padding:4px var(--space-3)}}
+.matrix-summary{margin:var(--space-2) 0;font-weight:500}.coverage-grid{width:auto}.coverage-grid td{text-align:center}.coverage-grid td.result-none{color:var(--text-2)}.matrix-help{margin:var(--space-2) 0}.matrix-help>summary{cursor:pointer;color:var(--text-2)}
+/* GY-4771: Product E2E coverage map above the Tests page run list. */
+.coverage-overview{display:flex;flex-direction:column;gap:var(--space-3);margin-bottom:var(--space-3)}
+.coverage-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2);margin-bottom:var(--space-1);font-size:var(--type-small)}
+.outcomes-list{display:flex;flex-wrap:wrap;gap:6px}
+.outcome-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:var(--raised);font-size:var(--type-small);max-width:100%;overflow-wrap:anywhere}
+.outcome-pill.result-pass{border-color:color-mix(in srgb,var(--shipped) 45%,var(--border))}
+.outcome-pill.result-fail{border-color:color-mix(in srgb,var(--danger) 55%,var(--border))}
+.freshness-track{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--raised);gap:2px}
+.freshness-seg{min-width:4px;height:100%}.freshness-seg.seg-fresh{background:var(--shipped)}.freshness-seg.seg-recent{background:var(--moving)}.freshness-seg.seg-stale{background:var(--waiting, #d97706)}.freshness-seg.seg-fail{background:var(--blocked)}
+.feature-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--space-2)}
+.feature-tile{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--raised);color:var(--text);text-align:left;cursor:pointer;min-width:0}
+.feature-tile:hover{border-color:var(--accent)}.feature-tile.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.feature-tile.tone-pass{border-left:3px solid var(--shipped)}.feature-tile.tone-stale{border-left:3px solid var(--waiting, #d97706)}.feature-tile.tone-fail{border-left:3px solid var(--danger)}
+.feature-tile-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
+.feature-name{font-weight:600;overflow-wrap:anywhere}.feature-depth{font-family:var(--font-mono);font-size:var(--type-tiny);color:var(--text-2);flex-shrink:0}
+.feature-status{font-size:var(--type-small);color:var(--text-2);overflow-wrap:anywhere}
+.where-tests-run ul{margin:var(--space-1) 0;padding-left:var(--space-3)}.where-tests-run li{overflow-wrap:anywhere}.where-tests-run>details>summary{cursor:pointer;color:var(--text-2)}
+/* GY-3559: the Tests chips are one row that scrolls sideways inside itself; a raw step wraps; Show more sits under the list. */
+.case-filters{flex-wrap:nowrap;overflow-x:auto}.case-filters>*{flex:none}
+.raw-steps pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.show-more{display:block;margin:var(--space-3) auto}
+.run-evidence{margin-top:6px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);max-width:100%;box-sizing:border-box}
+.run-evidence>summary{cursor:pointer;font-size:12px;font-weight:500}
+.run-screenshots{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;max-width:100%}
+.run-screenshot{margin:0;max-width:100%}
+.run-screenshot-thumb{display:block;max-width:min(280px,100%);max-height:180px;width:auto;height:auto;padding:4px}
+.run-screenshot figcaption{font-size:11px;margin-top:4px;overflow-wrap:anywhere}
+.run-steps{list-style:none;margin:8px 0 0;padding-left:0;display:grid;gap:6px;max-width:100%}
+.run-step{font-size:12px;overflow-wrap:anywhere}
+.run-step-output{margin:4px 0 0;padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;font-size:11px;max-width:100%;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}

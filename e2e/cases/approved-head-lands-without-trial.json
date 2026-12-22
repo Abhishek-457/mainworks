@@ -1,0 +1,15 @@
+{
+  "id": "approved-head-lands-without-trial",
+  "title": "An approved head lands on main's tip without a merge trial",
+  "description": "Two approved heads land on main's tip in one merge-writer cycle with no trial and reach done; the batch gate on main then finds the one that breaks a check, reverts only it and files its re-land naming the check, keeping the other merged; a head that no longer merges cleanly is returned for rework naming the conflicting paths and is not pushed.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "approved heads land without a trial, the batch gate reverts only the breaking one, a conflict returns for rework",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:approved-head-lands-without-trial tests/approved-head-lands-without-trial.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

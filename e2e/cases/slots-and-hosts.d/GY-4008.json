@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "host add offers to keep turbo or boost off across reboots (GY-4008)",
+  "run": "test ! -e tests/host-keeps-boost-off.test.ts || node --import tsx tests/helpers/run-tests.ts tests/host-keeps-boost-off.test.ts",
+  "timeoutSeconds": 300
+}

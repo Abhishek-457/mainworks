@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "two release-check timeouts in a row name the longest step and mainworks upgrade on the banner and lead status and wake the Lead once (GY-5610)",
+  "run": "test ! -e tests/gate-timeouts-raise-cause.test.ts || node --import tsx tests/helpers/run-tests.ts tests/gate-timeouts-raise-cause.test.ts",
+  "timeoutSeconds": 300
+}

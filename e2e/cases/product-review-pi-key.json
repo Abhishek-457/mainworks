@@ -1,0 +1,16 @@
+{
+  "id": "product-review-pi-key",
+  "title": "A product review on a Pi account starts with its model's key, or moves to the next account",
+  "description": "GY-5738: the real product-review launch on each Pi account in the registry (pi-a, pi-b and pi-c with Z.AI keys in auth.json as the key itself, a ! command and Z.AI's other spelling; pi-d with its DeepInfra key file) hands the runtime the key its model needs in its environment. An account with no key for the review's model is skipped before launch with that reason, and the next eligible account runs the review.",
+  "tags": ["review", "product-review", "accounts"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "product reviews on Pi accounts carry their keys",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/product-review-pi-key.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

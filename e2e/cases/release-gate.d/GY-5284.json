@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a batch gate revert that times out keeps its culprit: the retry on a newer tip starts with that revert under the push hold instead of bisecting again (GY-5284)",
+  "run": "test ! -e tests/gate-timeout-keeps-culprit.test.ts || node --import tsx tests/helpers/run-tests.ts tests/gate-timeout-keeps-culprit.test.ts",
+  "timeoutSeconds": 600
+}

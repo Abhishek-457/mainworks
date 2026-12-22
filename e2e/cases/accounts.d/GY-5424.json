@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "mainworks-login-home.service uses the stable CLI shim and restarts on deploy/upgrade when active (GY-5424)",
+  "run": "test ! -e tests/login-home-unit-stable-launcher.test.ts || node --import tsx tests/helpers/run-tests.ts tests/login-home-unit-stable-launcher.test.ts",
+  "timeoutSeconds": 600
+}

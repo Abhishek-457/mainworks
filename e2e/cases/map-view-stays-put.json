@@ -1,0 +1,16 @@
+{
+  "id": "map-view-stays-put",
+  "title": "The Map stays in one view until the other is ready: its 3D code failing keeps it from above, still, with retries backing off, and a page left open across a deploy offers a reload",
+  "description": "Over a real control plane serving a Python repository's knowledge base, in a real browser with WebGL, at 1280x800: the 3D scene's code (its chunk of the dashboard bundle) is answered 404 and dropped by turns for its first 70 seconds. For all that time the Map shows the view from above with one line saying the 3D view could not load yet, the 3D switch is never pressed, the map's top edge never moves, and the code is asked for again 2, 4, 8, 16, 32 and then 60 seconds apart. The ask that succeeds switches the Map to 3D once, and it stays in 3D. A second page opened before a deploy, whose release's 3D code is gone and whose server now names another entry script, asks for that code once, stays from above and says 'Mainworks was updated, reload to draw 3D.'; its reload button loads the served release, which draws 3D.",
+  "tags": ["dashboard", "architecture"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the Map stays from above while its 3D code fails, backs off 2 s to 60 s, switches to 3D once, and a page from before a deploy offers a reload",
+      "run": "npm run test:browser -- browser-tests/map-view-stays-put.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

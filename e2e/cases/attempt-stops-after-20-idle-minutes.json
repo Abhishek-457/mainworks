@@ -1,0 +1,15 @@
+{
+  "id": "attempt-stops-after-20-idle-minutes",
+  "title": "An attempt that changes no file for 20 minutes is stopped and handed to another account",
+  "description": "On a real temporary Postgres and a fake clock, an attempt that prints and uses CPU but changes no file for 20 minutes is stopped with ending 'no file change for 20 minutes', another account claims the item in the next cycle, the first account is not held, an attempt changing a file every 10 minutes runs on, and an attempt running a test file runs on while the run lasts and is stopped 20 minutes after it ends with no file change.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Attempt stops after 20 idle minutes and hands off to another account",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/attempt-stops-after-20-idle-minutes.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

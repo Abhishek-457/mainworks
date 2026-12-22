@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a deploy that makes a goal's last item live launches one goal review of the install's running dashboard, and the goal is delivered only once a review finds no shortfall (GY-5104)",
+  "run": "test ! -e tests/goal-review-on-live-install.test.ts || node --import tsx tests/helpers/run-tests.ts tests/goal-review-on-live-install.test.ts",
+  "timeoutSeconds": 300
+}

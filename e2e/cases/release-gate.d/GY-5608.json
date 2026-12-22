@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a gate run reports every failing step of a case with its test file and culprit (GY-5608)",
+  "run": "test ! -e tests/gate-reports-every-failing-step.test.ts || node --import tsx --test tests/gate-reports-every-failing-step.test.ts",
+  "timeoutSeconds": 300
+}

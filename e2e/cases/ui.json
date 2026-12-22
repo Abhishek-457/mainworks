@@ -1,0 +1,19 @@
+{
+  "id": "ui",
+  "title": "The Lead page holds under a pane change and at 390 px",
+  "description": "A pane-change workload waits for a delayed reconnect hello, and a goal item row at 390 px shows a long title in two lines above its status.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "pane-change workload waits for a delayed reconnect hello (GY-4583)",
+      "run": "test ! -e tests/master-page-ux-pane-change-under-load-pinned.test.ts || node --import tsx tests/helpers/run-tests.ts tests/master-page-ux-pane-change-under-load-pinned.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

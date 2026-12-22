@@ -1,0 +1,16 @@
+{
+  "id": "stall-alarm-throughput-and-p0-loop",
+  "title": "On a running test install, stallAlarm fires on zero-merge throughput stalls and looping P0 repairs (attempt >= 3), and clears once a merge lands",
+  "description": "Starts a real temporary Postgres control plane; advances a P0 repair to attempt 3 with an active worker session to trigger the looping-P0 stallAlarm, then queues work with 0 merges for over 2 hours and a base failure to trigger the zero-merge throughput stallAlarm, and verifies both clear automatically once a merge lands.",
+  "tags": ["master", "api"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "running test install raises stallAlarm on throughput stall and looping P0 repair and clears on merge",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/stall-alarm-throughput-and-p0-loop-e2e.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

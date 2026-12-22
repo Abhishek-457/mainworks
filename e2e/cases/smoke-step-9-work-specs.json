@@ -1,0 +1,11 @@
+{
+  "id": "smoke-step-9-work-specs",
+  "title": "Smoke step 9's sign-in and Work browser specs pass in the merge trial",
+  "description": "Runs exactly the specs smoke step 9 runs: the task key test, then the compact open-work snapshot with lazy details, the Work list, Settings navigation and the version label, in a real browser at 390 and 1280 px.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "smoke step 9: task keys, compact open work, Work list, Settings navigation and version label", "run": "node --import tsx tests/helpers/run-tests.ts tests/task-key-shown-and-copied.test.ts && node --import tsx tests/helpers/run-tests.ts browser-tests/work-snapshot-open-only.spec.ts browser-tests/work-list.spec.ts browser-tests/settings-navigation.spec.ts browser-tests/dashboard-version-label.spec.ts", "timeoutSeconds": 120 }
+  ]
+}

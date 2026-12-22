@@ -1,0 +1,11 @@
+{
+  "id": "lead-unattached-says-so",
+  "title": "The Lead page says when the Lead is not attached, and queues the owner's messages until it is",
+  "description": "A real browser signs in as the operator's admin human session to a real control plane serving the built dashboard with the stub herdr Lead pane, whose terminal upgrades are never answered, as on 12-04. After 15 s without a Lead session the Lead page replaces Lead is connecting… with one line saying the Lead is not attached here and when it last was, and says that messages queue until it attaches. A message sent meanwhile shows as Queued, is typed into no pane, and survives a reload; a 1280x800 screenshot of that state is kept for product review. When the terminal answers again and the Lead's pane attaches, the queued line is typed into its pane as a bracketed paste, recorded in the typed history, and shows once as Delivered.",
+  "tags": ["dashboard", "lead"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "read the not-attached line and the queued message at 1280x800, then its delivery", "run": "npm run test:browser -- browser-tests/lead-unattached-says-so.spec.ts", "timeoutSeconds": 420 }
+  ]
+}

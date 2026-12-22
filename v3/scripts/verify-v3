@@ -1,0 +1,19 @@
+#!/bin/sh
+# Shared repository-owned V3 verification path.
+#
+# This is the one command that shared verification of a change under v3/
+# invokes. It is deliberately separate from the legacy V2 delivery adapter:
+# that adapter's isolated preMerge context has neither a disposable
+# PostgreSQL nor nested user namespaces, so the whole runner suite can never
+# pass there and a check wired into it would report infrastructure
+# unavailable on every future V3 submission.
+#
+# Verification here is provisioned for the mandatory capabilities: this
+# script must run on a host with a disposable PostgreSQL and Bubblewrap able
+# to create nested user, mount and network namespaces. It runs the whole
+# runner package through scripts/verify-runner in gate mode, with no test-name
+# allowlist, so any new test added to ./internal/runner is selected
+# automatically, and never downgrades a missing capability to a pass.
+set -eu
+root=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
+exec "$root/v3/scripts/verify-runner" "$@"

@@ -1,0 +1,160 @@
+/* GY-4978: Map. GY-5117: the base is a scene — 3D (Three.js) or, without WebGL, drawn from above — with the side
+   card over it, the minimap bottom left, and the panels stacked under the scene on a phone. Everything a person
+   reads around it uses the dashboard's tokens. GY-5118: the page carries the viewer's theme as --map-* variables
+   (web/pages/map-themes.ts): the 2D view's palette, the stage's sky and the HUD's glass, edge and accent. */
+.map-page{display:flex;flex-direction:column;gap:10px;min-width:0;max-width:100%}
+/* The top bar's two switches — the theme and the view — and Pause: a pressed segment wears the theme's accent. */
+.map-switch{display:flex;background:var(--raised);border:1px solid var(--border);border-radius:999px;padding:3px}
+.map-switch button{border:0;background:none;color:var(--text-2);font-weight:600;font-size:12px;padding:5px 12px;border-radius:999px;min-height:30px}
+.map-switch button[aria-pressed=true]{background:var(--map-accent);color:var(--map-on-accent)}
+.map-switch button:disabled{opacity:.5;cursor:not-allowed}
+.map-page [data-map-pause][aria-pressed=true]{border-color:var(--map-accent);background:var(--map-accent);color:var(--map-on-accent)}
+.map-note{margin:0;font-size:var(--type-small)}
+/* GY-5700: the fallback note holds its height, two lines on a phone, so the scene below never moves while the 3D view loads or fails. */
+.map-fallback{min-height:1lh}
+@media (max-width:899px){.map-fallback{min-height:2lh}}
+.map-stage{position:relative;min-width:0;border-radius:var(--radius-lg);overflow:hidden;background:var(--map-sky)}
+/* GY-5568: on a wide screen the scene ends above the fold, however tall what stands above it is (the section's tabs, since GY-5393 made Features the Map's second tab):
+   it takes the first screen left below where it starts (--scene-top, set by the page), less 12 px so its bottom edge stays in view, as the 3D view's does. */
+.map-scene{position:relative;height:clamp(440px,calc(100vh - var(--scene-top, 230px) - 12px),820px);min-width:0}
+/* The HUD's glass panels: the theme's glass and edge, with its accent as a line along the top (design/map's .glass). */
+.map-board::before,.map-tip::before,.map-minimap::before,.map-panel::before{content:'';position:absolute;left:10px;right:10px;top:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--map-accent),transparent);opacity:.7;pointer-events:none}
+.map-canvas{position:absolute;inset:0;min-width:0;overflow:hidden}
+.map-gl{position:absolute;inset:0}
+.map-gl canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.map-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.map-pin{position:absolute;left:0;top:0;pointer-events:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;min-width:0;min-height:0}
+.map-pin:focus-visible{outline:2px solid var(--map-ink);outline-offset:-2px}
+.map-tag{pointer-events:auto;background:none;border:0;padding:0;margin:0;min-height:0;font:600 12px/1.35 var(--font-sans);color:var(--map-ink);white-space:nowrap;cursor:pointer;text-align:left}
+/* In 3D the scene reads every pointer itself, so its labels let them through; in the 2D view they take them. */
+.map-overlay .map-tag{position:absolute;left:0;top:0;pointer-events:none}
+.map-overlay .map-sign{background:var(--lot);border:1px solid color-mix(in srgb,var(--map-ink) 40%,transparent);border-radius:999px;padding:3px 11px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.map-overlay .map-building-label{background:color-mix(in srgb,#0a122a 74%,transparent);border:1px solid color-mix(in srgb,var(--map-ink) 18%,transparent);border-radius:999px;padding:2px 9px}
+.map-overlay .map-building-label.selected,.map-overlay .map-building-label:hover{background:var(--map-accent);color:var(--map-on-accent);border-color:var(--map-accent)}
+.map-board{display:flex;flex-direction:column;gap:3px;max-width:calc(100% - 4px);background:var(--map-glass);border:1px solid var(--map-edge);border-radius:10px;padding:6px 8px;color:var(--map-ink);backdrop-filter:blur(8px)}
+.map-board strong{font:600 12px var(--font-sans)}
+/* The six station counts are laid out by the page, in a row that wraps rather than pile up, whatever the zoom. */
+.map-stations{display:flex;flex-wrap:wrap;gap:4px}
+.map-stations span{background:color-mix(in srgb,var(--map-ink) 8%,transparent);border-radius:6px;padding:2px 5px;font:600 10px var(--font-sans);color:var(--map-ink)}
+.map-tip{position:absolute;left:0;top:0;pointer-events:none;max-width:290px;padding:10px 12px;border-radius:8px;background:var(--map-glass);border:1px solid var(--map-edge);color:var(--map-ink);backdrop-filter:blur(12px);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.map-tip strong{display:block;font:700 14px/1.3 var(--font-sans)}
+.map-tip p{margin:3px 0 4px;font-size:12px;line-height:1.45;color:#e3ecf0}
+.map-tip small{color:#b9c7cd;font-size:11px}
+.map-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The 2D view: the same town from above with SVG. */
+.map-flat{display:block;cursor:grab;touch-action:none;user-select:none}
+.map-ground{fill:var(--map-ground)}
+.map-road{stroke:var(--map-accent);stroke-opacity:.82;stroke-linecap:round}
+.map-road-inferred{stroke-dasharray:1.1 .9}
+.map-zone{fill:var(--map-pad)}
+.map-kerb{fill:none;stroke:var(--lot);stroke-width:2px;vector-effect:non-scaling-stroke}
+.map-flat .map-building-label{fill:#fff;paint-order:stroke;stroke:rgba(10,18,26,.8);stroke-width:3px;vector-effect:non-scaling-stroke}
+.map-flat .map-building-label.selected,.map-flat .map-building-label:hover{fill:var(--map-accent);stroke:var(--map-on-accent)}
+.map-district:hover .map-zone{fill:color-mix(in srgb,var(--lot) 14%,var(--map-pad))}
+.map-footprint{fill:var(--map-footprint);stroke:none}
+.map-wall{fill:var(--map-wall)}
+.map-wall-side{fill:var(--map-wall-side)}
+.map-roof{fill:var(--lot);stroke:rgba(0,0,0,.18);stroke-width:1px;vector-effect:non-scaling-stroke}
+.map-glyph{stroke:var(--map-ink);stroke-opacity:.8;fill:none;stroke-width:1.2px;vector-effect:non-scaling-stroke}
+.map-page[data-motion="on"] .map-building .map-roof,.map-page[data-motion="on"] .map-block .map-roof,.map-page[data-motion="on"] .map-factory .map-roof{transition:filter .15s}
+.map-building:hover .map-roof,.map-building.hovered .map-roof,.map-block:hover .map-roof{filter:brightness(1.12)}
+.map-building.selected .map-roof,.map-block.selected .map-roof,.map-factory.selected .map-roof{stroke:var(--map-accent);stroke-width:2.5px;filter:brightness(1.1)}
+.map-yard.selected .map-yard-body,.map-building.selected .map-footprint{stroke:var(--map-accent);stroke-width:2px;vector-effect:non-scaling-stroke}
+.map-block .map-roof,.map-factory .map-roof{fill:var(--map-line)}
+.map-factory .map-wall{fill:var(--map-wall-side)}
+.map-yard-body{fill:var(--map-pad);stroke:rgba(0,0,0,.12);stroke-width:1px;vector-effect:non-scaling-stroke}
+.map-crate{fill:var(--map-crate);stroke:rgba(0,0,0,.2);stroke-width:.8px;vector-effect:non-scaling-stroke}
+/* The 2D view's page-laid board takes the pointer, as its SVG does. */
+.map-overlay-flat .map-tag{pointer-events:auto}
+/* A focused thing on the base is marked by its own edge below, never by the browser's ring, which an SVG scales with the view. */
+.map-building:focus,.map-block:focus,.map-factory:focus,.map-yard:focus,.map-district:focus,.map-sign:focus{outline:none}
+.map-building:focus-visible .map-footprint,.map-block:focus-visible .map-roof,.map-factory:focus-visible .map-roof,.map-yard:focus-visible .map-yard-body{stroke:var(--map-ink);stroke-width:2.5px}
+/* GY-4979: agents at a building sit under it; they never move or resize its footprint. */
+.map-figure-box{overflow:visible;pointer-events:none}
+.map-figures{display:flex;flex-direction:column;width:100%;text-align:center;color:var(--map-ink)}
+.map-figure-line{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.map-figure .map-figure-note{font-weight:400;opacity:.85}
+.map-figure .contested{color:#ffd9ec}
+.map-marker{font-weight:400;opacity:.8}
+/* The minimap: the whole base at a glance. */
+.map-minimap{position:absolute;left:12px;bottom:12px;width:230px;max-width:calc(100% - 24px);height:auto;display:block;padding:7px;border-radius:10px;cursor:crosshair;
+  background:var(--map-glass);border:1px solid var(--map-edge);backdrop-filter:blur(10px)}
+.map-mini-ground{fill:var(--map-ground)}
+.map-mini-lot{fill:none;stroke:var(--lot);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.map-mini-road{stroke:var(--map-accent);stroke-width:1;stroke-opacity:.8;vector-effect:non-scaling-stroke}
+.map-mini-building{stroke:rgba(0,0,0,.3);stroke-width:.6;vector-effect:non-scaling-stroke}
+.map-mini-building.selected{stroke:var(--map-accent);stroke-width:2.5}
+.map-mini-dot{fill:#fff}
+.map-mini-ring{fill:none;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke;opacity:.85}
+/* The side card, over the scene on a wide screen. */
+.map-panel{min-width:0;position:absolute;top:12px;right:12px;bottom:12px;width:min(340px,34%);overflow:auto;
+  background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid var(--map-edge);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.map-panel h3{margin:0 0 4px;font-size:var(--type-small)}
+.map-panel p{margin:0}
+.map-panel h2{margin:0}
+.map-panel .page-fact{font-size:var(--type-small);margin:0}
+.map-panel .text-button{margin-left:0}
+.map-edge-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.map-edges [data-evidence]{display:block;color:var(--text-2)}
+.map-sources,.map-edges,.map-line-stations{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.map-line-stations>li{display:grid;gap:2px;font-size:var(--type-small)}
+.map-line-stations>li>ul{list-style:none;margin:0;padding:0 0 4px 14px;display:grid;gap:2px}
+.map-source{margin:8px 0 0;padding:8px;max-height:240px;overflow:auto;font-size:var(--type-small);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--raised);border-radius:6px}
+.map-working{list-style:none;padding:0;margin:0 0 8px}.map-working li{padding:6px 0;border-bottom:1px solid var(--border);font-size:var(--type-small);overflow-wrap:anywhere}.map-working .contested{color:var(--needs-you)}
+.map-lobby{margin-top:var(--space-3)}.map-lobby h2{margin:0 0 4px;font-size:var(--type-small)}
+.map-details{margin:0}
+.map-details .facts{margin:8px 0 0}
+.map-details code{display:inline;margin:0;padding:2px 6px}
+/* GY-5121: a repository still being read shows its progress; a failed refresh says why and when it retries. */
+.map-progress{display:block;width:min(320px,100%);height:8px;margin-top:8px;accent-color:var(--accent)}
+.map-error-banner{grid-column:1/-1;display:flex;flex-direction:column;gap:4px}
+.map-error-banner p{margin:0}
+@media(max-width:899px){
+  .map-stage{display:flex;flex-direction:column;gap:12px;overflow:visible;background:none}
+  .map-scene{height:56vh;min-height:380px;border-radius:var(--radius-lg);overflow:hidden}
+  .map-panel{position:static;width:auto;max-height:none;background:var(--surface);backdrop-filter:none}
+  .map-panel::before{content:none}
+  .map-minimap{width:170px}
+}
+/* GY-5335: on a phone the scene ends above the bottom bar (76 px, as .main's padding, and a 4 px gap):
+   it takes the screen left below where it starts (--scene-top, set by the page), so its bottom edge and the Production depot stay in view;
+   a smaller minimap leaves the base and the line's board their room. GY-5554: the board wraps its stations into rows
+   no wider than the room beside the minimap, so it always finds a place over the 3D base. GY-5568: not in the 2D view, whose
+   label placer finds the board its place at its full width; wrapped there it stood over a district's buildings and took their taps. */
+@media(max-width:575px){
+  .map-scene{height:calc(100svh - var(--scene-top, 470px) - 80px);min-height:340px}
+  .map-minimap{width:130px}
+  .map-overlay:not(.map-overlay-flat) .map-board{max-width:190px}
+}
+/* GY-5112: the hover card also says what a building depends on and who is changing it and what changed lately; it shares the scene's dark card. */
+.map-tip-links{margin:4px 0 0;font-size:12px;color:#e3ecf0}
+.map-tip-section{margin-top:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--map-ink) 16%,transparent)}
+.map-tip-label{font-weight:600;font-size:11px;color:#b9c7cd}
+.map-tip-list{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:2px;font-size:11px;line-height:1.45;color:#e3ecf0;overflow-wrap:anywhere}
+@media(min-width:900px){
+  /* GY-5331: the gate alarm (while main is red) sits in the top left corner, clear of the base. */
+  .map-scene~.map-corner{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:8px;width:min(300px,calc(100% - 24px - 356px));max-height:calc(100% - 24px - 190px)}
+  .map-corner .map-alarm{position:static;max-width:none}
+}
+/* GY-5119: the base reacts to the line. A stuck bot's red tag; the railway to Production with the train and a banner on a merge; a storm and the gate alarm while main is red; night from the clock. */
+.map-stuck{display:block;background:#e5484d;color:#fff;font-weight:700;border-radius:999px;padding:0 .5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-figure.stuck .map-figure-line{opacity:.6}
+.map-stuck-pin{position:absolute;left:50%;top:-20px;transform:translateX(-50%);font:700 11px/18px var(--font-sans);pointer-events:none}
+.map-live{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.map-night{position:absolute;inset:0;background:#141a36;opacity:.42;mix-blend-mode:multiply}
+.map-storm{position:absolute;inset:0;background:linear-gradient(180deg,rgba(40,44,52,.55),rgba(40,44,52,.25)),repeating-linear-gradient(105deg,transparent 0 14px,rgba(220,230,240,.28) 14px 15px);background-size:100% 100%,60px 60px;animation:map-rain .5s linear infinite}
+@keyframes map-rain{to{background-position:0 0,-16px 60px}}
+.map-alarm{position:absolute;top:12px;left:12px;max-width:min(420px,calc(100% - 24px - var(--map-inset)));margin:0;padding:6px 12px;border-radius:10px;background:#c92a2a;color:#fff;font:600 13px/1.35 var(--font-sans);box-shadow:0 0 0 0 rgba(255,58,42,.7);animation:map-alarm 1s ease-in-out infinite;overflow-wrap:anywhere}
+@keyframes map-alarm{50%{box-shadow:0 0 0 8px rgba(255,58,42,0)}}
+/* The merge banner is the design's toast: the theme's own glass and edge. */
+.map-banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);max-width:min(460px,calc(100% - 24px - var(--map-inset)));margin:0;padding:6px 14px;border-radius:999px;background:var(--map-glass);color:var(--map-ink);border:1px solid var(--map-edge);font:600 13px/1.35 var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-storm~.map-banner,.map-alarm~.map-banner{top:52px}
+.map-rail{position:absolute;left:254px;right:calc(12px + var(--map-inset));bottom:14px;height:22px;border-bottom:3px dashed color-mix(in srgb,#2c2e31 80%,transparent)}
+.map-depot{position:absolute;right:0;bottom:0;padding:1px 8px;border-radius:6px 6px 0 0;background:#2f9c8a;color:#fff;font:700 11px/18px var(--font-sans)}
+.map-train{position:absolute;left:0;bottom:2px;width:46px;height:12px;border-radius:3px;background:linear-gradient(90deg,#6f7fe0 0 24%,transparent 24% 26%,#f0a03c 26% 50%,transparent 50% 52%,#21b39d 52% 76%,transparent 76% 78%,#e5675a 78%);animation:map-train 6s ease-in forwards}
+.map-train[data-arrived=true]{left:calc(100% - 46px - 84px);animation:none}
+@keyframes map-train{from{left:0}to{left:calc(100% - 46px - 84px)}}
+@media(max-width:899px){.map-rail{left:194px}}
+@media(prefers-reduced-motion:reduce){.map-storm,.map-alarm,.map-train{animation:none}.map-train{left:calc(100% - 46px - 84px)}}
+.map-live[data-motion=off] .map-storm,.map-page[data-motion=off] .map-alarm{animation:none}
+.map-trace{margin:0;font-size:var(--type-small);color:var(--amber, #c88a12)}

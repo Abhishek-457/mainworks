@@ -1,0 +1,19 @@
+{
+  "id": "map-offline-and-fallback",
+  "title": "The 3D Map loads from its own server alone, and a browser without WebGL gets the 2D view, legible, with the same panels",
+  "description": "Over a real control plane serving a Python repository's knowledge base: the dashboard's 3D scene (Three.js, bundled as a chunk of the dashboard's own bundle) loads with no request to any host other than the Mainworks server the page came from, from sign-in through a hover and a selection. A second browser started with WebGL and the other 3D APIs switched off (Chromium --disable-webgl --disable-3d-apis), which the case first shows has no WebGL, gets the 2D view: the same districts, buildings and roads, legible at its default zoom at 1280x800 and 390x844 with a side card open (the six factory station counts lie apart on the board, every district's lot lies whole inside the canvas, clipped at no edge, and no label is under the minimap), the 3D switch out of reach with one line saying why, and the same panels, where a building's side card and the factory's board read word for word as they do in 3D, the yard's card, the same minimap and no sideways scroll at 1280 or 390 px. Screenshots are kept in test-results/screenshots/map-offline-and-fallback.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "every request goes to the page's own server; a browser without WebGL shows the 2D view, legible at 1280 and 390, with the same panels",
+      "run": "npm run test:browser -- browser-tests/map-offline-and-fallback.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

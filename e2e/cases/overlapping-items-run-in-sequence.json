@@ -1,0 +1,14 @@
+{
+  "id": "overlapping-items-run-in-sequence",
+  "title": "Items declaring the same file run beside each other",
+  "description": "Drive the loop against a real control plane: planned files are advisory, so backlog items declaring the same file are released and dispatched together, beside items on other files.",
+  "tags": ["dispatch"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Run the loop's release and dispatch over overlapping items",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/overlapping-items-run-in-sequence.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

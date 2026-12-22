@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { gitRepo } from './helpers/git-repo.js';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { cpuCelsius, cpuPressureStep } from '../src/daemon/cpu-pressure.js';
+import { daemonStatePath } from '../src/daemon/state.js';
+import { masterStatusReport } from '../src/cli/master-status.js';
+import { herdrSubcommand, isHerdrCommand } from '../src/master/herdr.js';
+import { hwmonFixture } from './helpers/heat-hold.js';
+import { loopConfigWithToken, loopEffects, loopState } from './helpers/loop-fixture.js';
+
+// e2e:heat-uses-average (GY-3532): two minutes of loop cycles over a fixture hwmon whose package
+// holds 91C leave master status showing the latest sample beside the 120 s mean; since GY-3501 the
+// reading holds no launch.
+
+test('e2e:heat-uses-average — master status shows the latest CPU sample and the 120 s mean, and no launch waits on them', async () => {
+  const sensors = await hwmonFixture('heat-uses-average-hwmon', [{ name: 'coretemp', temps: [{ label: 'Package id 0' }] }]);
+  const { config } = await loopConfigWithToken('heat-uses-average', { url: 'http://127.0.0.1:9', repository: 'owner/average', hostId: 'average-host', masterAgentName: 'mainworks-master-average' });
+  const state = loopState(config), start = Date.parse('2030-01-01T00:00:00Z');
+  const effects = loopEffects({ cpuPressure: async () => ({ pressure: 'some avg10=20.00 avg60=20.00 avg300=20.00 total=1\n', stat: null, celsius: await cpuCelsius(sensors) }) });
+
+  // Two minutes of cycles ten seconds apart, 90-92C, ending on a 92C sample.
+  for (let cycle = 0; cycle <= 12; cycle += 1) {
+    await writeFile(join(sensors, 'hwmon0', 'temp1_input'), `${(cycle % 2 ? 90 : 92) * 1000}\n`);
+    await cpuPressureStep({ state, effects, now: () => start + cycle * 10_000, log: () => {} });
+  }
+
+  await writeFile(daemonStatePath(config), JSON.stringify(state));
+  const { root } = await gitRepo({ label: 'heat-uses-average-root' });
+  const snapshot = { work: [], now: new Date(start).toISOString() };
+  const run = async (command: string, args: string[]) => isHerdrCommand(command) ? (herdrSubcommand(args)[1] === 'list' ? JSON.stringify({ agents: [] }) : '') : `${'b'.repeat(40)}\n`;
+  const report = await masterStatusReport(root, config, async path => { if (path.startsWith('work-snapshot')) return snapshot; throw Object.assign(new Error('absent'), { status: 404 }); }, run);
+  assert.equal(report.cpuPressure?.latestCelsius, 92, 'master status shows the latest sample');
+  assert.equal(report.cpuPressure?.meanCelsius, 91, 'and the 120 s mean');
+  assert.equal(report.cpuPressure?.waiting, null, 'no launch waits on the heat');
+});

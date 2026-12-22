@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "Builder checks hold at most half a build machine and no slot while waiting (GY-4969)",
+  "run": "test ! -e tests/builder-check-slots-yield.test.ts || node --import tsx tests/helpers/run-tests.ts tests/builder-check-slots-yield.test.ts",
+  "timeoutSeconds": 180
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "flow numbers report creation-to-live and merge-to-live spreads and not-yet-live count in flow and lead status (GY-5032)",
+  "run": "test ! -e tests/flow-filing-to-live.test.ts || node --import tsx tests/helpers/run-tests.ts tests/flow-filing-to-live.test.ts",
+  "timeoutSeconds": 120
+}

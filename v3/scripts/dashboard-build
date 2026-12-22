@@ -1,0 +1,62 @@
+#!/bin/bash
+# Trusted host adapter. Only print a path for a read-only sandbox mount.
+# dashboard-build CACHE CHECKOUT REVISION GO MODULES [OPERATOR_GO_SEED]
+set -euo pipefail
+umask 077
+export PATH=/usr/bin:/bin
+[[ $# == 5 || $# == 6 ]] || exit 75
+cache=$1
+rev=$3
+[[ $cache == /* && $rev =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 75
+mkdir -p -- "$cache"
+[[ ! -L $cache && $(stat -c %u:%a "$cache") == "$(id -u):700" ]] || exit 75
+
+# Only the build sees these inputs. It never sees a writable host mount,
+# a previous test's GOCACHE, or the directory used to publish binaries.
+box=(/usr/bin/env -i /usr/bin/bwrap --unshare-all --unshare-user --disable-userns --die-with-parent --new-session
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64
+    --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group
+    --ro-bind "$2" /src --ro-bind "$4" /go --ro-bind "$5" /modules
+    --proc /proc --dev /dev --size 1610612736 --tmpfs /tmp
+    --chdir /src --setenv PATH /go/bin:/usr/bin:/bin --setenv HOME /tmp
+    --setenv GOMODCACHE /modules --setenv GOPROXY off --setenv GOTOOLCHAIN local
+    --setenv CGO_ENABLED 0 --setenv GOMAXPROCS 4 --setenv LC_ALL C)
+if [[ $# == 6 ]]; then box+=(--ro-bind "$6" /seed); fi
+box+=(--remount-ro / -- /bin/bash -euo pipefail -c)
+
+# Hash actual checkout bytes (including embedded files), not just the
+# caller's revision. Keep timestamps, owners and temporary paths out.
+inputs=$("${box[@]}" '
+    test "$(git rev-parse HEAD)" = "$1"
+    dirty=$(git status --porcelain --ignored)
+    test -z "$dirty"
+    cd /
+    dirs=(src go modules)
+    if [[ -d seed ]]; then dirs+=(seed); fi
+    tar --sort=name --format=gnu --mtime=@0 --owner=0 --group=0 --exclude=src/.git -cf - "${dirs[@]}" | sha256sum
+' check "$rev" </dev/null) || exit 75
+key=$(printf '%s\n' "$rev" "$inputs" "$(sha256sum < "$0")" | sha256sum)
+dir=$cache/${key%% *}
+exec 8>"$dir.lock"
+flock 8
+if [[ -d $dir ]] && (cd "$dir" && sha256sum --check --quiet digest); then
+    echo "dashboard build hit $rev" >&2
+else
+    echo "dashboard build miss $rev" >&2
+    tmp=$(mktemp -d "$cache/.build.XXXXXXXX")
+    trap 'rm -rf -- "$tmp"' EXIT
+    # Only binary bytes cross the boundary. No candidate-created filesystem
+    # entry, symlink, manifest or test output is published by the host.
+    "${box[@]}" '
+        if [[ -f v3/go.mod ]]; then cd v3; fi
+        if [[ -d /seed ]]; then cp -R /seed /tmp/cache; export GOCACHE=/tmp/cache; fi
+        go build -mod=readonly -buildvcs=true -o /tmp/mw ./cmd/mw >&2 || exit 42
+        go version -m /tmp/mw | grep -Fx "$(printf "\tbuild\tvcs.revision=%s" "$1")" >&2
+        cat /tmp/mw
+    ' build "$rev" 8>&- </dev/null >"$tmp/mw" || { [[ $? == 42 ]] && exit 1; exit 75; }
+    (cd "$tmp" && chmod 500 mw && sha256sum mw >digest)
+    if [[ -d $dir ]]; then rm -rf -- "$dir"; fi
+    mv -T "$tmp" "$dir"
+    trap - EXIT
+fi
+printf '%s/mw\n' "$dir"

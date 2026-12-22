@@ -1,0 +1,24 @@
+{
+  "id": "builder-trial-check",
+  "title": "A Builder runs its head in the real trial environment, sees every failing step, and the head merges only after its check passes",
+  "description": "Drives the check trial command through the loop against a stub build machine: the head runs in the merge trial's container and shard layout on a free build machine, after any waiting merge trial, without stopping at the first failure; every failing check and e2e step comes back with its output tail, and no proof is recorded (GY-4908). A pass is kept for its head, and a submitted head with no passing check on it stays out of the merge queue with status naming the check (GY-5609). A submitted head refused only for that missing check goes straight back to its Builder in one loop dispatch, never waiting on the Lead (GY-5791). A Builder finishes with one command: complete runs the trial check once on a final head with no pass on it and submits only if it passes, a pass on that head submits with no second run, and a failing or interrupted check, a changed HEAD or a lost lease submits nothing; the brief and complete guide name complete as the final command, with check trial kept for earlier feedback (GY-5823).",
+  "tags": ["trial", "cli"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Run a Builder check trial against a stub build machine and list every failure",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/builder-trial-check.test.ts",
+    "timeoutSeconds": 300
+  }, {
+    "kind": "command",
+    "name": "A submitted head without a passing check on it stays out of the merge queue; complete runs the check on its final head once and submits only on a pass",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/merge-requires-builder-check.test.ts",
+    "timeoutSeconds": 300
+  }, {
+    "kind": "command",
+    "name": "A head refused only for a missing Builder trial check returns to its Builder in one loop dispatch",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/builder-check-missing-returns-to-builder.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

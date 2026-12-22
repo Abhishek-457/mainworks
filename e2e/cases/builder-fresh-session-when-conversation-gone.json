@@ -1,0 +1,16 @@
+{
+  "id": "builder-fresh-session-when-conversation-gone",
+  "title": "A resumed Builder whose stored conversation is gone starts a fresh session instead of ending the attempt",
+  "description": "Starts a real headless Builder under the watch supervisor in a git worktree holding the previous attempt's commit, resuming a Claude session. The runtime prints 'No conversation found with session ID' and keeps running: the supervisor stops it (escalating to SIGKILL if it ignores SIGTERM), logs that it is starting a fresh session, and starts the fresh command line in the same worktree and branch with the item's request, which sees the earlier commit; the lease is not surrendered for the fatal error. A second missing-conversation error after starting fresh, or a resume that fails any other way, ends the attempt and releases the lease as before.",
+  "tags": ["dispatch"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a gone conversation starts a fresh session on the same worktree; any other resume failure ends the attempt",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/builder-fresh-session-when-conversation-gone-e2e.test.ts",
+      "timeoutSeconds": 120
+    }
+  ]
+}

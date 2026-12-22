@@ -1,0 +1,18 @@
+{
+  "id": "dashboard-version-label",
+  "title": "The dashboard's account-menu label names the served Mainworks commit and when it was updated, readable on a laptop and a phone",
+  "description": "A real browser at 1280 px and at 380 px signs in to a real control plane serving the built dashboard after a deploy five minutes ago. On the Work page and on the Lead page, with its live session open, the label sits in the account menu and shows nowhere while the menu is closed (GY-5362: it is no longer pinned over the page). Opened once, the menu's label reads 'Mainworks', the short served commit and 'Updated 5m ago', at 12 px or more and not in the faintest text colour; hovering it gives the full commit and the exact deploy time. It flows inside the menu (never fixed to the viewport), fits inside the window and covers no control there. The plane then redeploys at a new commit, and on the page's next poll, with no reload, the label reads 'Updated just now' for the new commit and is highlighted.",
+  "tags": [
+    "dashboard"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "read the version label on Work and Lead across a deploy of a new commit",
+      "run": "npm run test:browser -- browser-tests/dashboard-version-label.spec.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

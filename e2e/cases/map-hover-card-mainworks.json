@@ -1,0 +1,19 @@
+{
+  "id": "map-hover-card-mainworks",
+  "title": "Hovering src/merge-writer on the served Mainworks Map shows its KB purpose, link counts and last 3 merged items",
+  "description": "On this repository's served revision (the candidate checkout's HEAD, in a clone without a working tree): the loop's architecture pass extracts it and posts the knowledge base to a real control plane, the real serve pass marks it served, and a real browser on Map hovers src/merge-writer without opening the panel. The hover card shows its KB purpose, 'depends on N / used by M' and its last 3 merged GY items matching knowledgeAt(served), hides on mouse leave, and keeps zero horizontal scroll at 1280 and 390 px.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "hovering src/merge-writer on the served Mainworks Map shows KB purpose, depends on / used by counts and last 3 merged GY items",
+      "run": "npm run test:browser -- browser-tests/map-hover-card-mainworks.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

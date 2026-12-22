@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Publish a short-lived V3 registry from the V2 reader view, without logins."""
+import argparse
+import json
+import os
+import tempfile
+from datetime import datetime, timedelta, timezone
+from http.client import HTTPConnection
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def snapshot(rows, now):
+    out = {}
+    for row in rows:
+        name = row["name"]
+        if name in out:
+            raise ValueError("ambiguous account alias")
+        # A fresh HTTP response does not refresh the underlying observation.
+        observed = datetime.fromisoformat(row["observedAt"]) if row.get("observedAt") else None
+        until = min(now + timedelta(minutes=2), observed + timedelta(minutes=15)) if observed else now
+        limit = row.get("maxSessions")
+        slots = max(0, (1 if limit is None else limit) - len(row["liveSessions"]))
+        roles = {r["role"] for r in row["roles"]} - {r["role"] for r in row["held"]}
+        state = "unavailable"
+        if not observed or observed > now or until <= now:
+            state = "stale"
+        elif row["quota"] in ("exhausted", "broken"):
+            state = row["quota"]
+        elif row["eligible"] and row.get("loggedIn") and row["quota"] == "available" and slots and roles:
+            state = "available"
+        out[name] = dict(state=state, slots=slots, valid_until=until.isoformat(),
+                         roles=sorted(roles), host=row["host"])
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("url", help="loopback URL of the V2 API")
+    parser.add_argument("reader", type=Path, help="path to the reader token")
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    url = urlsplit(args.url)
+    if url.scheme != "http" or url.hostname not in ("127.0.0.1", "::1") or url.path not in ("", "/"):
+        parser.error("use a local HTTP endpoint or a loopback tunnel")
+    conn = HTTPConnection(url.hostname, url.port, timeout=5)
+    conn.request("GET", "/api/agent-registry",
+                 headers={"Authorization": "Bearer " + args.reader.read_text().strip()})
+    response = conn.getresponse()
+    if response.status != 200:
+        raise SystemExit(f"registry returned HTTP {response.status}")
+    accounts = snapshot(json.load(response)["accounts"], datetime.now(timezone.utc))
+    if str(args.output) == "-":
+        print(json.dumps(accounts))
+        return
+    with tempfile.NamedTemporaryFile("w", dir=args.output.parent, delete=False) as f:
+        json.dump(accounts, f)
+    os.replace(f.name, args.output)
+
+
+if __name__ == "__main__":
+    main()

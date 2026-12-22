@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a Builder skips a machine at or over its core count and waits a cycle, unclaimed, when none is under (GY-5074)",
+  "run": "test ! -e tests/launch-needs-load-headroom.test.ts || node --import tsx tests/helpers/run-tests.ts tests/launch-needs-load-headroom.test.ts",
+  "timeoutSeconds": 180
+}

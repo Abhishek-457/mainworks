@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "while the owner's own session reads a login home outside the lease, a session on another host is lent the access token alone, starts, and borrows the new access token as that session refreshes; no borrow meanwhile carries a refresh token (GY-5485)",
+  "run": "test ! -e tests/shared-login-lends-access-token-remotely.test.ts || node --import tsx tests/helpers/run-tests.ts tests/shared-login-lends-access-token-remotely.test.ts",
+  "timeoutSeconds": 300
+}

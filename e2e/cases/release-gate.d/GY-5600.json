@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a release check case that fails names its failing step, reason and last output lines in lead status and on the Releases page, and keeps them through a timeout (GY-5600)",
+  "run": "test ! -e tests/gate-outcome-failing-step.test.ts || node --import tsx tests/helpers/run-tests.ts tests/gate-outcome-failing-step.test.ts",
+  "timeoutSeconds": 300
+}

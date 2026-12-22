@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a runtime mise installs as a folder holding its binary resolves to that binary, never the folder (GY-5245)",
+  "run": "test ! -e tests/mise-install-folder-binary.test.ts || node --import tsx tests/helpers/run-tests.ts tests/mise-install-folder-binary.test.ts",
+  "timeoutSeconds": 120
+}

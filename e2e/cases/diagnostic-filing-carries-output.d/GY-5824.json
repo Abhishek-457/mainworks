@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a browser spec and its E2E case file one repair, together or across sweeps",
+  "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=GY-5824 tests/diagnostic-filing-carries-output.test.ts",
+  "timeoutSeconds": 600
+}

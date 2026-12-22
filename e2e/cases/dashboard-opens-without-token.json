@@ -1,0 +1,16 @@
+{
+  "id": "dashboard-opens-without-token",
+  "title": "A local dashboard opens straight to the page with no token check",
+  "description": "A real control plane and the built dashboard in a real browser with no stored token and requireBrowserToken off: the header, navigation and Work page are on screen at once while every first read is still held, the Work table shows while /api/status is held, and no 'Verifying connection…', token field or token wording is ever painted. A first read that fails (a 503 or a network error) still opens the Work table once the server answers, without a reload. With requireBrowserToken on a tokenless browser gets the sign-in form, and a stored human session that has ended returns to it.",
+  "tags": ["dashboard", "authentication"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the local dashboard opens at once and its Work table shows while status is held; the required-token and ended-session paths keep the form",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/dashboard-opens-without-token.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

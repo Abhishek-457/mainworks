@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a live account check borrows through the login-home lease so a remote lend is not refused for a session outside the lease (GY-5435)",
+  "run": "test ! -e tests/sre-fault-pinned.test.ts || node --import tsx tests/helpers/run-tests.ts tests/sre-fault-pinned.test.ts",
+  "timeoutSeconds": 180
+}

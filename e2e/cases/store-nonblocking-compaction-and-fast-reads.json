@@ -1,0 +1,16 @@
+{
+  "id": "store-nonblocking-compaction-and-fast-reads",
+  "title": "A large events ledger is measured by sampling, compaction vacuums events without an exclusive lock, and the dashboard's closed view answers while work_items is locked",
+  "description": "On a running test install whose events table holds more rows than the hourly measurement's sampling threshold, the first maintenance tick measures the five largest event kinds with TABLESAMPLE directly and never runs the exact aggregate into its statement timeout; its compaction round removes last week's expired registry observations and vacuums events with the online VACUUM (ANALYZE), never VACUUM FULL, so no statement waits for a lock on events while a writer holds the table; and with an item delivered through the merge writer's ledger, the dashboard poll reads done items from the work index alone (its closed read scans no work_items row) and the closed view answers over HTTP while another session holds work_items exclusively (GY-4918).",
+  "tags": ["database", "compaction", "dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "large ledger sampled directly, events vacuumed online, closed view answers while work_items is locked",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/store-nonblocking-compaction-and-fast-reads.test.ts",
+      "timeoutSeconds": 900
+    }
+  ]
+}

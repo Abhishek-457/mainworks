@@ -1,0 +1,19 @@
+{
+  "id": "conflicting-head-syncs-before-review",
+  "title": "A head that no longer merges onto main goes back to its Builder as a sync before code or product review",
+  "description": "GY-5765: on a real store and repository, the loop's dispatch tick dry-run merges each requested head onto main's tip before its code or product reviewer launches. Each head that conflicts returns to its Builder as a sync naming the conflicting path and no reviewer launches on it; lead status flow counts those returns under 'base moved', not as a review refusal; the head that merges cleanly launches its reviewer.",
+  "tags": [
+    "work",
+    "delivery"
+  ],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a conflicting head syncs before code or product review and a clean head launches its reviewer",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/conflicting-head-syncs-before-review.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

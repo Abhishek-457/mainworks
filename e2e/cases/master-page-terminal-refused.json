@@ -1,0 +1,19 @@
+{
+  "id": "master-page-terminal-refused",
+  "title": "The Lead page says the reason when the terminal cannot start",
+  "description": "A real browser against a control plane with no herdr and no host supervisor: the Lead page shows 'refused:' with the cause, not 'Detached'.",
+  "tags": [
+    "dashboard",
+    "master"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Drive the Lead page in a browser against the real server",
+      "run": "npm run test:browser -- browser-tests/master-page-terminal-refused.spec.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

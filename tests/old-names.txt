@@ -1,0 +1,32 @@
+# The sole compatibility migration module.
+path bin/legacy-names.mjs
+# GY-5602: the owner-approved Map reference, kept byte for byte from 7dadc5a3964a
+path design/map/reference.html
+# GY-5545: the repository's GitHub URL keeps its original name; package.json's homepage and the test pinning it say it
+https://github\.com/cryptob1/graphyard
+# GY-5542: a test points the legacy settings home at its own, as installs created before the rename still name it
+\bGRAPHYARD_CONFIG_HOME\b
+
+# GY-5620: a branch first submitted before the GY-5025 rename keeps its graphyard/ prefix; the reservation accepts it exactly as mainworks/
+\bgraphyard[/)]
+
+# GY-5895: original backup wire format and compatibility test names.
+\bgraphyard-backup-v1\b
+\bgraphyardVersion\b
+\bTestOriginalGraphyardBackup\b
+// Synthetic work created through Engine\.execute and createBackup at Graphyard\b
+path v3/internal/migrate/testdata/schema1.json
+# Historical records from the 7f22fa4 import.
+path v3/HANDOVER.md
+path v3/docs/status.md
+path v3/docs/parity.md
+# Original installation names used in migration and benchmark instructions.
+\bGraphyard V1\b
+\bGraphyard 0\.1\.0\b
+\bearliest Graphyard releases\b
+\x60graphyard\x60
+--from graphyard\b
+\blegacy=graphyard\b
+\bgraphyard\.json\b
+setup\.py \.\./graphyard\b
+\bseparate from Graphyard production\b

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a peer message whose sender's peer token verified reaches the Lead as from that install's Lead, a trusted agent of the same owner, and text no peer token verified keeps the no-authority framing (GY-5106)",
+  "run": "test ! -e tests/peer-message-trusted-framing.test.ts || node --import tsx tests/helpers/run-tests.ts tests/peer-message-trusted-framing.test.ts",
+  "timeoutSeconds": 180
+}

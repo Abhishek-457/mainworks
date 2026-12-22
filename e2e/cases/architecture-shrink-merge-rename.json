@@ -1,0 +1,24 @@
+{
+  "id": "architecture-shrink-merge-rename",
+  "title": "Architecture layout turns removed and merged components into 10-revision lots and keeps renamed placements",
+  "description": "On a multi-revision fixture repository run through the real mainworks CLI launcher, a removed component appears as a vacant lot with its former name for ten revisions without reusing its slot and expires on the eleventh, a merged component appears as a lot naming the component it merged into, and a renamed component keeps its exact placement while showing its new name.",
+  "tags": [
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "run shrink, merge, rename and 10-revision lot proof through mainworks CLI",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-shrink-merge-rename.test.ts",
+      "timeoutSeconds": 180
+    },
+    {
+      "kind": "command",
+      "name": "serve the Architecture world fixture's shrink: merged_into, lots, a hall, the rename in place, then the rollback",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/architecture-world-shrink.test.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

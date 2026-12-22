@@ -1,0 +1,21 @@
+{
+  "comment": "Offline representative shared-gateway provider response for the complete shorter-review retry: stop-terminated, well-shaped, so it can count as a verdict.",
+  "model": "deepseek-ai/DeepSeek-V3",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"revision\": \"0123456789abcdef0123456789abcdef01234567\", \"findings\": [\"The board lists entries\"], \"blocking\": [], \"verdict\": \"approve\", \"reason\": \"ok\"}"
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 5100,
+    "completion_tokens": 180,
+    "total_tokens": 5280
+  }
+}

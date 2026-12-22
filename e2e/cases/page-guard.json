@@ -1,0 +1,22 @@
+{
+  "id": "page-guard",
+  "title": "One page guard walks every dashboard page on the realistic seed and fails on overlap, spill, stuck loading, errors and unbounded fetches",
+  "description": "GY-5268: walks every route the navigation links to on the GY-5264 realistic seed as the owner, in one theme, resizing in place across 360..1920 px, opening non-mutating disclosures, and firing a simulated merge event. Fails on overlap > 2 px, text painted outside its element, off-screen elements or sideways scroll, loading > 5 s, console errors or 5xx, unpaged fetches > 500 rows, or merge events restarting in-flight fetches. Finishes in under 60 s and is run by the batch gate for batches changing web/.",
+  "tags": ["dashboard", "guard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "walk every dashboard route on the realistic seed across widths, disclosures and merge events in under 60 s",
+      "run": "MAINWORKS_PLAYWRIGHT_NO_WEBSERVER=1 npm run test:browser -- browser-tests/page-guard.spec.ts",
+      "timeoutSeconds": 180
+    },
+    {
+      "kind": "command",
+      "name": "the batch gate runs e2e:page-guard for batches changing web/ and skips it otherwise",
+      "run": "node --import tsx --test tests/page-guard-gate.test.ts",
+      "timeoutSeconds": 120
+    }
+  ]
+}

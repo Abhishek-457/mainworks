@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "planner drafts again whenever waiting drafts plus ready items fall below the configured minimum and lead status shows count and minimum (GY-5043)",
+  "run": "test ! -e tests/planner-draft-buffer.test.ts || node --import tsx tests/helpers/run-tests.ts tests/planner-draft-buffer.test.ts",
+  "timeoutSeconds": 180
+}

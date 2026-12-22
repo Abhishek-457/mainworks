@@ -1,0 +1,11 @@
+{
+  "id": "ui-lead",
+  "title": "The Lead page is four tabs with decisions, the latest update and the composer first",
+  "description": "A real browser on the built dashboard over a real control plane. The Lead page shows Conversation, Live session, History and Product tabs. The Conversation shows the SRE actions with their count, 'No SRE actions yet' when empty, and each action's setting, expected number, before and after; over twenty actions, on or off, at 1280x800, 1366x768 and 390x844 its five newest rows, the count that expands and the composer are painted whole before any click. Over 25 not-moving, 5 held and 4,000 delivered items with a failed trial and a stale lease at 1280x800 and 390x844, the latest update and the message composer sit above the fold, held and not-moving work are one collapsed line each with a count whose rows are a short status and an age, the page says the Lead is not attached, at 1280x800 and 390x844 every card showing in the scrolled feed shows its whole text and buttons below the header, uncut by the feed's edge, and at 390x844 the line under the composer, for the operator and for a viewer, ends above the version label and the bottom navigation, there is no sideways scroll, at most one alert, and full-page screenshots are captured. Every old route (#lead, #master, its tab addresses and #product) opens its tab; as operator every control works against the control plane (answer a decision, undo a priority change and a pause, ask why, send and paste to the Lead pane, open tasks, live session, recovery history, typed input, goal order, product brief, messages), and as viewer the steering controls are disabled while the API refuses them. On the Overview, a release check that waited 43 of its 47 minutes for test slots reads 'Release check waits for test slots: 43 min of 47; builder checks hold them' for operator and viewer at 1280 and 390 px with no sideways scroll, while a failing check on main still says to fix the release check. Goal velocity is not repeated there: it shows in the header pill alone (GY-5426).",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "Lead tabs, every old control by role, and the crowded layout at 1280 and 390 px", "run": "npm run test:browser -- browser-tests/ui-lead.spec.ts", "timeoutSeconds": 900 }
+  ]
+}

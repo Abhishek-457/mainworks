@@ -1,0 +1,19 @@
+{
+  "about": "Example scenario map for interactive QA of the Mainworks dashboard. Adapt the start paths to your routes and add work links.",
+  "version": 1,
+  "fixtures": ["mainworks-mixed"],
+  "scenarios": {
+    "product-features": { "fixture": "mainworks-mixed", "path": "/product#features" },
+    "work-journeys": { "fixture": "mainworks-mixed", "path": "/factory#work",
+      "asserts": [{ "flow": "work-journeys", "suite": "v3/tests/factory.cjs", "assertion": "fleet-delay-loading-state" }] },
+    "lead": { "fixture": "mainworks-mixed", "path": "/factory#lead" },
+    "guide": { "fixture": "mainworks-mixed", "path": "/help" }
+  },
+  "features": [
+    { "id": "product-features", "paths": ["v3/internal/dashboard/product.js", "v3/internal/dashboard/features.go"], "scenario": "product-features" },
+    { "id": "work-journeys", "paths": ["v3/internal/dashboard/factory.html", "v3/internal/dashboard/dispatch.js", "v3/internal/dashboard/activity.go"], "scenario": "work-journeys" },
+    { "id": "lead", "paths": ["v3/internal/dashboard/agents.js", "v3/internal/dashboard/agents.go"], "scenario": "lead" },
+    { "id": "guide", "paths": ["v3/internal/dashboard/help.js", "v3/internal/guide/"], "scenario": "guide" }
+  ],
+  "work": {}
+}

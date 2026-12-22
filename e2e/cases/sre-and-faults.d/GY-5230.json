@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "SRE role files one anonymised fault upstream via mainworks sre report-fault, non-SRE roles are refused, and guide sre documents it (GY-5230)",
+  "run": "test ! -e tests/sre-report-fault.test.ts || node --import tsx tests/helpers/run-tests.ts tests/sre-report-fault.test.ts",
+  "timeoutSeconds": 180
+}

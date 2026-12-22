@@ -1,0 +1,54 @@
+Give every engineer a software factory.
+Imagine one engineer setting the direction for dozens of changes at once.
+As one change ships, another gets tested, and a third goes back for a fix.
+What makes that possible? Each result starts the next loop.
+
+For decades, people carried software from one step to the next.
+Engineers wrote the code. Teammates reviewed it. Testers checked that it worked.
+And people made sure the work reached the next team.
+
+Over time, teams automated builds and tests.
+But a ticket could say “done” while the release team was still waiting.
+To know the real state of the work, engineers had to piece together tickets, test reports, and conversations.
+
+Then engineers began working alongside AI agents.
+An engineer asked an agent to write code. The agent wrote it, then waited.
+Running the tests took another prompt. So did fixing a failure.
+The engineer still directed every step.
+
+What if the engineer could give one instruction instead?
+“Keep building, testing, and fixing until the tests pass.”
+Now the agent could repeat those steps on its own.
+That’s a loop.
+
+An engineer could start several loops at once.
+Each loop produced a result. A build finished. A test failed. A release went live.
+Who noticed those results and started the next round of work?
+Still the engineer.
+
+Now give each loop a trigger.
+A finished build starts the tests.
+A failed test sends the agent back to fix the code and try again.
+A deployment starts checks on the live app.
+
+Connect those loops, and the whole team works differently.
+In a software factory, the Coordinator starts the next loop as soon as its conditions are met.
+Engineers set the goals and decide when people need to step in.
+
+How does the Coordinator know what to do?
+Mainworks runs a state machine. It records where each piece of work stands and which checks passed.
+Those results determine who acts next, even after an agent stops.
+
+That changes what engineers can oversee.
+While one agent builds, another reviews code. A third checks the running app and saves evidence for the team.
+Many loops can run in parallel, without an engineer starting each one.
+
+But if every release still needs a ticket, the factory has to wait.
+Teams have to decide which actions the factory can take and give it the access it needs.
+Routine releases can proceed when the required checks pass.
+Decisions with higher risk stay with people.
+
+Think about what moved from people to software.
+First, agents took on individual tasks. Then they repeated whole loops.
+Now the factory connects those loops.
+Engineers set the direction. The factory keeps the work moving.

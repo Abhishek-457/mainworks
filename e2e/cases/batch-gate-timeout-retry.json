@@ -1,0 +1,15 @@
+{
+  "id": "batch-gate-timeout-retry",
+  "title": "A batch gate that times out retries on its own and resumes its bisect",
+  "description": "Runs the real gate over ports whose clock the case controls: a timeout hold an older loop wrote clears on the next gate run, which reruns main's tip and verifies it without waiting out any cool-off (GY-3444), master status attention names the hold and its reason while it stands, a gate held for a failing case still waits for main to move, and checks that time out mid-bisect while main gains landings resume the bisect, never running a case twice on a commit, until one reverts the culprit (GY-5607).",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a timeout hold retries its tip; a failing-case hold waits for main",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:batch-gate-timeout-retry tests/main-batch-gate.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "no-room-is-not-an-attempt",
+  "title": "A session that exited 76 waiting for a compute-host slot counts as no attempt",
+  "description": "The real launcher, watch supervisor and release command mark a no-room exit as notStarted and drop its attempt. Flow numbers, worker launch health and stall alarms read that authoritative mark while keeping claim and release history inspectable, and a started worker failure exiting 76 or printing no-room text still counts and is diagnosed.",
+  "tags": [
+    "hosts",
+    "sessions",
+    "flow"
+  ],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "exercise supervisor, authoritative notStarted release, worker launch health, flow numbers and stall alarms",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/shard-faults-and-no-room-sessions.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

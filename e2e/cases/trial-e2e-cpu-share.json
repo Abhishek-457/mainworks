@@ -1,0 +1,16 @@
+{
+  "id": "trial-e2e-cpu-share",
+  "title": "Merge trial e2e and browser steps keep at least 4 cores, run before the trial's test shards, and record their load and cores",
+  "description": "Verifies that the host helper starts an e2e container at e2eCpuShares with a ceiling of 4 CPUs, so it keeps at least 4 cores even at the host's container cap; that a trial requests at least 4 CPUs for its remote e2e step and forwards the e2e container's own load and cores to its log; that a trial's local e2e container weighs e2eCpuShares and ends before its first test shard starts; and that each trial records the load and core count its e2e step saw on both pass and failure.",
+  "tags": ["remote-shards", "merge-writer"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "e2e containers keep at least 4 cores, run before the trial's test shards, and record their load and cores",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/trial-e2e-cpu-share.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

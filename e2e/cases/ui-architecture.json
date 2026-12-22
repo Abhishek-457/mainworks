@@ -1,0 +1,19 @@
+{
+  "id": "ui-architecture",
+  "title": "Map is the seventh shell destination: campus, districts, buildings, factory line, source links, served-revision header, lobby and agents that never move a building",
+  "description": "A real browser without WebGL on the built dashboard over a real control plane serving the Architecture world fixture, so the Map draws its 2D view (GY-5117). At 1280x800 and 390x844 as operator and viewer: Map is the seventh destination in the left sidebar and bottom bar at /map with the same role reach as Delivery; the six existing destinations keep their routes. On the fixture at its districts revision the header shows the served revision, every district's sign sits on its lot with its name, every building of every district draws at its size class, and links are one road per pair of buildings the document links; a district's sign flies the view to its district. Selecting a building opens a panel with responsibility, source paths at that revision, size basis and edges with evidence file:line — an edge reaches the other building in two clicks. Moving what serves to a revision without a graph shows the update-pending label; rolling back shows the rollback label and older graph with selection and zoom kept. The Mainworks line is one factory building with Ready, Build, Review, Merge, Gate and Live counts from the Work snapshot; selecting it lists those items, and a Work item's Map row opens the map at its building or the lobby. Full-page screenshots of the Architecture world fixture's workshop, districts and shrink revisions at 1280x800 and 390x844 are kept in test-results/screenshots/ui-architecture for product review; no horizontal scroll; at 1280 the canvas and selected building panel sit above the fold. GY-4979: on the same Map, an item claimed with no observed files, no worktree diff and no planned files waits in the lobby with its key and the reason; a reviewer session on a submitted head stands at the head's building; a Builder arriving while a building is selected in a district moves no building and keeps the selection and the zoom, at 1280 and 390 px. GY-5166: a graph stored at 1000 merges draws in 10 s with all roles; failed reads show in the header.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Map destination, campus zoom, building panel, factory line, pending and rollback at 1280 and 390 px",
+      "run": "npm run test:browser -- browser-tests/ui-architecture.spec.ts",
+      "timeoutSeconds": 1200
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "measuredOn": "2026-12-07",
+  "done": { "delivered": 3081, "obsolete": 1421, "duplicate": 648, "superseded": 98 },
+  "open": { "backlog": 24, "ready": 7, "build": 16, "review": 1 },
+  "types": { "feature": 1244, "chore": 1528, "bug": 2527 },
+  "faults": { "open": 12, "caretaker": 0 },
+  "goals": {
+    "all": 84,
+    "open": 11,
+    "withGoal": { "done": 783, "open": 24 }
+  },
+  "pace": {
+    "spanDays": 85,
+    "lastWeekPerDay": 119
+  },
+  "lengths": {
+    "title": { "p50": 84, "p90": 158, "p99": 200 },
+    "openTitle": { "p50": 106, "p90": 158, "p99": 196 },
+    "why": { "p50": 141, "p90": 245, "p99": 289 },
+    "description": { "p50": 865, "p90": 2597, "p99": 11620 },
+    "name": { "p50": 24, "p90": 32, "p99": 32 }
+  }
+}

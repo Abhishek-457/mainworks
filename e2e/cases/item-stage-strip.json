@@ -1,0 +1,16 @@
+{
+  "id": "item-stage-strip",
+  "title": "The item page's stage strip shows Built, Reviewed, Queued, Merged, Verified and Shipped, with no per-item test merge",
+  "description": "On a real temporary Postgres, an item merged by the merge writer with no trial shows Built, Reviewed, Queued and Merged done and Verified current until the batch gate verifies a commit containing it, then Shipped once main serves it; an item the batch gate reverts shows Verified failed; neither the item page nor the Guide shows 'Test merge'.",
+  "tags": ["dashboard", "delivery", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "stage strip follows merge, batch-gate verify or revert, and serving",
+      "run": "npm run test:browser -- browser-tests/item-stage-strip.spec.ts",
+      "timeoutSeconds": 420
+    }
+  ]
+}

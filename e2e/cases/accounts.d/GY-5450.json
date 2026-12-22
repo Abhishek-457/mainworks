@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "agy's RESOURCE_EXHAUSTED envelope holds its account until the reset it names, and any other AGY_ERROR still marks it broken (GY-5450)",
+  "run": "test ! -e tests/agy-quota-notice-holds-until-reset.test.ts || node --import tsx tests/helpers/run-tests.ts tests/agy-quota-notice-holds-until-reset.test.ts",
+  "timeoutSeconds": 600
+}

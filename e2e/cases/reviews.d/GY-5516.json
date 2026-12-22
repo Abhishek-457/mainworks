@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a served product-review capture of every page that would outrun the runner's limit returns in time with the shots it took, and a capture that dies on a browser error is reported by that error, not by Node's crash-report lines (GY-5516)",
+  "run": "test ! -e tests/review-served-capture-meets-deadline.test.ts || node --import tsx tests/helpers/run-tests.ts tests/review-served-capture-meets-deadline.test.ts",
+  "timeoutSeconds": 600
+}

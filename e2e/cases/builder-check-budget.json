@@ -1,0 +1,14 @@
+{
+  "id": "builder-check-budget",
+  "title": "A Builder's check keeps to its time budget: cases past it are deferred to the merge trial and a flaky case is set aside alone",
+  "description": "Drives `mainworks check trial` through the loop's pump against a stub build machine under a budget. A check whose cases exceed the budget stops starting cases at the deadline, lets the case in flight finish, reports each case it never reached as deferred to merge trial and passes; the pass keeps those cases on the item and the batch gate's run for that head runs exactly them, taking the landing back out when one fails (AC-1). A case that fails and passes on its retry inside the check is reported on its own as flaky and the check passes; one failing every time fails the check and records nothing (AC-2). The budget is the lead config field builderCheckBudgetMinutes, 5 by default and shown in lead status (AC-3). Verifies pages-seeded-review runs browser-tests/seeded once and keeps the GY-5439 node test (AC-4), cross-case and parallel independent command deduplication with defined/distinct counts on a 53-step selection (AC-5), and loop resubmission of a finished head running the Builder trial check before submitting or returning for rework (AC-6, GY-5786).",
+  "tags": ["trial", "cli"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Run a budgeted Builder check through the real check trial command, its merge trial, a flaky and an always-failing case, the lead config field and a build machine's shard",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/builder-check-budget.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "tests-page-run-screenshots",
+  "title": "The Tests page shows screenshots and step evidence for completed test runs",
+  "description": "On the Tests page (web/pages/tests.tsx), a completed run with screenshots or step evidence shows an expandable Evidence & Screenshots section displaying the rendered screenshot thumbnail(s) and per-step pass/fail output; runs without screenshots still show step evidence cleanly without broken images.",
+  "tags": [
+    "dashboard",
+    "tests",
+    "screenshots"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the Tests page shows expandable Evidence & Screenshots with thumbnails and step output, and renders screenshot-less runs cleanly",
+      "run": "npm run test:browser -- browser-tests/tests-page-run-screenshots.spec.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

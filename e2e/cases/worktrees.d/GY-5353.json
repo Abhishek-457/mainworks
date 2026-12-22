@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a worktree step refused for CLI/server commit skew reruns once on the reloaded CLI release, and a lasting skew is a host fault with no strike (GY-5353)",
+  "run": "test ! -e tests/worktree-cli-skew-retry.test.ts || node --import tsx tests/helpers/run-tests.ts tests/worktree-cli-skew-retry.test.ts",
+  "timeoutSeconds": 600
+}

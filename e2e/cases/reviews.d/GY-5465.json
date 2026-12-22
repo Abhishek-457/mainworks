@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a review takes the first eligible reviewer account whatever the implementer's provider, passes over only the account that built the item, and never waits for a slot on another provider (GY-5465)",
+  "run": "test ! -e tests/reviewer-ignores-implementer-provider.test.ts || node --import tsx tests/helpers/run-tests.ts tests/reviewer-ignores-implementer-provider.test.ts",
+  "timeoutSeconds": 180
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a failed control-plane upgrade files its item with the trailing stderr, not the first 500 characters (GY-5336)",
+  "run": "test ! -e tests/loop-files-deploy-fault.test.ts || node --import tsx tests/helpers/run-tests.ts tests/loop-files-deploy-fault.test.ts",
+  "timeoutSeconds": 600
+}

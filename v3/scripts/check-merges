@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Compare unfinished submissions and pending checks with saved main, one at a time."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("mirror", type=Path)
+parser.add_argument("continuity", type=Path)
+args = parser.parse_args()
+report = json.loads(args.continuity.read_bytes())
+repo = args.mirror.resolve(strict=True)
+git = ["git", "--no-replace-objects", "-C", str(repo)]
+env = {"PATH": os.environ["PATH"], "GIT_NO_LAZY_FETCH": "1"}
+
+
+def read(*args):
+    return subprocess.check_output(git + list(args), env=env, text=True).strip()
+
+
+if read("rev-parse", "--is-bare-repository") != "true" or read("rev-parse", "--is-shallow-repository") != "false":
+    parser.error("Use a complete bare mirror")
+base = read("rev-parse", "--verify", "refs/heads/main^{commit}")
+if base != report["main"]:
+    parser.error("Main has changed. Refresh the continuity report")
+
+rows = []
+with tempfile.TemporaryDirectory() as scratch:
+    env.update(GIT_OBJECT_DIRECTORY=scratch, GIT_ALTERNATE_OBJECT_DIRECTORIES=json.dumps(str(repo / "objects"), ensure_ascii=False))
+    for item in report["unfinished"]:
+        heads = item.get("pending_check_heads", [])
+        if item.get("head") and item["head"] not in heads:
+            heads = [item["head"], *heads]
+        for head in dict.fromkeys(heads):
+            if not re.fullmatch("[0-9a-f]{40}", head):
+                parser.error("Invalid commit in report")
+            row = dict(key=item["key"], head=head, pending=head in item.get("pending_check_heads", []))
+            rows.append(row)
+            result = subprocess.run(git + ["merge-tree", "--write-tree", "--name-only", "-z", base, head],
+                                    env=env, stdout=subprocess.PIPE)
+            if result.returncode == 0:
+                row["result"] = "clean"
+            elif result.returncode == 1:
+                row["result"] = "conflict"
+                row["paths"] = os.fsdecode(result.stdout.partition(b"\0\0")[0]).split("\0")[1:]
+            else:
+                row["result"] = "unavailable"
+print(json.dumps(dict(digest=report["digest"], main=base, comparisons=rows), indent=2))
+raise SystemExit(int(any(row["result"] != "clean" for row in rows)))

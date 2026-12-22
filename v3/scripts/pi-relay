@@ -1,0 +1,546 @@
+#!/usr/bin/env python3
+"""Reusable V3 Pi relay integration: keep active sessions through temporary provider rate limits.
+
+On Dec 20 near 14:22 PST the trusted account alias `pi-a` had 98 of 574 model requests throttled
+in ten minutes, including request #6089 during rework. The native relay's `Completion.do_POST`
+discarded `Retry-After` and answered `Provider unavailable` on every HTTP 429, so healthy sessions
+were torn down and their progress lost. This module is the shared integration those trusted native
+relays and adapters mount instead: one POST /v1/chat/completions endpoint that rides an explicit
+429 out and never turns a temporary provider limit into a lost session.
+
+Guarantees:
+
+- An explicit 429 honours a valid `Retry-After` (delta-seconds or HTTP date) in full. A valid
+  value is never shortened, capped or split; `PI_RELAY_MAX_DELAY_MS` bounds only the jittered
+  fallback backoff used when the header is missing or unparseable.
+- If a valid `Retry-After` exceeds the request's remaining allowance (`PI_RELAY_MAX_WAIT_MS`),
+  the relay stops without replaying the request and keeps the full shared cooldown, so every
+  session of the account alias waits the whole window.
+- All sessions of one alias coordinate across processes through a shared state directory: the
+  first 429 records the throttle end — whether it came from a valid `Retry-After` or from the
+  bounded fallback — and every other relay process waits before spending another paid request
+  into the limit. Independent aliases never wait on each other.
+- Only the unambiguous 429 — a refusal before any provider work — is forwarded again. A transport
+  failure after the request was sent is ambiguous: it answers a typed 502 and is never replayed,
+  so no paid request is duplicated and no client retry is multiplied. Every other status passes
+  through exactly once, headers and body untouched.
+- Exhaustion is a typed infrastructure retry: 503 with `{"error": "infrastructure_retry"}`. The
+  caller retries the whole step later; nothing blames the candidate and no partial result is
+  accepted.
+- Cancellation (client disconnect while waiting) makes no further upstream attempt.
+- Status and logs record safe counts and delays only. Prompts, bodies, keys and endpoints are
+  never logged.
+
+Coordinator transactions never sleep: the per-alias lock is held only for one small file read or
+write, is broken after a bounded stale age, and all waiting happens outside it. A killed relay
+never wedges the account for good.
+
+Run it as a service (see docs/pi-relay.md):
+
+    PI_RELAY_STATE_DIR=/var/lib/mainworks/pi-relay scripts/pi-relay
+
+Offline checks: python3 tests/pi-relay.py   (from v3/)
+"""
+import http.client
+import json
+import os
+import random
+import select
+import signal
+import socket
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from http.client import HTTPConnection, HTTPSConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+# The trusted native upstream contract, faithful to subscriptions/native.py.
+UPSTREAM_HOST = "api.z.ai"
+UPSTREAM_PORT = 443
+UPSTREAM_PATH = "/api/coding/paas/v4/chat/completions"
+LOCAL_PATH = "/v1/chat/completions"
+UPSTREAM_TIMEOUT_SECONDS = 300
+
+DEFAULT_STATE_DIR = "/var/lib/mainworks/pi-relay"
+DEFAULT_LISTEN = "127.0.0.1:18762"
+DEFAULT_MAX_WAIT_SECONDS = 120.0
+DEFAULT_MAX_DELAY_SECONDS = 30.0
+
+
+class RelayCancelled(Exception):
+    """The client cancelled while the relay waited; no further upstream attempt is made."""
+    kind = "cancelled"
+
+
+class RelayExhausted(Exception):
+    """The bounded wait ran out: a typed infrastructure retry, never a candidate failure."""
+    kind = "infrastructure_retry"
+
+    def __init__(self, alias, waited_seconds, attempts, cooldown_seconds):
+        super().__init__(
+            f"alias {alias} still throttled after {waited_seconds:.0f} s and {attempts} "
+            f"forward attempt(s); shared cooldown {cooldown_seconds:.0f} s remains")
+        self.alias = alias
+        self.waited_seconds = waited_seconds
+        self.attempts = attempts
+        self.cooldown_seconds = cooldown_seconds
+
+
+class Clock:
+    """The single time source: epoch-float now() and an interruptible sleep."""
+
+    def now(self):
+        return time.time()
+
+    def sleep(self, seconds):
+        time.sleep(seconds)
+
+
+class FakeClock(Clock):
+    """Virtual clock for offline checks: sleeps record their length and advance virtual time."""
+
+    def __init__(self, start=1_700_000_000.0):
+        self._now = start
+        self.sleeps = []
+
+    def now(self):
+        return self._now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self._now += seconds
+
+
+def parse_retry_after(value, now):
+    """A valid Retry-After in whole seconds, or None when missing, negative or unparseable.
+
+    Only strictly validated ASCII decimal or an HTTP date is accepted, so malformed values
+    ("--5", superscript digits, junk text) fall back to bounded jittered backoff instead of
+    crashing the handler, and oversize digit strings are handled without shortening a valid
+    provider cooldown."""
+    if value is None:
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    if text.isascii() and text.isdigit():
+        if len(text) > 18:  # beyond any real cooldown (and any int-parse limit): safe junk fallback
+            return None
+        return int(text)
+    try:
+        moment = datetime.strptime(text, "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=timezone.utc)
+    except ValueError:
+        try:
+            moment = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+    seconds = int(moment.timestamp() - now)
+    return seconds if seconds >= 0 else 0
+
+
+def backoff_delay(attempt, rng=random.random, base_seconds=0.5, max_seconds=DEFAULT_MAX_DELAY_SECONDS,
+                  jitter=0.25):
+    """Bounded jittered exponential backoff: base * 2**attempt, capped, varied by +-jitter."""
+    raw = min(max_seconds, base_seconds * 2 ** max(0, attempt))
+    spread = raw * jitter
+    return max(0.0, raw - spread + 2.0 * spread * rng())
+
+
+def alias_key(alias):
+    """One account alias maps to one filesystem-safe state name, whatever it spells."""
+    key = "".join(c if c.isalnum() or c in "._-" else "-" for c in alias.lower())
+    return key.strip("-.") or "default"
+
+
+def parse_upstream(text):
+    """Split `host` or `host:port` without breaking a bare host that contains no port."""
+    if text.count(":") == 1:
+        host, _, port_text = text.partition(":")
+        if port_text.isdigit() and host:
+            return host, int(port_text)
+    return text, None
+
+
+class ThrottleBook:
+    """Shared per-alias throttle state, coordinated across processes through a state directory.
+
+    The O_EXCL lock file is held only across one small read or write — never across a wait — and
+    a stale lock from a killed process is broken after a bounded age. While the lock stays busy
+    beyond the bounded spin the book fails open (reads as clear), so coordination can never wedge
+    a session.
+    """
+
+    def __init__(self, state_dir, clock=None, stale_seconds=15.0, spin_seconds=2.0):
+        self.dir = Path(state_dir)
+        self.clock = clock or Clock()
+        self.stale_seconds = stale_seconds
+        self.spin_seconds = spin_seconds
+
+    def _paths(self, alias):
+        key = alias_key(alias)
+        return self.dir / f"{key}.json", self.dir / f"{key}.lock"
+
+    def _transaction(self, alias, fn, default):
+        """Run fn(path) under the per-alias lock; a bounded acquisition, fail-open on contention."""
+        self.dir.mkdir(parents=True, exist_ok=True)
+        state_path, lock_path = self._paths(alias)
+        deadline = self.clock.now() + self.spin_seconds
+        fd = None
+        while True:
+            try:
+                fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                break
+            except FileExistsError:
+                try:
+                    written = float(lock_path.read_text().split()[1])
+                    if self.clock.now() - written > self.stale_seconds:
+                        lock_path.unlink(missing_ok=True)
+                        continue
+                except (OSError, IndexError, ValueError):
+                    pass  # unreadable lock: treat as fresh and keep the bounded spin
+                if self.clock.now() >= deadline:
+                    return default()  # fail open rather than wedge the account
+                time.sleep(0.005)  # bounded acquisition spin, outside the lock itself
+            except OSError:
+                raise
+        try:
+            fd_write = os.fdopen(fd, "w")
+            fd_write.write(f"{os.getpid()} {self.clock.now()}")
+            fd_write.close()
+            return fn(state_path)
+        finally:
+            lock_path.unlink(missing_ok=True)
+
+    def throttled_until(self, alias):
+        def read(state_path):
+            try:
+                state = json.loads(state_path.read_text())
+                value = float(state.get("throttled_until", 0))
+                return value if value == value else 0.0  # NaN reads as clear
+            except (OSError, ValueError):
+                return 0.0
+        return self._transaction(alias, read, lambda: 0.0)
+
+    def mark(self, alias, throttled_until):
+        """Record a throttle end atomically; the longest known window wins."""
+        def write(state_path):
+            try:
+                previous = json.loads(state_path.read_text())
+                longest = max(throttled_until, float(previous.get("throttled_until", 0)))
+            except (OSError, ValueError):
+                longest = throttled_until
+            tmp = state_path.with_name(f"{state_path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+            tmp.write_text(json.dumps({"throttled_until": longest, "updated_at": self.clock.now()}))
+            tmp.rename(state_path)
+            return longest
+        return self._transaction(alias, write, lambda: throttled_until)
+
+
+class RelayStats:
+    """Safe per-alias counters: requests, throttled 429s, waits, forwards, exhausted,
+    cancelled, and the last and total waiting delay in milliseconds. No content, ever."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.aliases = {}
+
+    def entry(self, alias):
+        key = alias_key(alias)
+        with self._lock:
+            return self.aliases.setdefault(
+                key, {"requests": 0, "throttled": 0, "waits": 0, "forwards": 0,
+                      "exhausted": 0, "cancelled": 0, "last_wait_ms": 0, "total_wait_ms": 0})
+
+    def status(self):
+        with self._lock:
+            return json.dumps({"aliases": self.aliases})
+
+
+class Relay:
+    """The relay engine a trusted native adapter mounts: shared throttle book, stats, budget and
+    the upstream contract. The HTTP layer (CompletionHandler) is a thin shell around it."""
+
+    def __init__(self, state_dir, upstream_host=UPSTREAM_HOST, upstream_port=UPSTREAM_PORT,
+                 upstream_path=UPSTREAM_PATH, tls=True, max_wait_seconds=DEFAULT_MAX_WAIT_SECONDS,
+                 max_delay_seconds=DEFAULT_MAX_DELAY_SECONDS, clock=None,
+                 rng=random.random, log=None):
+        self.book = ThrottleBook(state_dir, clock)
+        self.stats = RelayStats()
+        self.upstream = (upstream_host, upstream_port, upstream_path, tls)
+        self.max_wait_seconds = max_wait_seconds
+        self.max_delay_seconds = max_delay_seconds
+        self.clock = clock or Clock()
+        self.rng = rng
+        self.log = log or (lambda line: None)
+
+    # --- upstream -----------------------------------------------------------
+
+    def forward(self, path, headers, body):
+        """One upstream POST to the fixed provider endpoint. Returns (status, headers,
+        response-stream). Raises OSError and http.client.HTTPException on an ambiguous attempt:
+        after the request was sent, the provider may still have received it, so the caller must
+        never replay it."""
+        host, port, upstream_path, tls = self.upstream
+        connection = (HTTPSConnection if tls else HTTPConnection)(host, port, timeout=UPSTREAM_TIMEOUT_SECONDS)
+        sent_headers = {name: value for name, value in headers.items()
+                        if name.lower() not in ("host", "connection", "content-length",
+                                                "transfer-encoding", "accept-encoding")}
+        sent_headers["Host"] = host
+        sent_headers["Content-Length"] = str(len(body))
+        connection.request("POST", upstream_path, body=body, headers=sent_headers)
+        response = connection.getresponse()
+        return response.status, dict(response.getheaders()), response
+        # The caller closes the response stream, which releases the connection socket.
+
+    # --- waits --------------------------------------------------------------
+
+    def wait_until(self, handler, target, cancel):
+        """Sleep until target in bounded slices, checking cancellation between slices.
+        All waiting happens here, outside any coordinator transaction. `cancel` and any
+        `handler.peer_gone` probe are optional: a mounted adapter that offers neither still
+        waits correctly."""
+        peer_gone = getattr(handler, "peer_gone", None)
+        while True:
+            remaining = target - self.clock.now()
+            if remaining <= 0:
+                return
+            if (cancel and cancel()) or (peer_gone and peer_gone()):
+                raise RelayCancelled()
+            self.clock.sleep(min(remaining, 0.25))
+
+    def ride_out(self, handler, alias, delay, cancel, attempts, started):
+        """Wait out one throttle window. `delay` is the one window the caller computed and
+        shared — a valid Retry-After kept whole, or the bounded fallback drawn once — so the
+        shared book window, the logged delay and the actual wait are exactly one value and one
+        RNG draw per 429. When the window exceeds the remaining allowance, stop without
+        replaying and keep the full shared cooldown."""
+        now = self.clock.now()
+        deadline = started + self.max_wait_seconds
+        if now + delay >= deadline:
+            raise RelayExhausted(alias, now - started, attempts, delay)
+        self.log(f"alias={alias_key(alias)} waiting delay_ms={int(delay * 1000)} attempts={attempts}")
+        self.wait_until(handler, now + delay, cancel)
+        return delay
+
+
+class CompletionHandler(BaseHTTPRequestHandler):
+    """The trusted streaming relay call site. POST /v1/chat/completions forwards to the provider;
+    on an explicit 429 the session's request is held open while the shared throttle is ridden out,
+    then forwarded once more within the budget. GET /_relay/status answers safe counts only.
+    A trusted native adapter (subscriptions/native.py's Completion class) mounts the same Relay
+    engine inside its own do_POST through `ride_out` and `forward`."""
+
+    protocol_version = "HTTP/1.1"
+    server_version = "pi-relay/1"
+    relay: Relay = None  # set by build_relay_server
+
+    # --- plumbing -----------------------------------------------------------
+
+    def log_message(self, fmt, *args):  # keep the default access log out of relay logs
+        pass
+
+    def peer_gone(self):
+        """True once the client disconnected: EOF readable on the socket, or a dead socket."""
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            if readable:
+                return self.connection.recv(1, socket.MSG_PEEK) == b""
+        except OSError:
+            return True
+        return False
+
+    def _send_json(self, status, payload, extra_headers=None):
+        body = json.dumps(payload).encode()
+        headers = {"Content-Type": "application/json", "Content-Length": str(len(body))}
+        headers.update(extra_headers or {})
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+        self.wfile.flush()
+
+    # --- endpoints ----------------------------------------------------------
+
+    def do_GET(self):
+        if self.path == "/_relay/status":
+            self._send_json(200, json.loads(self.relay.stats.status()))
+        else:
+            self._send_json(404, {"error": "not_found"})
+
+    def do_POST(self):
+        if self.path != LOCAL_PATH:
+            self._send_json(404, {"error": "not_found", "expected": LOCAL_PATH})
+            return
+        alias = self.headers.get("X-Pi-Relay-Alias") or "default"
+        stats = self.relay.stats.entry(alias)
+        stats["requests"] += 1
+        started = self.relay.clock.now()
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else b""
+        attempts = 0
+        deadline = started + self.relay.max_wait_seconds
+        try:
+            while True:
+                # Shared cooldown: re-read the window after every wait, because another relay
+                # process may extend it while this one sleeps. Waits are not forward attempts.
+                while True:
+                    shared_until = self.relay.book.throttled_until(alias)
+                    now = self.relay.clock.now()
+                    if shared_until <= now:
+                        break
+                    cooldown = shared_until - now
+                    if shared_until >= deadline:
+                        raise RelayExhausted(alias, now - started, attempts, cooldown)
+                    stats["waits"] += 1
+                    self.relay.wait_until(self, shared_until, self.peer_gone)
+                attempts += 1  # counts forward attempts only, never shared-cooldown waits
+                try:
+                    status, headers, stream = self.relay.forward(self.path, dict(self.headers.items()), body)
+                except (OSError, http.client.HTTPException) as error:
+                    if self.peer_gone():
+                        raise RelayCancelled() from error
+                    # Ambiguous: the request may have reached the provider. Never replay it.
+                    self.log_line(alias, "upstream_unreachable", 0, attempts)
+                    self._send_json(502, {"error": "relay_upstream_unreachable", "retryable": True,
+                                          "alias": alias_key(alias)})
+                    return
+                if status != 429:
+                    stats["forwards"] += 1
+                    waited_ms = int((self.relay.clock.now() - started) * 1000)
+                    stats["last_wait_ms"] = waited_ms
+                    stats["total_wait_ms"] += waited_ms
+                    self.stream_response(status, headers, stream)
+                    return
+                # Unambiguous refusal before any provider work: safe to share and forward again.
+                stats["throttled"] += 1
+                lower_headers = {name.lower(): value for name, value in headers.items()}
+                retry_after = parse_retry_after(lower_headers.get("retry-after"), self.relay.clock.now())
+                try:
+                    stream.read()
+                except Exception:
+                    pass  # drain the refusal body; never log it
+                # The window is computed once — one RNG draw per 429 — shared with every session
+                # of this alias, logged once and passed through ride_out as that same value. A
+                # valid Retry-After keeps its full length even when it exceeds the delay cap; a
+                # headerless 429 shares the bounded fallback window.
+                delay = retry_after if retry_after is not None else backoff_delay(
+                    attempts - 1, self.relay.rng, max_seconds=self.relay.max_delay_seconds)
+                self.relay.book.mark(alias, self.relay.clock.now() + delay)
+                self.log_line(alias, "throttled status=429", int(delay * 1000), attempts)
+                self.relay.ride_out(self, alias, delay, self.peer_gone, attempts, started)
+        except RelayCancelled:
+            stats["cancelled"] += 1
+            self.log_line(alias, "cancelled", int((self.relay.clock.now() - started) * 1000), attempts)
+            try:
+                self._send_json(499, {"error": "client_cancelled", "alias": alias_key(alias)})
+            except OSError:
+                self.close_connection = True
+        except RelayExhausted as exhausted:
+            stats["exhausted"] += 1
+            waited_ms = int(exhausted.waited_seconds * 1000)
+            stats["last_wait_ms"] = waited_ms
+            stats["total_wait_ms"] += waited_ms
+            self.log_line(alias, "exhausted", waited_ms, exhausted.attempts)
+            retry_after_header = str(max(1, int(exhausted.cooldown_seconds)))
+            self._send_json(503, {"error": "infrastructure_retry", "retryable": True,
+                                  "alias": alias_key(alias), "waited_ms": waited_ms,
+                                  "attempts": exhausted.attempts},
+                            {"Retry-After": retry_after_header})
+
+    def log_line(self, alias, event, delay_ms, attempts):
+        self.relay.log(f"alias={alias_key(alias)} {event} delay_ms={delay_ms} attempts={attempts}")
+
+    def stream_response(self, status, headers, stream):
+        """Pass the upstream answer through exactly once: status, safe headers and body.
+        Reads incrementally (read1 when available) and flushes after every chunk, so an SSE
+        chat-completion stream reaches the session as it is produced, not only at EOF."""
+        self.send_response(status)
+        skipped = {"connection", "transfer-encoding"}
+        content_length = None
+        for name, value in headers.items():
+            if name.lower() in skipped:
+                continue
+            if name.lower() == "content-length":
+                content_length = int(value)
+            self.send_header(name, value)
+        chunked = content_length is None
+        if chunked:
+            self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        read_chunk = getattr(stream, "read1", None) or (lambda size: stream.read(size))
+        try:
+            while True:
+                chunk = read_chunk(65536)
+                if not chunk:
+                    break
+                self.write_chunk(chunk, chunked)
+                self.wfile.flush()
+            self.write_chunk(b"", chunked)
+            self.wfile.flush()
+        finally:
+            stream.close()
+            try:
+                stream.fp.close()
+            except Exception:
+                pass
+
+    def write_chunk(self, chunk, chunked):
+        if chunked:
+            self.wfile.write(f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n")
+        else:
+            self.wfile.write(chunk)
+
+
+class RelayServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def build_relay_server(listen=("127.0.0.1", 18762), state_dir=DEFAULT_STATE_DIR, **kwargs):
+    """Build the standalone relay service. A trusted native adapter can instead mount the same
+    Relay engine inside its own handler: see Relay and CompletionHandler."""
+    relay = Relay(state_dir, **kwargs)
+    handler = type("BoundCompletionHandler", (CompletionHandler,), {"relay": relay})
+    server = RelayServer(tuple(listen), handler)
+    server.relay = relay
+    return server
+
+
+def main(argv=None):
+    listen_text = os.environ.get("PI_RELAY_LISTEN", DEFAULT_LISTEN)
+    listen = parse_upstream(listen_text)
+    if listen[1] is None:
+        sys.exit(f"pi-relay: PI_RELAY_LISTEN must be host:port, got {listen_text!r}")
+    upstream = os.environ.get("PI_RELAY_UPSTREAM", UPSTREAM_HOST)
+    upstream_host, upstream_port = parse_upstream(upstream)
+    tls = os.environ.get("PI_RELAY_INSECURE") != "1"
+    server = build_relay_server(
+        listen,
+        os.environ.get("PI_RELAY_STATE_DIR", DEFAULT_STATE_DIR),
+        upstream_host=upstream_host,
+        upstream_port=upstream_port if upstream_port is not None else (443 if tls else 80),
+        tls=tls,
+        max_wait_seconds=int(os.environ.get("PI_RELAY_MAX_WAIT_MS", "120000")) / 1000,
+        max_delay_seconds=int(os.environ.get("PI_RELAY_MAX_DELAY_MS", "30000")) / 1000,
+        log=lambda line: print(f"pi-relay: {line}", flush=True),
+    )
+    print(f"pi-relay: listening on {listen[0]}:{listen[1]} upstream "
+          f"{server.relay.upstream[0]}:{server.relay.upstream[1]} state {server.relay.book.dir}",
+          flush=True)
+
+    def stop(signum, frame):
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, stop)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a Builder that exits 0 without submitting records why it stopped and its runtime leaves the item (GY-5026)",
+  "run": "test ! -e tests/exit-zero-live-lease-cause-pinned.test.ts || node --import tsx tests/helpers/run-tests.ts tests/exit-zero-live-lease-cause-pinned.test.ts",
+  "timeoutSeconds": 180
+}

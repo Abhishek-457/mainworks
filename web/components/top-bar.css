@@ -1,0 +1,168 @@
+/* GY-5352: the top bar (web/components/top-bar.tsx) with its status pill, the command palette and the shortcut sheet
+   (web/keyboard.tsx) and the version label — the rules parallel UI items change most, kept apart from web/style.css
+   so those items stop conflicting there. web/main.tsx imports this sheet right after the shared one: the cascade
+   position these rules held inside it. Every selector and declaration is as it was; colours and fonts stay tokens. */
+
+.activity-strip .beacon{--group:var(--moving);display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--group);animation:gy-halo 1.8s ease-out infinite}
+/* The top bar's live strip and the palette affordance share the repository's own row (GY-3272),
+   so the strip adds its news without adding the page a new line of height. */
+.trust-strip,.activity-strip,.shipped-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;font-size:var(--type-small);color:var(--text-2);white-space:nowrap}
+.trust-strip .mono,.activity-strip .mono{color:var(--text)}
+.palette-button{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:2px 10px;font-size:var(--type-small);font-weight:500;background:var(--raised);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-2)}
+.open-app{display:inline-flex;align-items:center;min-height:30px;padding:2px 12px;font-size:var(--type-small);font-weight:600;background:var(--accent);color:var(--on-accent);border-radius:var(--radius);text-decoration:none}
+.palette-button:hover{color:var(--text);border-color:var(--accent)}
+kbd{font-family:var(--font-mono);font-size:11px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:1px 5px}
+/* The command palette and the shortcut sheet (GY-3272): the modal's shape, sized for their content. */
+.palette{width:560px;max-width:94vw;padding:0}
+.palette input{border:0;border-bottom:1px solid var(--border);border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:transparent;padding:16px 18px;font-size:16px}
+.palette ul{list-style:none;margin:0;padding:var(--space-2);max-height:50vh;overflow:auto;display:grid;gap:2px}
+.palette-choice{display:flex;align-items:baseline;gap:10px;padding:10px 12px;border-radius:var(--radius);cursor:pointer;color:var(--text);font-size:var(--type-body)}
+.palette-choice.on{background:var(--raised);box-shadow:inset 2px 0 0 var(--accent)}
+.palette-choice .palette-key{min-width:52px;color:var(--accent)}
+.palette-choice small{margin-left:auto;color:var(--text-2)}
+.palette-hint{margin:0;padding:var(--space-2) var(--space-4);font-size:var(--type-small);color:var(--text-2)}
+.palette .muted{padding:var(--space-4)}
+.shortcuts{width:430px;max-width:94vw}
+.shortcuts ul{list-style:none;margin:var(--space-3) 0 0;padding:0}
+.shortcuts li{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);padding:8px 0;border-bottom:1px solid var(--border);font-size:var(--type-body);color:var(--text)}
+.shortcuts li:last-child{border-bottom:0}
+.shortcuts kbd{white-space:nowrap}
+
+/* GY-5202: readable — 12 px in the secondary text colour; a deploy this page saw lights it up.
+   GY-5362: it closes the account menu, in the menu's own flow, never pinned over the page. */.version-label{display:flex;flex-wrap:wrap;column-gap:4px;padding:3px 0;font-size:12px;line-height:16px;color:var(--text-2);cursor:default}.version-label.fresh{color:var(--on-accent);background:var(--accent);font-weight:600;padding:3px 6px;border-radius:4px}
+
+header.main-top-bar{height:auto;min-height:60px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:12px 32px;border-bottom:1px solid var(--border);background:var(--bg);color:var(--text);font-size:var(--type-body)}
+.brand-link{display:inline-flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;flex-shrink:0}
+.brand-mark{display:block;width:30px;height:30px;flex-shrink:0}
+.brand-name{font-size:20px;font-weight:600;letter-spacing:-.4px;color:var(--text)}
+
+.caretaker-pill{position:relative;margin-left:auto;min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;border:1px solid var(--border);font-size:var(--type-small);text-decoration:none;white-space:nowrap;max-width:100%}
+.caretaker-pill.ok{color:var(--text-2);background:transparent}
+.caretaker-pill.faults{color:var(--blocked);border-color:color-mix(in srgb,var(--blocked) 55%,var(--border));background:color-mix(in srgb,var(--blocked) 12%,var(--bg));font-weight:600}
+.caretaker-dot{width:8px;height:8px;border-radius:50%;background:var(--blocked);flex-shrink:0}
+.pause-team-btn{min-height:40px;padding:0 16px;border-radius:10px;border:1px solid color-mix(in srgb,var(--blocked) 55%,var(--border));background:transparent;color:var(--blocked);font-weight:600;font-size:var(--type-body);white-space:nowrap}
+.pause-team-btn.paused{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+
+@media(max-width:650px){
+  header.main-top-bar{padding:10px 14px;gap:8px 10px}
+  .brand-name{font-size:18px}
+  .caretaker-pill{margin-left:0;font-size:12px;padding:0 10px;min-height:32px}
+  .pause-team-btn{margin-left:auto;min-height:36px;padding:0 12px;font-size:13px}
+}
+
+/* GY-4762: one compact 48px top bar — brand, repository pill with the live commit, one status pill, Pause team, ⌘K and a menu. */
+header.main-top-bar{height:48px;min-height:0;flex-wrap:nowrap;gap:12px;padding:0 24px}
+header.main-top-bar .brand-mark{width:26px;height:26px}
+header.main-top-bar .brand-name{font-size:18px}
+/* GY-5541: the pill holds the whole repository name wherever the bar has room; it alone trims, first, when the bar is full. */
+.repo-pill{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:0 1000 auto;height:30px;padding:0 10px;border:1px solid var(--border);border-radius:999px;background:var(--raised);font-size:var(--type-small)}
+.repo-pill .project-name{font-size:var(--type-small);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;min-width:0}
+.repo-pill .project-emblem{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
+.repo-sha{color:var(--text-2);flex-shrink:0}
+header.main-top-bar .open-app{min-height:30px;flex-shrink:0;white-space:nowrap}
+/* The status pill is the one item that gives way: it trims to an ellipsis so the bar keeps one row. */
+header.main-top-bar .caretaker-pill{flex:0 1 auto;min-width:0;height:30px;min-height:0;line-height:28px}
+header.main-top-bar .caretaker-dot{display:inline-block;margin-right:8px;vertical-align:1px}
+header.main-top-bar .pill-sep{margin:0 6px}
+/* GY-5426: goal velocity leads the pill and is the part that trims first; its fold holds agents, checks and today's merges.
+   Until the flow's first read answers, the snapshot's figures stand in its place and trim the same way. */
+.caretaker-pill>.activity-strip{display:inline;flex-shrink:1000;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:inherit;color:inherit}
+.caretaker-pill .goal-pace{display:block;flex-shrink:1000;min-width:0;overflow:hidden;text-overflow:ellipsis;color:inherit}
+.goal-pace>summary{display:block;overflow:hidden;text-overflow:ellipsis;list-style:none;cursor:pointer}
+.goal-pace>summary::-webkit-details-marker{display:none}
+.goal-pace-panel{position:absolute;top:calc(100% + 6px);left:0;z-index:40;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--raised);color:var(--text-2);font-weight:400}
+.caretaker-pill .activity-strip .beacon{margin-right:6px}
+.goal-pace-panel .activity-strip{display:inline;font-size:inherit}
+/* GY-5223: the Caretaker count is the pill's link. It opens the list of the faults it counts, each leading to its page, hanging under the pill. Where the bar is narrow the activity figures give way first;
+   GY-5263: then the count trims to an ellipsis inside the pill, so its text never paints over Pause team or ⌘K. */
+.caretaker-faults{min-width:0}
+.caretaker-faults>summary{display:block;overflow:hidden;text-overflow:ellipsis;list-style:none;cursor:pointer}
+.caretaker-faults>summary::-webkit-details-marker{display:none}
+.caretaker-count{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+.caretaker-count:hover,.caretaker-count:focus-visible{text-decoration-color:currentColor}
+.caretaker-faults-panel{position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:min(320px,calc(100vw - 28px));z-index:40;max-height:min(60vh,420px);overflow:auto;padding:8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--raised);color:var(--text);font-weight:400;line-height:1.5;white-space:normal;text-align:left}
+.caretaker-faults-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:var(--type-small)}
+.caretaker-faults-panel a{display:block;padding:6px 8px;border-radius:6px;color:var(--text);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--text-3) 70%,transparent);text-underline-offset:3px;overflow-wrap:anywhere}
+.caretaker-faults-panel a:hover,.caretaker-faults-panel a:focus-visible{background:var(--bg)}
+.caretaker-faults-panel .fault-place{display:inline-block;white-space:nowrap;color:var(--text-3)}
+.caretaker-faults-panel .text-button{padding:6px 8px}
+/* GY-5436: above the faults still open, the faults the Caretaker filed to Mainworks in the last 24 h — each row the fault and where it went, a link
+   where this install can open the item — its words wrap inside the panel. */
+.caretaker-faults-panel .caretaker-filings{margin:0 0 6px}
+.caretaker-filings>li>span{display:block;padding:6px 8px;border-radius:6px;overflow-wrap:anywhere}
+.caretaker-filings .filing-place{color:var(--text-3);overflow-wrap:anywhere}
+/* GY-5436: each part of the open list — the faults filed to Mainworks in 24 h, the faults open here — under its own plain heading; and the list's
+   one quiet line: none filed in 24 h, or the faults not read yet. */
+.caretaker-panel-heading{margin:6px 8px 2px;font-size:var(--type-small);line-height:20px;font-weight:600;color:var(--text-2)}
+.caretaker-panel-heading:first-child{margin-top:0}
+.caretaker-panel-line{margin:0;padding:6px 8px;font-size:var(--type-small);color:var(--text-3)}
+header.main-top-bar .pause-team-btn{min-height:32px;padding:0 12px;font-size:var(--type-small);flex-shrink:0}
+header.main-top-bar .palette-button{flex-shrink:0}
+header.main-top-bar .connection{white-space:nowrap;font-size:var(--type-small);color:var(--needs-you);flex-shrink:0}
+.account-menu{position:relative;flex-shrink:0}
+.account-menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--border);border-radius:var(--radius);color:var(--text-2)}
+.account-menu>summary::-webkit-details-marker{display:none}
+.account-menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:180px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--raised)}
+.account-menu-panel .signed-in{font-size:var(--type-small);color:var(--text-2)}
+
+/* GY-5369: from 651 to 1439 px (phones keep their own wrapped bar below) the bar tightens so the status pill keeps its whole text — three-digit counts and the Caretaker line — on one row;
+   the repository name trims first (its pill's title holds it whole). */
+@media(min-width:651px) and (max-width:1439px){
+  /* GY-5541: 6 px gaps leave a full day's bar (Delegate milestone included) room for the whole repository name at 1280 px. */
+  header.main-top-bar{gap:6px;padding:0 16px}
+  header.main-top-bar .repo-pill{min-width:120px}
+  header.main-top-bar .caretaker-pill,header.main-top-bar .open-app,header.main-top-bar .pause-team-btn,header.main-top-bar .delegate-goal{padding:0 10px}
+  header.main-top-bar .palette-button{padding:2px 6px}
+  /* GY-5541: the button reads '＋ Delegate' (its name and the form it opens keep 'milestone'), so the repository name keeps its room. */
+  header.main-top-bar .delegate-what{display:none}
+}
+/* Flex shrinks every shrinkable item at once, so even a subpixel share clips the pill's figures to an ellipsis ('137 merg…'):
+   where the bar has room the pill holds its width and only the repository name gives way. */
+@media(min-width:1181px) and (max-width:1439px){
+  header.main-top-bar .repo-pill{min-width:0}
+  header.main-top-bar .caretaker-pill{flex-shrink:0}
+}
+@media(max-width:1180px){header.main-top-bar .brand-name{display:none}}
+@media(max-width:650px){
+  header.main-top-bar{height:auto;min-height:48px;flex-wrap:wrap;padding:8px 10px;gap:8px}
+  /* GY-5376: the pill hugs its one line of text — no min-height around it — and tightens its spacing and the activity figures' size,
+     so the whole fault status ('Caretaker:', the count and the age's 'ago') fits the phone's row. */
+  header.main-top-bar .caretaker-pill{margin-left:0;flex-shrink:1;min-width:0;height:auto;min-height:0;line-height:18px;padding:3px 4px}
+  header.main-top-bar .account-menu{margin-left:auto}
+  header.main-top-bar .pill-sep{margin:0 2px}
+  /* GY-5426: goal velocity, the share of fixes and the whole fault status share the phone's one line, all at 11 px; even a stalled
+     day ('Caretaker: 120 faults · 1200 min ago') leaves room for both figures. Only a failed read's age trims, never a subpixel share of the fault status. */
+  header.main-top-bar .caretaker-pill .goal-pace,header.main-top-bar .caretaker-pill>.activity-strip,header.main-top-bar .caretaker-faults{font-size:11px}
+  header.main-top-bar .caretaker-faults{flex-shrink:0}
+  /* On a phone the pill's lists hang under the whole header, inside its padding, so a pill that starts mid-row never pushes them off screen. */
+  header.main-top-bar{position:relative}
+  header.main-top-bar .caretaker-pill{position:static}
+  header.main-top-bar .caretaker-faults-panel,header.main-top-bar .goal-pace-panel{top:calc(100% - 2px);left:10px;right:10px;min-width:0}
+  .repo-pill{flex:1 1 calc(100% - 48px);max-width:none}
+  /* GY-5335: the account menu stands at the end of the brand's row, so the actions row ('＋ Delegate milestone' included) never wraps
+     onto a fifth row that pushes every page, the Map's line board included, 40 px down. */
+  header.main-top-bar>*{order:1}
+  header.main-top-bar .brand-link,header.main-top-bar .repo-pill,header.main-top-bar .account-menu{order:0}
+  header.main-top-bar .repo-pill{flex-basis:calc(100% - 88px)}
+  /* GY-5737: ☰ stays at the end of the brand's row and its menu unfolds on a row of its own in the header's flow, so an
+     open menu covers no control or text of the page (it hung over the Settings tabs). With ☰ out of the brand's row the row
+     keeps its height, and the repository pill neither grows nor slides under ☰. */
+  header.main-top-bar .brand-link{min-height:32px}
+  header.main-top-bar .account-menu{position:static}
+  header.main-top-bar .account-menu[open]{flex-basis:100%}
+  header.main-top-bar .account-menu[open]>summary{position:absolute;right:10px;top:8px}
+  header.main-top-bar .account-menu-panel{position:static;min-width:0}
+  header.main-top-bar:has(.account-menu[open]){justify-content:flex-start}
+  header.main-top-bar:has(.account-menu[open]) .repo-pill{flex-grow:0}
+  header.main-top-bar .caretaker-pill{flex:1 1 auto}
+  /* GY-5437: a phone keeps the whole fault status, 'Caretaker:' included, on one line; a wider day trims goal velocity with an ellipsis rather than wrapping. */
+  header.main-top-bar .caretaker-dot{margin-right:3px}
+}
+
+/* GY-5362: the account menu lists the places a phone's bottom bar leaves out; wider screens show them in the sidebar. The place in view reads as an active nav link. */
+.menu-places{display:none;flex-direction:column;gap:6px}
+.menu-places a[aria-current="page"]{color:var(--text);font-weight:600}
+@media(max-width:575px){
+  .shell-body .nav-link.nav-phone-menu{display:none}
+  .menu-places{display:flex}
+}

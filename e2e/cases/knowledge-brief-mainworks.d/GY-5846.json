@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "brief --install B from repository A saves and delivers only to B (GY-5846)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/brief-delivers-to-inbox.test.ts",
+  "timeoutSeconds": 300
+}

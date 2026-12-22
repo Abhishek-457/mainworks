@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "knowledgeAt lists exported functions, key files, recent merged items and shape fingerprints, and caches blob facts (GY-5110)",
+  "run": "test ! -e tests/knowledge-card.test.ts || node --import tsx tests/helpers/run-tests.ts tests/knowledge-card.test.ts",
+  "timeoutSeconds": 180
+}

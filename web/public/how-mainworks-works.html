@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Mainworks works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a patient field guide for a reader with no software background; plain words, each term explained once where it first appears.
+   IDEA: a precision instrument's scale: one long line from idea to live, a pointer you move step by step.
+   PICTURE: the eight-step line across the first screen, an orange pointer and a readout of the chosen step.
+   COLOUR and TYPE: aluminium ground, black ink, one orange pointer; graphite at night. Geist 500 and Geist.
+   LAYOUT: title and line; five words first; who does what; a piece of work; trust; problems; your part; where it runs; words. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--bg2:light-dark(#dfe0e3,#1c1d20);--ink:light-dark(#0b0b0c,#f1f1f2);--mut:light-dark(#4d5057,#a3a6ad);--rule:light-dark(#b9bbc0,#34363b);--or:#ff4f00;--card:light-dark(#f6f6f7,#1f2023)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.alt{background:var(--bg2);border-block:1px solid var(--rule)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:500;font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 16px;text-wrap:balance;max-width:24ch}
+h2{font-weight:600;font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:0 0 10px;text-wrap:balance}
+h3{font-weight:600;font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:19px;color:var(--mut);max-width:62ch}
+.intro{color:var(--mut);margin-bottom:22px}
+.small{font-size:14px;color:var(--mut)}
+a{color:inherit;text-underline-offset:3px}
+.fig{position:relative;min-height:240px;margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-family:Geist,system-ui,sans-serif}
+.station{cursor:pointer}.station:focus{outline:none}.station:focus-visible circle.hit{stroke:var(--or);stroke-width:3}
+.readout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px 40px;margin-top:8px;padding:22px 24px;background:var(--card);border:1px solid var(--rule);border-radius:10px}
+.readout .who{font-size:14px;color:var(--mut)}
+.readout h3{font-size:24px;font-weight:500;margin:2px 0 8px}
+.readout dl{margin:0;display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px 14px;font-size:16px}
+.readout dt{color:var(--mut)}.readout dd{margin:0}
+.ctrl{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px 30px}
+.grid>div{border-top:2px solid var(--ink);padding-top:12px}
+.grid>div.you{border-top-color:var(--or)}
+.grid p{font-size:16px;color:var(--mut);margin:0}
+.terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:18px 26px}
+.terms div{padding:14px 16px;background:var(--card);border:1px solid var(--rule);border-radius:10px}
+.terms b{display:block;font-size:18px;font-weight:600;margin-bottom:4px}
+.terms p{font-size:15.5px;color:var(--mut);margin:0}
+.item{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:22px 24px;max-width:860px}
+.item .k{display:inline-block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:2px}
+.item p{margin-bottom:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px}
+ul.plain{margin:0;padding-left:20px}ul.plain li{margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:14px}
+td:first-child{width:38%}
+.scroll{overflow-x:auto}
+.soon{display:inline-block;vertical-align:middle;margin-left:8px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;color:var(--or);border:1px solid var(--or)}
+@media(max-width:640px){.fig{min-height:380px}}
+@media(max-width:820px){.readout,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}td:first-child{width:auto}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.readout dl{grid-template-columns:minmax(0,1fr)}.readout dt{margin-top:6px}}
+.ver{position:fixed;left:12px;bottom:12px;z-index:5;padding:6px 12px;font-size:13px;line-height:18px;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:999px;box-shadow:0 1px 4px rgb(0 0 0/.12)}
+body{padding-bottom:56px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<div class="ver" id="page-version" title="Each published change to this page raises the version">Version 10 · updated 8 Dec 2026</div>
+
+<section class="band"><div class="wrap">
+  <h1>Mainworks is a team of AI helpers that builds your software, and checks its own work before your users see it.</h1>
+  <p class="lede">You describe what you want in everyday words. Mainworks plans the work, writes the code, has a different AI check it, tests it and puts it live. Think of a small workshop: a supervisor who plans, builders who make things, inspectors who check them, and a conveyor belt that only moves work forward when it passes. You stay in charge of a few decisions that belong to a person.</p>
+  <p class="intro">Every change travels the same eight steps. Choose a step to see what happens there.</p>
+  <div class="fig" role="img" aria-label="Eight steps: Idea, Plan, Ready, Build, Check, Combine, Test, Live. Choose a step to read what happens there."><svg id="line"></svg></div>
+  <div class="readout" aria-live="polite" id="readout"></div>
+  <div class="ctrl"><button type="button" id="prev">← Previous step</button><button type="button" id="next">Next step →</button><span class="small">You can also use the arrow keys.</span></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Five words to know first</h2>
+  <p class="intro">The rest of this page uses them.</p>
+  <div class="terms">
+    <div><b>Code</b><p>The written instructions that make your app or website work. It is kept in one shared folder, called the repository.</p></div>
+    <div><b>AI agent</b><p>An AI program, like a chat assistant, that can also read, write and run code by itself. Mainworks uses several of them.</p></div>
+    <div><b>Change</b><p>One saved edit to the code, made for one piece of work. Programmers call it a commit.</p></div>
+    <div><b>Main</b><p>The official version of the code. Changes are added to main once they pass their checks.</p></div>
+    <div><b>Live</b><p>What your users actually see and use. Main is put live after it passes its tests.</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Who does what</h2>
+  <p class="intro">Only one of these is a person: you.</p>
+  <div class="grid">
+    <div class="you"><h3>You, the owner</h3><p>You decide three things: what to work on and in what order, anything that costs money or needs a new account, and passwords or access for people. Everything else is decided for you and written down, and you can undo any of it.</p></div>
+    <div><h3>The Lead</h3><p>An AI agent that acts like a project manager. It turns your goals into small pieces of work, writes how each one will be tested, decides what comes first, and sorts out anything that gets stuck. It also writes each goal’s short design note.</p></div>
+    <div><h3>The planner</h3><p>An AI agent that suggests what to do next. When the builders are about to run out of work, it reads your goals, what shipped recently and what keeps going wrong, and drafts a few new pieces of work. The Lead decides which drafts to keep.</p></div>
+    <div><h3>Builders</h3><p>AI agents that write the code. Each takes one piece of work at a time, works on its own copy of the code so it cannot disturb anyone else, tests what it made, and hands in one change.</p></div>
+    <div><h3>Checkers</h3><p>Other AI agents, never the one that built the change. They read the change against the piece of work's rules, and when users will see it they try it in a real web browser.</p></div>
+    <div><h3>The conveyor</h3><p>Ordinary software, not AI, that moves work along every 30 seconds: hands out work, adds approved changes to main, runs the tests and records what happened. It follows its rules exactly and cannot be talked out of them.</p></div>
+    <div><h3>The caretaker</h3><p>An AI agent that looks over the whole system every 30 minutes, like a building manager on rounds: computers, disk space, accounts and anything that has stopped moving.</p></div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Every piece of work says how to check it before anyone starts</h2>
+  <p>Before a builder begins, the Lead writes down what “finished” means and attaches a test for it: a small automatic program that uses the app and checks the result. The builder cannot simply say “done”. The test has to pass. For new features and fixes, the test must also fail on the old version, which proves the change really made a difference.</p>
+  <div class="item" aria-label="Example piece of work">
+    <span class="k">Title</span><h3>Show how long each piece of work spent at every step</h3>
+    <p><span class="k">Why it helps</span><br>The owner can see where work is waiting without having to ask.</p>
+    <p><span class="k">Simplest way to do it</span><br>Use the times Mainworks already records. Add nothing new.</p>
+    <p><span class="k">Goal it belongs to, and how urgent it is</span><br>Statuses tell the truth · high priority · start now</p>
+    <p style="margin:0"><span class="k">What “finished” means, with its test</span><br>A piece of work finished an hour ago shows Build, Check and Combine as done, each with its time. Test: <i>item-stage-strip</i></p>
+  </div>
+  <p class="small" style="margin-top:10px">This is an example written for this page.</p>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Who decides how the code is designed</h2>
+    <p>Software can work today and still be hard to change tomorrow, so someone has to think about how it is put together. Today that judgement is spread thin:</p>
+    <ul class="plain">
+      <li><b>Builders</b> make design choices inside their own piece of work only.</li>
+      <li><b>Checkers</b> block only problems a user would hit, broken rules, leaked secrets or lost data. Design concerns are noted but not enforced.</li>
+      <li><b>The planner</b> notices when parts of the code keep growing and suggests clean-up work. Last week, 112 finished pieces of work were clean-ups like this.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>What is changing <span class="soon">Coming soon</span></h2>
+    <ul class="plain">
+      <li><b>Every goal gets a short design note:</b> where its code goes, which existing parts to reuse and what is out of scope. Builders follow it, and checkers can send work back that ignores it.</li>
+      <li><b>Problems that keep coming back become automatic checks.</b> When checkers note the same issue three times, Mainworks turns it into a test that builders hit in seconds, long before review.</li>
+      <li><b>The Lead steps back to review the plan</b> when a goal finishes, when a goal gets stuck, or when too much time goes to fixing things.</li>
+      <li><b>Stuck builders are stopped sooner:</b> after 20 minutes without changing anything, instead of 2.5 hours, and the work passes to another builder.</li>
+      <li><b>Progress is measured by goals,</b> not just by how many changes go in.</li>
+    </ul>
+    <p class="small">Agreed on 7 Dec 2026 after a second AI reviewed the approach. These are being built now.</p>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap two">
+  <div>
+    <h2>Why you can trust what it does</h2>
+    <ul class="plain">
+      <li><b>One builder per piece of work.</b> A builder holds a claim on its work, like a ticket. If it stops, the claim runs out and another builder carries on from where the work was saved.</li>
+      <li><b>Every check is tied to one exact change.</b> If the builder edits anything afterwards, the checks start again.</li>
+      <li><b>Nobody checks their own work.</b> The checker is always a different agent from the builder.</li>
+      <li><b>The rules never bend.</b> A piece of work's requirements are never relaxed just so a change can get through.</li>
+      <li><b>Everything is written down.</b> Each decision records who made it, when and why. You can read it on the work's page.</li>
+      <li><b>Mistakes are undone automatically.</b> If a change breaks main, Mainworks finds it, takes it back out and returns the work to a builder.</li>
+      <li><b>Agents are fenced in.</b> Each one sees only its own copy of the code and its own login. Passwords and keys are never stored with the code.</li>
+      <li><b>Every page is checked the way you use it.</b> Before a dashboard change goes live, one automatic check opens every page at many screen widths (from phone to wide desktop), with as much data as the real system has, and fails if anything overlaps, spills, keeps loading or shows an error. Batches that touch the dashboard run that check. After a release that changes the dashboard, a QA agent uses the live app in a real browser (read-only), and the app itself reports any error or endless loading. Every bug found, by the QA agent or by you, also gets a new automatic check, so that kind of bug cannot come back.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>When something goes wrong</h2>
+    <table class="stack">
+      <thead><tr><th>What happens</th><th>What Mainworks does</th></tr></thead>
+      <tbody>
+        <tr><td>The checker finds a problem</td><td>Sends the work back to a builder, with the reason.</td></tr>
+        <tr><td>Two changes edit the same lines</td><td>Sends the later one back, saying which files clash.</td></tr>
+        <tr><td>A batch fails its tests</td><td>Runs them again. If they still fail, it finds which change in the batch caused it, takes only that change out and reopens its work.</td></tr>
+        <tr><td>An AI account reaches its usage limit</td><td>Pauses that account until its limit resets, and another account carries on.</td></tr>
+        <tr><td>A computer or tool breaks</td><td>Writes down the fault and how to fix it, and stops retrying until it is fixed. Faults in Mainworks itself are reported to the Mainworks team, not added to your project.</td></tr>
+        <tr><td>It needs a decision only you can make</td><td>Asks you once, in one sentence, with a link where you answer.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Your part, day to day</h2>
+    <ul class="plain">
+      <li><b>Set goals.</b> On the Goals page, describe the result you want, how you will know it worked, and how important it is.</li>
+      <li><b>Answer what only you can.</b> Questions about money, accounts or people's access come to you as short requests.</li>
+      <li><b>Talk to the Lead</b> in plain words, on the Lead page. It handles every other decision itself.</li>
+      <li><b>Open the dashboard on the Map.</b> That is the home page: a picture of the code and the builders working in it. Overview (one click away) shows what is moving, what is stuck, the next action and your decisions. Work lists every piece of work. Delivery shows what has been added to main, what has passed its tests and what is live. Settings holds the AI accounts and what they cost.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Where it runs</h2>
+    <ul class="plain">
+      <li><b>On a computer you control.</b> Mainworks runs on one main computer, and you can add more computers to share the work. One computer can run several projects.</li>
+      <li><b>Your code stays where it is</b>, with your code-hosting service such as GitHub. Mainworks adds finished changes there itself.</li>
+      <li><b>Your app stays where it is</b>, too. Mainworks checks that it is showing the latest tested version.</li>
+      <li><b>The dashboard opens without a token.</b> On that computer you are the owner. On your private Tailscale network your Tailscale login names you (the owner's login is the owner; anyone else reads, or only invited logins if you set that in Settings). It is never on the public internet. Settings can still require a sign-in token if you want one.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Other words you may see in the dashboard</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Word</th><th>What it means</th></tr></thead>
+    <tbody id="words"></tbody>
+  </table></div>
+</div></section>
+
+<script>{
+const S=[
+ {n:"Idea",who:"You",what:"You describe a result you want, how you will know it worked, and how much it matters. One sentence is enough to start.",stop:"Nothing stops here. Ideas are yours.",see:"Goals"},
+ {n:"Plan",who:"The Lead and the planner",what:"The Lead splits your goal into small pieces of work. Each one says why it helps, the simplest way to do it, and how it will be tested. Pieces that depend on each other are put in order. When work runs low, the planner also drafts new pieces from your goals and recent results; the Lead adds their tests or turns them down.",stop:"A draft waits until the Lead writes its tests. The planner waits while builders still have plenty of ready work.",see:"Work and Goals"},
+ {n:"Ready",who:"The conveyor",what:"Hands out pieces of work as builders become free: the most important first, then the oldest. A piece that depends on another waits until that one is finished.",stop:"Work marked for later, or put on hold, waits here.",see:"Work"},
+ {n:"Build",who:"A builder agent",what:"Takes one piece of work, writes the code on its own copy, runs the tests, and hands in one change.",stop:"If the builder stops or its account runs out, another builder carries on from the saved work.",see:"The work's own page, where you can watch the builder live"},
+ {n:"Check",who:"A checker agent",what:"Reads the change against every rule of the piece of work. If users will see it, the checker also tries it in a real web browser.",stop:"If it finds a problem, the work goes back to Build with the reason.",see:"The work's own page"},
+ {n:"Combine",who:"The conveyor",what:"Adds each approved change to main on its own, one at a time, as soon as it is approved, in the order changes were approved. It does not wait for other changes, and it does not run the full tests first: that is the next step. No person needs to press a button.",stop:"If two changes edit the same lines, the later one goes back to Build.",see:"Delivery"},
+ {n:"Test",who:"The conveyor",what:"Tests in batches, not one change at a time. Whenever main has new changes, it tests main's newest version, which covers every change combined since the last version that passed: usually a few at once. That version must build, pass a quick health check and pass the tests of every change in the batch. Changes combined while a test is running join the next batch.",stop:"If the batch fails twice, Mainworks narrows down which change in it caused the failure, takes only that change out and reopens its work. The other changes in the batch stay.",see:"Delivery"},
+ {n:"Live",who:"The conveyor",what:"Puts the newest version that passed Test live for your users, so users get changes in batches too. It waits a few minutes for work in progress to finish first, then checks the app is really showing that version.",stop:"If going live fails, your users keep the last good version and you are told.",see:"Delivery"}];
+const W=[["Item","One piece of work, with its rules and tests. Each has a short code like GY-123."],["Goal","A result you asked for. Items are grouped under the goal they serve."],["Map","The home page after you open the dashboard: a picture of the code and the builders working in it."],["Claim","A builder's hold on an item. It runs out if the builder stops."],["Rework","An item sent back to a builder, with the reason."],["Merge","Adding an approved change to main. On this page it is the Combine step."],["Deploy","Putting a version live for users."],["Revert","Taking a change back out of main because it broke something. Its item reopens."],["Host","A computer Mainworks runs on."],["Host fault","A problem with a computer or tool, not with the code."],["Install","One project's copy of Mainworks, with its own dashboard."]];
+document.getElementById('words').innerHTML=W.map(w=>`<tr><td><b>${w[0]}</b></td><td>${w[1]}</td></tr>`).join('');
+const svg=document.getElementById('line'),out=document.getElementById('readout');let cur=0;
+const show=i=>{cur=(i+S.length)%S.length;const s=S[cur];
+ out.innerHTML=`<div><div class="who">Step ${cur+1} of ${S.length} · ${s.who}</div><h3>${s.n}</h3><p>${s.what}</p></div><dl><dt>When it stops</dt><dd>${s.stop}</dd><dt>Where to look</dt><dd>${s.see}</dd></dl>`;draw();};
+const draw=()=>{const Wd=svg.clientWidth,H=svg.clientHeight,narrow=Wd<640,ink='var(--ink)',mut='var(--mut)',rule='var(--rule)';let o='';
+ if(narrow){const x=26,gap=(H-30)/S.length;o+=`<line x1="${x}" y1="14" x2="${x}" y2="${H-14}" style="stroke:${rule}" stroke-width="2"/>`;
+  S.forEach((s,i)=>{const y=14+gap*i+gap/2,on=i===cur;o+=`<g class="station" data-i="${i}" tabindex="0" role="button" aria-label="${s.n}"><rect x="0" y="${y-gap/2}" width="${Wd}" height="${gap}" fill="transparent"/><circle class="hit" cx="${x}" cy="${y}" r="${on?10:6}" style="fill:${on?'#ff4f00':ink}"/><text x="${x+22}" y="${y+5}" style="fill:${on?'#ff4f00':ink}" font-size="16" font-weight="${on?600:500}">${i+1}. ${s.n}</text><text x="${Wd-6}" y="${y+5}" text-anchor="end" style="fill:${mut}" font-size="13">${s.who}</text></g>`});
+ }else{const pad=46,step=(Wd-pad*2)/(S.length-1),y=H*0.46;
+  o+=`<line x1="${pad}" y1="${y}" x2="${Wd-pad}" y2="${y}" style="stroke:${ink}" stroke-width="2"/>`;
+  for(let k=0;k<=(S.length-1)*4;k++){const x=pad+step*k/4;o+=`<line x1="${x}" y1="${y}" x2="${x}" y2="${y+(k%4?7:16)}" style="stroke:${ink}" stroke-width="${k%4?1:2}"/>`}
+  const b=pad+step*3,m=pad+step*5,v=pad+step*6;
+  o+=`<path d="M${m} ${y+30} C${m} ${y+86} ${b} ${y+86} ${b} ${y+30}" fill="none" style="stroke:${mut}" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+  o+=`<path d="M${v} ${y+30} C${v} ${y+118} ${b} ${y+118} ${b} ${y+34}" fill="none" style="stroke:${mut}" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+  o+=`<text x="${(b+v)/2}" y="${y+112}" text-anchor="middle" style="fill:${mut}" font-size="13">a problem at Check, Combine or Test sends work back to Build</text>`;
+  S.forEach((s,i)=>{const x=pad+step*i,on=i===cur;o+=`<g class="station" data-i="${i}" tabindex="0" role="button" aria-label="${s.n}"><rect x="${x-step/2}" y="0" width="${step}" height="${y+26}" fill="transparent"/><circle class="hit" cx="${x}" cy="${y}" r="${on?11:7}" style="fill:${on?'#ff4f00':ink}"/><text x="${x}" y="${y-30}" text-anchor="middle" style="fill:${on?'#ff4f00':ink}" font-size="${on?19:16}" font-weight="${on?600:500}">${s.n}</text></g>`});
+  const px=pad+step*cur;o+=`<path d="M${px-9} ${y-70} L${px+9} ${y-70} L${px} ${y-56} Z" fill="#ff4f00"/>`;
+ }
+ svg.innerHTML=o;
+ svg.querySelectorAll('.station').forEach(g=>{const i=+g.dataset.i;g.addEventListener('click',()=>show(i));g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i)}})});};
+const ro=new ResizeObserver(draw);ro.observe(svg);
+document.getElementById('prev').addEventListener('click',()=>show(cur-1));
+document.getElementById('next').addEventListener('click',()=>show(cur+1));
+document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('button,.station'))return;if(e.key==='ArrowRight')show(cur+1);if(e.key==='ArrowLeft')show(cur-1)});
+show(cur);
+}</script>
+</body></html>

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "the release check keeps its first claim on trial slots ahead of a post-verify sweep (GY-5795)",
+  "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=batch-gate-first-release-check-over-sweep tests/batch-gate-first.test.ts",
+  "timeoutSeconds": 300
+}

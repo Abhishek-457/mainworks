@@ -1,0 +1,16 @@
+{
+  "id": "older-host-helper-refreshed",
+  "title": "A build machine whose host helper is older than the Lead's is refreshed by the loop and clears in status",
+  "description": "Registers a build machine running an older host helper, including the GY-3879 helper worker-west-compute runs (probe digest 18ecc67db90c, verbs without run-shard:3), whose update-shim raises KeyError 'MAINWORKS_SIGNERS' under its pre-GY-3879 launcher. Where the owner's door lets sudo run, the loop replaces the helper without a person and the next host reading clears older:true and updateError in status; where it cannot, status raises exactly one Needs-you entry naming the machine and the exact host add command, which clears once the owner runs it. A failed refresh records updateError with the command's own message and shows it in status.",
+  "tags": ["hosts"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the loop refreshes a build machine with the GY-3879 helper or asks its owner once, and status says which",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/older-host-helper-refreshed.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

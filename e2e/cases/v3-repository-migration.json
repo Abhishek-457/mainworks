@@ -1,0 +1,14 @@
+{
+  "id": "v3-repository-migration",
+  "title": "Build V3 alongside V2 and rehearse a legacy import",
+  "description": "The Go CLI verifies the original backup and writes a private inventory without modifying the input or starting a writer.",
+  "target": "any",
+  "required": false,
+  "tags": ["deployment", "regression"],
+  "steps": [{
+    "kind": "command",
+    "name": "Build with Go 1.27.5, run the module tests and verify a two-item V1 backup",
+    "run": "node --import tsx tests/helpers/run-tests.ts --file-timeout=590000 tests/v3-repository-migration.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

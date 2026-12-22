@@ -1,0 +1,11 @@
+{
+  "id": "goal-reference-approve",
+  "title": "A goal with a reference design shows it on its page, and the owner approves it there",
+  "description": "A real browser on the built dashboard over a real control plane reading a scratch repository whose main carries docs/references/<goal>.html. The goal's page shows the reference in a frame at 1280x800 and 390x844, with its state and Approve and Request changes, and nothing scrolls sideways; the goal's seam spec (GY-5234) shows above it, one row per line, its long path wrapping at 390. Approving records the decision with its note in the goal's history and the state reads Approved; requesting changes, which needs a note, reads Changes requested; a decision posted as the Lead lands in the same history and the page follows; a viewer sees the frame and the state but no controls, and the API refuses their decision.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "the goal's reference shows in a frame at 1280x800 and 390x844; Approve and Request changes record decisions in its history", "run": "npm run test:browser -- browser-tests/goal-reference-approve.spec.ts", "timeoutSeconds": 420 }
+  ]
+}

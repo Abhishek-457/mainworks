@@ -1,0 +1,16 @@
+{
+  "id": "home-is-map",
+  "title": "Signing in lands on the Map with the bottleneck and the owner's decisions over it, and the Overview one click away",
+  "description": "A real control plane maps this repository's own checkout (the loop's architecture pass, then the real serve pass). A worker blocks one item and parks another on a decision only the owner can make. Signing in by link or by token with no page asked lands on the Map, with the bottleneck line, its next action and the decision on a glass panel over the scene at 1280x800 and stacked under it at 390x844. The decision opens its item; the panel's Overview link opens the Overview with its bottleneck, state counts, decisions and goals. A bottleneck with no item (a stall the loop reports, after the owner holds the blocked item) stays at full strength, opens the Lead and leaves once the loop clears the stall. No sideways scroll at either size; screenshots in test-results/screenshots/home-is-map.",
+  "tags": ["dashboard", "architecture"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "signing in lands on the Map with the bottleneck and decisions over it, and the Overview one click away, at 1280x800 and 390x844 with screenshots",
+      "run": "npm run test:browser -- browser-tests/home-is-map.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

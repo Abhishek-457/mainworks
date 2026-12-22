@@ -1,0 +1,81 @@
+import { test, expect, type BrowserContext, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
+import { join } from 'node:path';
+import { temporaryDirectory } from '../tests/helpers/temp-dirs';
+import { pointRepositoryRoot } from '../tests/helpers/repository-root';
+import { gitRunnerFor } from '../src/merge-writer/local-observation';
+import { openLivePlane, signInWithLink } from './signed-in';
+
+// e2e:where-it-runs — GY-3434: on a served dashboard whose repository's main declares app.url in
+// mainworks.json and serves a commit, the top bar's Open app button and the Work page's Where it
+// runs card both link to the app, and the card shows the machine, the serving commit, its deploy
+// time and the dashboard's own link. With none declared the card names the one setting to add.
+
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).trim();
+
+/** A managed repository whose main holds CONFIG as mainworks.json and whose serve pass serves main. */
+async function repository(config: object) {
+  const root = await temporaryDirectory('where-it-runs');
+  git(root, 'init', '-q', '-b', 'main');
+  await writeFile(join(root, 'mainworks.json'), JSON.stringify(config));
+  git(root, 'add', '.');
+  git(root, 'commit', '-q', '-m', 'declare');
+  const commit = git(root, 'rev-parse', 'HEAD');
+  await mkdir(join(root, '.mainworks'), { recursive: true });
+  const started = new Date(Date.now() - 5 * 60_000).toISOString();
+  await writeFile(join(root, '.mainworks', 'served.json'), JSON.stringify({ commit, url: 'http://127.0.0.1:8088/', failed: null, reason: null, started, at: started }));
+  return { root, commit };
+}
+
+/** The real control plane reading that repository, serving the built dashboard's API reads. */
+async function plane(context: BrowserContext, root: string) {
+  const restoreRoot = pointRepositoryRoot(root);
+  const { url, close } = await openLivePlane(context, `where_it_runs_${Date.now()}`, { gitRunner: gitRunnerFor(root) });
+  return { url, close: async () => { await close(); restoreRoot(); } };
+}
+
+async function openWork(page: Page, url: string) {
+  await signInWithLink(page, url);
+  await expect(page.getByRole('heading', { name: 'Work', exact: true, level: 1 })).toBeVisible({ timeout: 15_000 });
+}
+/** GY-3600: the Where it runs card sits under Settings → Environments, beside the declared applications. */
+const openDelivery = (page: Page) => page.evaluate(() => { location.hash = 'environments'; });
+
+test('e2e:where-it-runs — Open app and the Where it runs card link to main\'s app.url with machine, serving commit, deploy time and the dashboard link', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const app = 'https://shop.tail1234.ts.net:8088/';
+  const { root, commit } = await repository({ app: { url: app } });
+  const { url, close } = await plane(context, root);
+  try {
+    await openWork(page, url);
+    await expect(page.locator('.top-bar [data-open-app]')).toHaveAttribute('href', app, { timeout: 15_000 });
+    await expect(page.locator('.top-bar [data-open-app]')).toHaveText(/Open app/);
+    await openDelivery(page);
+    const card = page.getByRole('region', { name: 'Where it runs' });
+    await expect(card).toHaveAttribute('data-where-it-runs', 'declared', { timeout: 15_000 });
+    await expect(card.locator('[data-app-link]')).toHaveAttribute('href', app);
+    await expect(card.locator('[data-machine]')).toHaveText(hostname());
+    await expect(card.locator('[data-commit]')).toHaveText(commit.slice(0, 8));
+    await expect(card.locator('[data-deployed-at]')).toHaveText(/^\S.* ago$/);
+    const origin = new URL(page.url()).origin;
+    await expect(card.locator('[data-dashboard-link]')).toHaveAttribute('href', origin);
+    await expect(card.locator('[data-dashboard-link]')).toHaveText(origin);
+  } finally { await page.close(); await close(); }
+});
+
+test('e2e:where-it-runs — with no app.url declared the card names the one setting to add and no Open app shows', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const { root } = await repository({});
+  const { url, close } = await plane(context, root);
+  try {
+    await openWork(page, url);
+    await openDelivery(page);
+    const card = page.getByRole('region', { name: 'Where it runs' });
+    await expect(card).toHaveAttribute('data-where-it-runs', 'missing', { timeout: 15_000 });
+    await expect(card.locator('[data-app-missing]')).toContainText('"app": { "url"');
+    await expect(card.locator('[data-app-missing]')).toContainText('mainworks.json');
+    await expect(page.locator('[data-open-app]')).toHaveCount(0);
+  } finally { await page.close(); await close(); }
+});

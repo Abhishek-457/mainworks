@@ -1,0 +1,19 @@
+{
+  "id": "release-gate",
+  "title": "The release check runs the core cases, names a failing step and reverts the culprit",
+  "description": "The batch gate runs smoke once, a base break never blocks other builders, a culprit revert runs the failing check alone, a timed-out revert keeps its culprit, a failing step and its last lines are named, every failing step is reported, and two timeouts raise the cause.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the shared smoke runs once at the batch gate: a merge trial leaves it out, the gate bisects a batch it newly fails, and a re-land's trial runs it (GY-4900)",
+      "run": "test ! -e tests/smoke-runs-at-batch-gate.test.ts || node --import tsx tests/helpers/run-tests.ts tests/smoke-runs-at-batch-gate.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

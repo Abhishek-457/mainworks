@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "an item's source refs reach its Builder session on a build machine under refs/mainworks/source/* with no network fetch, and one the repository lacks refuses before the claim (GY-5185)",
+  "run": "test ! -e tests/remote-session-receives-source-refs.test.ts || node --import tsx tests/helpers/run-tests.ts tests/remote-session-receives-source-refs.test.ts tests/dispatch-hands-source-refs-to-remote-session.test.ts",
+  "timeoutSeconds": 300
+}

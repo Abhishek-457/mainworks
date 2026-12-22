@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "an account whose launch or live probe answers OAuth session expired or Failed to authenticate stays ineligible until a later probe succeeds (GY-5072)",
+  "run": "test ! -e tests/oauth-expired-stays-ineligible.test.ts || node --import tsx tests/helpers/run-tests.ts tests/oauth-expired-stays-ineligible.test.ts",
+  "timeoutSeconds": 120
+}

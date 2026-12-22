@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a failed browser step whose web server printed proxy errors names its failing test and assertion, never the [WebServer] line (GY-5288)",
+  "run": "test ! -e tests/e2e-step-failing-line.test.ts || node --import tsx tests/helpers/run-tests.ts tests/e2e-step-failing-line.test.ts",
+  "timeoutSeconds": 600
+}

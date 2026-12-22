@@ -1,0 +1,16 @@
+{
+  "id": "v3-account-probe",
+  "title": "Refresh V3 worker and reviewer availability independently of the V2 server",
+  "description": "Run the installed account probe with an isolated login directory, a locked session and fixture usage readings. Check that holds and limits survive and private observations stay private.",
+  "target": "any",
+  "required": false,
+  "tags": ["deployment", "regression"],
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Read local eligibility without a control plane or paid request",
+      "run": "node --import tsx --test tests/v3-account-probe.test.ts",
+      "timeoutSeconds": 120
+    }
+  ]
+}

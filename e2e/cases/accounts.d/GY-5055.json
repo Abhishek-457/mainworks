@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a Builder whose shell never started marks its runtime broken on the host and relaunches elsewhere without a strike (GY-5055); its own words about bwrap hold nothing, only a failed tool or error does (GY-5189)",
+  "run": "test ! -e tests/shell-failure-marks-runtime-broken.test.ts || node --import tsx tests/helpers/run-tests.ts tests/shell-failure-marks-runtime-broken.test.ts",
+  "timeoutSeconds": 180
+}

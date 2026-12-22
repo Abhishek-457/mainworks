@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a login lent to a remote session never goes stale because a local session on the same account refreshed it, and an account with a live session outside the lease is lent to a remote host as the access token alone (GY-5114, GY-5485)",
+  "run": "test ! -e tests/login-lend-local-refresh.test.ts || node --import tsx tests/helpers/run-tests.ts tests/login-lend-local-refresh.test.ts",
+  "timeoutSeconds": 300
+}

@@ -1,0 +1,30 @@
+id = "mainworks"
+name = "Mainworks"
+version = "0.2.0"
+min_herdr_version = "0.7.1"
+description = "Claim work and inspect evidence-backed delivery gates from Herdr"
+platforms = ["macos", "linux"]
+
+[[actions]]
+id = "open"
+title = "Open Mainworks control plane"
+contexts = ["pane"]
+command = ["node", "integrations/herdr/open.mjs"]
+
+[[panes]]
+id = "ledger"
+title = "Mainworks"
+placement = "tab"
+command = ["node", "integrations/herdr/ledger.mjs"]
+
+[[actions]]
+id = "lead"
+title = "Open the Mainworks project Lead"
+contexts = ["pane"]
+command = ["node", "integrations/herdr/open.mjs", "lead"]
+
+[[panes]]
+id = "lead"
+title = "Mainworks Lead"
+placement = "tab"
+command = ["node", "integrations/herdr/lead.mjs"]

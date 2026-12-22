@@ -1,0 +1,31 @@
+/* Delivery: three independent facts, then the owner's compact disclosures. */
+.delivery-page { width: 100%; max-width: 1000px; margin-inline: auto; min-width: 0; }
+.delivery-facts { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 16px 0; }
+.delivery-facts > div { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.delivery-facts dt { font-size: 13px; }
+.delivery-facts dd { margin: 0; text-align: right; font-size: 16px; font-weight: 600; }
+.delivery-facts small { display: block; font-size: 12px; font-weight: 400; margin-top: 6px; }
+.delivery-branches { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 12px 0 16px; min-width: 0; }
+.delivery-branch-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.delivery-branch-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.delivery-branch-meta strong { font-size: 14px; }
+.delivery-branch-status { font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+.delivery-branch-status code { display: inline; margin: 0; padding: 0 4px; }
+.delivery-branch-problem { font-size: 12px; color: var(--blocked); overflow-wrap: anywhere; }
+.delivery-branch-link { font-size: 13px; overflow-wrap: anywhere; text-align: right; max-width: 100%; }
+.delivery-row { border-bottom: 1px solid var(--border); padding: 12px 0; min-width: 0; overflow-wrap: anywhere; }
+.delivery-row > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; min-height: 36px; }
+.delivery-row > summary::after { content: '›'; }
+.delivery-row[open] > summary::after { content: '⌄'; }
+.delivery-row > summary > span { margin-left: auto; font-size: 12px; }
+.delivery-row > summary > strong { font-size: 14px; }
+.delivery-case-output { margin: 4px 0 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.delivery-actions { margin-top: 12px; }
+@media (max-width: 600px) {
+  .delivery-facts { grid-template-columns: 1fr; gap: 6px; }
+  .delivery-facts > div { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; }
+  .delivery-facts dd { margin: 0; text-align: right; font-size: 16px; }
+  .delivery-facts small { font-size: 11px; margin-top: 2px; }
+  .delivery-branch-row { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .delivery-branch-link { text-align: left; }
+}

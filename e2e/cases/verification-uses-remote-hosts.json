@@ -1,0 +1,211 @@
+{
+  "id": "verification-uses-remote-hosts",
+  "title": "A worker verification's test shards run on ready hosts while a merge trial starts",
+  "description": "A worker's host-run test check over many tests runs shards on two ready hosts via mainworks-host-shim under a heavy-job cap of one, holding no local slot so a merge trial takes it at once; master status remoteShards shows all remote. Above its cores, the whole verification runs on a ready test machine. A script check beside a declared Postgres Compose service runs whole on a ready host (removing the project after), else here with the reason by the host's load line in status and Workers. host add YOU@HOST prepares a host over SSH once under any name; a second coordinator joins by host share; one host serves two installs with separate helpers; a shares file gives each install key a share of shard slots, containers and sessions, lending unused share out and yielding borrowed work to its owner. The loop updates a helper only for a missing verb when its digest matches; an older ready helper stays ready with an update hint in status. A host without Docker reads away naming its unit state; one whose Docker hangs reads Docker not answering. The warm image (keyed to main's commit and lockfile) is sent once its database starts, stays while named within the hour, reaches ready hosts first, starts the CLI in 0.6 CPU-seconds and rebuilds changed source. A leftover limit file shows in status and hostHeavyJobs=auto removes it. A host takes shards while busy cores plus placed shards stay under cores less two. Builders of every runtime and reviews go first to a ready, cool host with room; an older helper's host is skipped with a reason in status; a session that fails before writing starts here. A trial's e2e cases run on ready hosts with a local trial's network, test shards with none; beside a helper without run-e2e they run here and the host stays ready; host faults run here. A warm image send that moves no byte for two minutes is ended and benches its machine until its next use; a deploy restart does not wait on a send, and no ssh control master outlives a trial.",
+  "tags": [
+    "trial",
+    "verification"
+  ],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "See src/hosts.ts send identical SSH commands and placement skipping overloaded hosts (GY-4479)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/hosts-shrink.test.ts tests/placement-skips-overloaded-host.test.ts",
+      "timeoutSeconds": 120
+    },
+    {
+      "kind": "command",
+      "name": "Prepare one host fixture once from factory A, then run factory B's trial, builder placement, helper/signer update, host add and remove with no sudo (GY-4243)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/one-machine-every-factory-no-repeat-setup.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Add a fake host with one command that prepares it over SSH, add it again under another name and see one entry, let a second coordinator join it by share, and let a second Lead machine discover it and join via one signed helper request with no sudo",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/host-add-prepares-and-registers-in-one-command.test.ts tests/second-install-joins-a-host-without-root.test.ts tests/second-lead-machine-joins-cluster.test.ts tests/host-add-same-machine-other-name.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "Run a worker verification on two fake hosts and start a merge trial beside it",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/verification-uses-remote-hosts.test.ts",
+      "timeoutSeconds": 900
+    },
+    {
+      "kind": "command",
+      "name": "Run a worker verification on the ready test machine while this machine is above its cores, and here below them or with no free test machine (GY-5147)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/worker-verification-runs-on-test-machine.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "Run a 20-shard gate with one build machine ready: none on the Lead machine, longest first",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/gate-shards-stay-off-lead-machine.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "Run a Claude, Codex, OpenCode and Cursor builder on a fake host with its login in memory only, skip a host on an older helper while it stays ready, and run one here only when no host has room",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/every-worker-runtime-runs-on-a-host.test.ts tests/host-without-run-session-is-skipped-not-dropped.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "Run a code review and a product review on a fake host with room, the product review's head served there, and both here when it has none",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/reviews-run-on-a-build-machine.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "Fail builder preparation on a test machine, start the same attempt here, and pause host sessions for 30 minutes with the reason in status and Workers",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/session-prep-failure-falls-back.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Skip a test machine whose helper lacks run-session with its reason in status, and start here a builder session that fails before it writes anything",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/session-old-helper-skipped.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Place shards on hosts by free cores, show each host's shards in master status and raise one line while this machine is overloaded beside a half-free host",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/host-accepts-shards-by-free-cores.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Show a leftover limit file in master status while hosts are ready, and lift it with hostHeavyJobs=auto",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/lead-lifts-fixed-heavy-limit.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Run a script check and its Postgres service whole on a fake host, and on this machine when the host is away, with the reason in master status and on the Workers page",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/declared-check-runs-on-a-host.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "Run a script check on a fake host whose first heat probe is hot and second cool, and on this machine with both values when it stays hot, on a fake clock",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/check-runs-on-host-after-one-hot-sample.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Reach a check's Postgres service by its name on a fake host with no DNS resolver, as a remote shard has none",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/hot-sample-checkout-cause.test.ts",
+      "timeoutSeconds": 120
+    },
+    {
+      "kind": "command",
+      "name": "Run a declared check with a service image built locally on the coordinator (never pushed) and verify it is sent once and answers on the compute host",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/declared-check-runs-with-local-only-image.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "Read a fake host whose Docker unit is not enabled and one whose unit failed, and show the reason",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/host-probe-docker-unit.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Hang a fake host's Docker: its helper's calls time out, the probe reads it 'Docker not answering' in one status line, it takes no shard or builder until a probe answers, and no helper outlives its ssh session (GY-4884)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/hung-docker-host-skipped.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Prepare one fake host for two installs at different helper releases, probe each through its own helper, and name the older helper in one master status line",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/two-installs-share-a-host.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Update a fake host's older helper from the loop, send it shards, and refuse a helper with the wrong digest",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/host-shim-self-update.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Build the commit- and lockfile-keyed warm image as uid 1000, verify warm CLI startup under 0.6 CPU-seconds and head source rebuild on a remote host",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/warm-image-builds-as-trial-user.test.ts tests/warm-image-serves-the-head.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Discard a warm image whose test database fails to start, naming the failing command, and run the trial on the previous image",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/failed-warm-image-self-check-keeps-previous-image.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Run trial shards on a run-shard:2 helper and a run-shard:3 helper, mark a refusing helper away with its refusal, and link Postgres's libraries in the warm image",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/run-shard-version-negotiated.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Upload three base tips' warm images, then run a check on the first on every live helper version; two installs keep each other's images and an hour-old one is pruned",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/check-image-present-before-start-and-kept-while-in-use.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Run two install keys against one helper with a shares file, showing idle borrowing, owner share enforcement for shards, containers and builder sessions, and shipped shares files",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/host-shares-per-install.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Run a merge trial's own e2e cases on two fake test machines, its secret's and environment's cases here, a dropped host's case here once, here beside each live helper version, and with a local trial's network on a current helper",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/trial-e2e-cases-run-on-a-test-machine.test.ts tests/trial-e2e-on-each-installed-helper-version.test.ts tests/e2e-case-on-host-has-trial-network.test.ts",
+      "timeoutSeconds": 900
+    },
+    {
+      "kind": "command",
+      "name": "Run the daily catalog inside 45 minutes: this machine's cases in lanes dealt by the timing baseline, a test machine's in one shard per six free cores each in its own checkout, and each lane's run adopted after a restart",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/e2e-catalog-fits-bound.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Run three merge trials at once across two fake build machines and a one-slot Lead machine, showing where each runs in status, and fall back locally when no host is free",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/merge-trials-run-whole-on-build-machines.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "Move an install with a recorded build machine and helper signing key, verifying the target lists the machine, runs trials and Builders, accepts signed helper updates, keeps file modes (0600 for the key) and merges into an existing target machine directory (GY-4290)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/install-move-keeps-build-machines.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Confined Lead session adds a stand-in machine via tailnet fallback with no TTY, updates pre-GY-3879 and GY-3891+ helpers with no sudo while GY-3879..GY-3890 without AcceptEnv raises one host add ask, and owner asks are limited to passwords, money and credentials (GY-4302)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/owner-asks-only-for-passwords-money-credentials.test.ts tests/lead-adds-and-updates-hosts-without-owner.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "Trial containers on build machines and Lead carry no --memory cap (keeping cpus and pids limits), a 2 GiB trial step passes on a host fixture, high memory pressure holds new trials with a one-line status notice, and older helpers stay ready and report still memory-capped (GY-4348)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/trial-container-no-memory-cap.test.ts",
+      "timeoutSeconds": 120
+    },
+    {
+      "kind": "command",
+      "name": "Stall a warm image send on a fake test machine: it ends after two minutes without a byte, its host is benched so a later trial places shards elsewhere until its next use sends again, a deploy restart completes beside it, and no ssh control master outlives the run (GY-4839)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/stalled-image-send-is-bounded.test.ts tests/remote-shards-merged-paths.test.ts",
+      "timeoutSeconds": 120
+    },
+    {
+      "kind": "command",
+      "name": "Preparing a build machine persists its user slice's CPUWeight=20, probes and repairs it, and reports one status line while older helpers keep working (GY-4816)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/build-machine-slice-yields-cpu.test.ts",
+      "timeoutSeconds": 480
+    }
+  ]
+}

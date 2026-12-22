@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "goal": "Reference task board: seeded users search and edit tasks on desktop and mobile",
+  "plan": [
+    {"title": "Search and edit tasks on the board", "criteria": "board.py serves a task board for the seeded users alice, carol and bob. Everyone signed in can search task titles. Editors change only their own tasks. bob is a viewer and gets HTTP 403 with no change. The page works on desktop and mobile.", "priority": 1, "feature": 0, "needs": []},
+    {"title": "Write the task board guide", "criteria": "HELP.md explains how to search and who may edit a task.", "priority": 1, "feature": 0, "needs": []}
+  ]
+}
+

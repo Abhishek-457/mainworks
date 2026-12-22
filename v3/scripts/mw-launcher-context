@@ -1,0 +1,321 @@
+#!/usr/bin/python3
+"""Shared trusted-launcher helper: keep the model context under a fixed bound.
+
+Local launcher copies (for example the OpenSDR launcher) abort on
+require(len(json.dumps(context)) <= 550000) once individually permitted file
+reads accumulate past that bound, even though no single read was too large.
+This module is the shared, tested implementation every installation launcher
+can reuse instead of an installation-specific partial mitigation.
+
+The rule is simple and auditable:
+
+- Mandatory context (task, criteria, candidate revision, prior feedback, diff,
+  test evidence) and the model notices must fit the bound on their own. If
+  they cannot, the launch fails clearly before any model call. Nothing is
+  silently truncated and no approval is fabricated.
+- File reads are kept whole and in order. When the serialized context,
+  including the notices, would exceed the bound, the oldest read is dropped
+  from the session state and an explicit notice records the eviction. The
+  eviction is permanent: calling payload() again never re-evicts the same
+  read or duplicates its notice. Recent whole reads survive, and a deliberate
+  reread of a path supersedes the earlier copy.
+- Trimming is bounded per payload build. If the bound still cannot be met
+  within the cycle bound, the launch fails clearly instead of looping, and
+  the reads removed so far stay removed with their notices.
+- Every model call receives the notices and is checked against the bound
+  with an explicit check (not an assert, so -O cannot disable it), even when
+  nothing was trimmed. When the bound would evict the newest source read,
+  optional metadata (replacement notes, the recent path history) and even
+  notices are shed from the payload first, with the shed counts kept for
+  audit; the mandatory assignment and the newest source never yield to them.
+- A count-only audit (context.audit() / session.audit()) reports reads,
+  evictions, notes, notices and shed counts as plain numbers, never file or
+  note contents.
+- Optional builder read-reply metadata stays bounded: a read reply may carry
+  a short replacement note (one line, truncated, only the newest few kept,
+  recorded on any read that supplies one) and the payload includes a short
+  deduplicated recent path history with paths only. Empty optional keys are
+  never serialized, and shed counters only count entries actually omitted
+  from a delivered payload, once each.
+- Approval is never produced or coerced here. The model's answer counts as
+  approving only when the session role is "reviewer", the answer carries the
+  exact boolean True for `approved`, the answer's `revision` exactly matches
+  the mandatory candidate revision (a required non-empty string), and every
+  retained gate (path, isolation, review, cost, proof and any installation
+  equivalent) passed. A builder session can never return approved: True, no
+  matter what the model answers. Any truthy non-boolean, or any approval with
+  a failed gate or a mismatched revision, is not an approval. A session that
+  exhausts its model-call budget ends without approval.
+
+Run python3 tests/mw-launcher-context.py from v3/ for the checks. The tests
+use disposable fixtures and fake models only; nothing here touches a live
+installation or a downstream application.
+"""
+import json
+
+LIMIT = 550000
+MAX_TRIM_CYCLES = 16
+MAX_MODEL_CALLS = 24
+NOTICE = "[launcher notice]"
+ROLES = ("builder", "reviewer")
+# Keys reserved for the helper's own payload fields; a caller-supplied
+# mandatory key with one of these names would be silently clobbered.
+RESERVED_KEYS = ("notices", "file_reads", "replacement_notes", "recent_paths")
+# Optional metadata bounds: a replacement note is one bounded line per read
+# reply that supplies one, only the newest few are kept, and the recent path
+# history is a short deduplicated list of paths with no file contents.
+MAX_NOTE_CHARACTERS = 200
+MAX_REPLACEMENT_NOTES = 8
+MAX_RECENT_PATHS = 16
+# Every retained launch check must be present and passed before any model call.
+REQUIRED_GATES = ("path", "isolation", "review", "cost", "proof")
+
+
+class ContextTooLarge(Exception):
+    """The context cannot meet the serialized bound; the launch must stop."""
+
+
+class BudgetExhausted(Exception):
+    """The model-call budget ran out without approval."""
+
+
+def serialized_length(context):
+    """The exact number the launchers' require() checks."""
+    return len(json.dumps(context))
+
+
+class LauncherContext:
+    """Ordered mandatory context, file reads and notices under one bound."""
+
+    def __init__(self, mandatory, limit=LIMIT, max_trim_cycles=MAX_TRIM_CYCLES):
+        if limit < 1:
+            raise ValueError("the context bound must be positive")
+        if max_trim_cycles < 1:
+            raise ValueError("the trim cycle bound must be positive")
+        collisions = sorted(name for name in RESERVED_KEYS if name in mandatory)
+        if collisions:
+            raise ValueError(
+                "mandatory context collides with reserved payload keys: "
+                + ", ".join(collisions)
+                + "; rename the field so the helper's notices and file_reads are never clobbered"
+            )
+        self.mandatory = dict(mandatory)
+        self.limit = limit
+        self.max_trim_cycles = max_trim_cycles
+        self.reads = []  # Oldest first: {"path", "content", "characters"}.
+        self.notices = []
+        # Newest last: bounded caller-supplied notes from read replies.
+        self.replacement_notes = []
+        # Newest last: deduplicated paths the builder read, kept even after
+        # the read itself is evicted, so the trail stays auditable without
+        # carrying any private file contents.
+        self.path_history = []
+        self.paths_seen = set()
+        self.evictions = 0
+        # How many entries were omitted from a delivered payload to protect
+        # the newest source; they stay in the session state and each entry is
+        # counted once, so repeated payload() calls never inflate the counts.
+        self.shed = {"notices": 0, "replacement_notes": 0, "recent_paths": 0}
+        self._shed_counted = {"notices": set(), "replacement_notes": set(), "recent_paths": set()}
+
+    def add_read(self, path, content, note=None):
+        """Record one whole file read. A deliberate reread supersedes the older copy.
+
+        An optional `note` from the builder's read reply preserves the latest
+        findings about the path. It is recorded on any read that supplies a
+        non-blank note — a first read, a reread, or a reread after the path
+        was evicted — collapsed to one line and truncated to
+        MAX_NOTE_CHARACTERS characters; only the newest MAX_REPLACEMENT_NOTES
+        notes survive, so repeated reads cannot grow the context unbounded.
+        """
+        if note is not None:
+            trimmed = " ".join(str(note).split())
+            if trimmed:
+                if len(trimmed) > MAX_NOTE_CHARACTERS:
+                    trimmed = trimmed[:MAX_NOTE_CHARACTERS]
+                self.replacement_notes.append(f"{path} read: {trimmed}")
+                del self.replacement_notes[:-MAX_REPLACEMENT_NOTES]
+        self.reads = [read for read in self.reads if read["path"] != path]
+        self.reads.append({"path": path, "content": content, "characters": len(content)})
+        self.paths_seen.add(path)
+        if path in self.path_history:
+            self.path_history.remove(path)
+        self.path_history.append(path)
+        del self.path_history[:-MAX_RECENT_PATHS]
+
+    def audit(self):
+        """Count-only audit data: no file contents, notes or paths, ever."""
+        return {
+            "reads": len(self.reads),
+            "read_characters": sum(read["characters"] for read in self.reads),
+            "distinct_paths_read": len(self.paths_seen),
+            "evictions": self.evictions,
+            "notices": len(self.notices),
+            "replacement_notes": len(self.replacement_notes),
+            "recent_paths": len(self.path_history),
+            "shed_notices": self.shed["notices"],
+            "shed_replacement_notes": self.shed["replacement_notes"],
+            "shed_recent_paths": self.shed["recent_paths"],
+            "serialized_limit": self.limit,
+        }
+
+    def payload(self):
+        """The context for the next model call, trimmed under the bound with notices.
+
+        Evictions mutate the session state in place: the dropped read leaves
+        self.reads permanently and its notice is recorded exactly once, so
+        repeated calls are idempotent and never re-evict or duplicate notices.
+        The untrimmable pre-check below excludes the optional "notices" key:
+        the trimming loop sheds notices (and other optional metadata) to
+        retain mandatory context and newest source, so a payload that must
+        shed them must not be rejected before the loop can do so, and a
+        second payload() call after such a shed stays idempotent.
+        """
+        empty = {**self.mandatory, "file_reads": {}}
+        if serialized_length(empty) > self.limit:
+            raise ContextTooLarge(
+                f"mandatory context is untrimmable: {serialized_length(empty)} serialized characters "
+                f"exceed the {self.limit} bound even with every file read dropped; the launch must stop"
+            )
+        cycles = 0
+        omitted = set()  # Optional metadata shed for this payload build only.
+        while True:
+            # Order: mandatory assignment first, then the newest source,
+            # then optional metadata (notices, replacement notes, path trail).
+            # Empty optional keys are never serialized: they would add bound
+            # overhead without carrying anything.
+            payload = {**self.mandatory,
+                       "file_reads": {read["path"]: read["content"] for read in self.reads}}
+            # Newest source ahead of optional metadata; notices keep their
+            # original always-present contract unless they must be shed.
+            if "notices" not in omitted:
+                payload["notices"] = list(self.notices)
+            if self.replacement_notes and "replacement_notes" not in omitted:
+                payload["replacement_notes"] = list(self.replacement_notes)
+            if self.path_history and "recent_paths" not in omitted:
+                payload["recent_paths"] = list(self.path_history)
+            if serialized_length(payload) <= self.limit:
+                # Count shed entries now that they are truly omitted from the
+                # delivered payload; each entry is counted only once, so
+                # repeated idempotent calls never inflate the audit counts.
+                for key, entries in (("notices", self.notices),
+                                     ("replacement_notes", self.replacement_notes),
+                                     ("recent_paths", self.path_history)):
+                    if key in omitted:
+                        for entry in entries:
+                            if entry not in self._shed_counted[key]:
+                                self._shed_counted[key].add(entry)
+                                self.shed[key] += 1
+                return payload
+            # Shed optional metadata before touching any read: notices,
+            # replacement notes and the path trail never displace source.
+            if self.replacement_notes and "replacement_notes" not in omitted:
+                omitted.add("replacement_notes")
+                continue
+            if self.path_history and "recent_paths" not in omitted:
+                omitted.add("recent_paths")
+                continue
+            if "notices" not in omitted:
+                omitted.add("notices")
+                continue
+            if not self.reads:
+                raise ContextTooLarge(
+                    f"mandatory context is untrimmable: {serialized_length(payload)} serialized characters exceed the "
+                    f"{self.limit} bound with every file read already dropped; the launch must stop"
+                )
+            if cycles >= self.max_trim_cycles:
+                raise ContextTooLarge(
+                    f"trim cycle bound reached: {serialized_length(payload)} serialized characters still exceed the "
+                    f"{self.limit} bound after {cycles} evictions; the launch must stop"
+                )
+            dropped = self.reads.pop(0)  # Permanent eviction from session state.
+            omitted.clear()  # Optional metadata returns once a read made room.
+            self.evictions += 1
+            self.notices.append(
+                f"{NOTICE} dropped the oldest file read {dropped['path']} "
+                f"({dropped['characters']} characters) to fit the {self.limit}-character model context bound."
+            )
+            cycles += 1
+
+
+class LaunchSession:
+    """Bounded model calls for one builder or reviewer assignment.
+
+    gates maps every retained launch check (path, isolation, review, cost,
+    proof and any installation equivalent) to a strict boolean. Every required
+    gate and every gate the caller supplied must be present with exactly True,
+    otherwise the session refuses to launch any model call. The model's answer
+    may approve only in a reviewer session when it carries the exact boolean
+    True and the gates passed; a builder session never returns approved: True
+    regardless of its answer. This helper never coerces a truthy value into an
+    approval and never sets an approval of its own. A session that exhausts
+    its model-call budget ends without approval.
+    """
+
+    def __init__(self, context, model, role, gates, max_model_calls=MAX_MODEL_CALLS):
+        if role not in ROLES:
+            raise ValueError(f"role must be one of {ROLES}")
+        if max_model_calls < 1:
+            raise ValueError("the model-call bound must be at least 1")
+        if not isinstance(gates, dict):
+            raise ValueError("gates must be a dict of check names to strict booleans")
+        self.context = context
+        self.model = model
+        self.role = role
+        self.gates = dict(gates)
+        self.max_model_calls = max_model_calls
+        self.calls = 0
+        self.answers = []
+        self.notices = list(context.notices)
+
+    def gates_passed(self):
+        """True only when every required and caller-supplied gate is exactly True."""
+        names = set(REQUIRED_GATES) | set(self.gates)
+        return all(self.gates.get(name) is True for name in names)
+
+    def _approves(self, answer):
+        """The strict verdict rule: reviewer role, exact boolean True, exact revision."""
+        if self.role != "reviewer":
+            return False
+        if not isinstance(answer, dict) or answer.get("approved") is not True:
+            return False
+        revision = self.context.mandatory.get("revision")
+        if not isinstance(revision, str) or not revision:
+            return False
+        return answer.get("revision") == revision
+
+    def run(self):
+        """Drive bounded model calls. Return the final outcome without fabricating approval."""
+        names = set(REQUIRED_GATES) | set(self.gates)
+        failed = sorted(name for name in names if self.gates.get(name) is not True)
+        if failed:
+            return {"role": self.role, "approved": False,
+                    "status": "gates failed: " + ", ".join(failed), "calls": self.calls}
+        while self.calls < self.max_model_calls:
+            payload = self.context.payload()  # Raises ContextTooLarge before any call.
+            serialized = serialized_length(payload)
+            if serialized > self.context.limit:
+                raise ContextTooLarge(
+                    f"the serialized bound does not hold: {serialized} characters exceed the "
+                    f"{self.context.limit} bound; the launch must stop"
+                )
+            answer = self.model(payload)
+            self.calls += 1
+            self.answers.append(answer)
+            self.notices = list(self.context.notices)
+            if isinstance(answer, dict) and answer.get("done") is True:
+                # Reviewer independence: only a reviewer session can ever
+                # carry an approval, and only with the exact candidate
+                # revision; a builder's answer never approves.
+                approved = self._approves(answer)
+                return {"role": self.role, "approved": approved, "status": "model finished",
+                        "calls": self.calls}
+        raise BudgetExhausted(
+            f"{self.role} session ended after {self.max_model_calls} model calls without approval; "
+            "nothing was approved and the item returns to the queue"
+        )
+
+    def audit(self):
+        """Count-only audit for the session: numbers only, never private contents."""
+        return {"role": self.role, "calls": self.calls, "answers": len(self.answers),
+                "max_model_calls": self.max_model_calls, **self.context.audit()}

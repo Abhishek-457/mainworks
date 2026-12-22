@@ -1,0 +1,73 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { temporaryDirectory } from './helpers/temp-dirs.js';
+import { gitRepo } from './helpers/git-repo.js';
+import { workFixture } from './helpers/work-fixture.js';
+import { patchEnv } from './helpers/env.js';
+import { deriveNotMoving } from '../src/daemon/stall-alarm.js';
+import { emptyDaemonState } from '../src/daemon/state.js';
+import { runCycle } from '../src/daemon/cycle.js';
+import { loopConfig, loopEffects } from './helpers/loop-fixture.js';
+import { requestHeavyDrain, resumeHeavyDrain, slotsDirectoryVariable } from '../src/master/verification-slots.js';
+import { masterStatusReport } from '../src/cli/master-status.js';
+import { isHerdrCommand } from '../src/master/herdr.js';
+
+test('integration:not-moving-quiet-while-drained', async t => {
+  const root = await temporaryDirectory('not-moving-drain');
+  const slots = join(root, 'slots');
+  patchEnv({ [slotsDirectoryVariable]: slots }, t);
+  await gitRepo({ root });
+  const min = 60_000;
+  let clock = Date.now();
+  const stale = new Date(clock - 45 * min).toISOString();
+  const work = [
+    workFixture({ key: 'GY-2', stage: 'build', stageEnteredAt: stale }),
+    workFixture({ key: 'GY-3', stage: 'build', stageEnteredAt: stale, lease: { owner: 'builder', epoch: 1, expiresAt: new Date(clock + 120 * min).toISOString() } }),
+  ];
+  let cap = 0;
+  const config = loopConfig({ url: 'https://example.test', credentialFile: join(root, 'token'), cliPath: '/bin/mainworks', hostId: 'host', masterAgentName: 'master', run: { masterHeartbeatMinutes: 240 }, githubAppId: undefined });
+  const state = emptyDaemonState(config);
+  const wakes: string[] = [];
+  const effects = loopEffects({
+    snapshot: async () => ({ work, now: new Date(clock).toISOString(), workerVerifications: [{ key: 'GY-3', host: 'host', state: 'queued' }] }),
+    flow: async () => ({ notMoving: deriveNotMoving(work, clock).notMoving }),
+    registry: async () => ({ runtimes: [], accounts: [], sessions: [], roles: [{ name: 'worker', accounts: [], concurrency: cap }] }) as any,
+    herdr: () => ({ agents: [{ name: 'master', pane_id: 'pM', agent_status: 'idle' }], available: true }),
+    masterSession: { wake: async (_target, text) => { wakes.push(text); }, launch: async () => ({ agentName: 'master', pane: 'pM', runtime: 'codex', account: 'a', session: 's' }) },
+  });
+  requestHeavyDrain(slots, 'Lead quiet window', 'lead');
+  await runCycle(config, state, effects, () => clock);
+  assert.deepEqual(wakes, [], 'paused checks and builder launches send no alarm past the delay');
+  const report = await masterStatusReport(root, config, async path => path.startsWith('work-snapshot') ? { work, now: new Date(clock).toISOString() } : path === 'not-moving' ? deriveNotMoving(work, clock) : path.startsWith('agent-registry') ? { runtimes: [], accounts: [], roles: [{ role: 'worker', accounts: [], concurrency: cap }] } : { messages: [] }, async command => isHerdrCommand(command) ? JSON.stringify({ agents: [] }) : `${'c'.repeat(40)}\n`);
+  assert.equal((report as any).heavyDrain.reason, 'Lead quiet window');
+  assert.equal((report as any).workers, '0/0');
+  resumeHeavyDrain(slots);
+  await runCycle(config, state, effects, () => clock);
+  assert.equal(wakes.length, 1);
+  assert.match(wakes[0]!, /GY-3/, 'queued checks alarm again after resume');
+  assert.doesNotMatch(wakes[0]!, /GY-2/);
+  cap = 1;
+  await runCycle(config, state, effects, () => clock);
+  assert.equal(wakes.length, 2);
+  assert.match(wakes[1]!, /GY-2/);
+  clock += 60 * min;
+  await runCycle(config, state, effects, () => clock);
+  assert.equal(wakes.length, 3, 'still-stuck items repeat after the usual hour');
+  assert.match(wakes[2]!, /GY-3/);
+  assert.match(wakes[2]!, /GY-2/);
+  requestHeavyDrain(slots, 'Another quiet window', 'lead');
+  cap = 0;
+  work.push(
+    workFixture({ key: 'GY-4', stage: 'review', stageEnteredAt: stale }),
+    workFixture({ key: 'GY-5', stage: 'build', stageEnteredAt: stale, lease: { owner: 'builder', epoch: 1, expiresAt: new Date(clock + 120 * min).toISOString() } }),
+    workFixture({ key: 'GY-6', stage: 'ready', stageEnteredAt: stale }),
+    workFixture({ key: 'GY-7', stage: 'test', stageEnteredAt: stale }),
+  );
+  await runCycle(config, state, effects, () => clock);
+  assert.equal(wakes.length, 4);
+  assert.match(wakes[3]!, /GY-4/, 'a drain does not hide a stalled review');
+  assert.match(wakes[3]!, /GY-5/, 'a zero launch cap does not hide an existing builder');
+  assert.match(wakes[3]!, /GY-7/, 'a drain does not hide a head waiting to land: landing takes no heavy slot');
+  assert.doesNotMatch(wakes[3]!, /GY-[236] /, 'only intentionally paused work stays quiet');
+});

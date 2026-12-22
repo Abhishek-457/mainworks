@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "planner e2e worlds share setup and retain empty-board, low-water, delivered, rejected and off-switch assertions (GY-4687)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/planner-drafts-on-empty-board-e2e.test.ts tests/planner-low-water-e2e.test.ts tests/planner-sees-delivered-e2e.test.ts tests/planner-sees-rejected-e2e.test.ts tests/planner-switch-e2e.test.ts",
+  "timeoutSeconds": 120
+}

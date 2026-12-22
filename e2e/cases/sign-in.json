@@ -1,0 +1,16 @@
+{
+  "id": "sign-in",
+  "title": "An operator signs in to the dashboard with an access token",
+  "description": "The dashboard the target serves accepts the token on its sign-in page, verifies it with the control plane, and renders the primary navigation and the Work view. GY-5173: a signed-in viewer opening Settings, Settings › More's SRE switch, the Lead page, the Releases page and the Map at 1280 and 390 px, as the goal review captures them, gets past 'Verifying connection…' and sees each page on a real control plane holding a few hundred items whose API reads answer 1.5 s late, as the live install's do.",
+  "tags": ["dashboard", "smoke"],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    { "kind": "browser", "action": "open", "path": "/?sign-in#work" },
+    { "kind": "browser", "action": "fill", "label": "Access token", "value": "{{token}}" },
+    { "kind": "browser", "action": "click", "role": "button", "text": "Open control plane", "exact": false },
+    { "kind": "browser", "action": "expectText", "role": "navigation", "text": "Main" },
+    { "kind": "browser", "action": "expectText", "role": "heading", "text": "Work" },
+    { "kind": "command", "name": "the goal review's capture of Settings, the SRE switch, the Lead page, Releases and the Map is past sign-in at 1280 and 390 px", "run": "node --import tsx tests/helpers/run-tests.ts tests/goal-review-signs-in.test.ts", "timeoutSeconds": 600 }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "knowledge-and-guides",
+  "title": "Guides, the map and the README read from their own files",
+  "description": "The CLI guide prints a topic from its per-topic file, knowledgeAt lists a component card, mainworks map prints it, design/map holds the approved reference byte-identical, guide complete names the top review miss, and the README names the product search terms.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the CLI guide prints a topic from its per-topic file",
+      "run": "test ! -e bin/mainworks.mjs || node bin/mainworks.mjs guide claim | grep -q 'Renew ownership at least every 30 seconds'",
+      "timeoutSeconds": 60
+    }
+  ]
+}

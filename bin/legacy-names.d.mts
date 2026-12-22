@@ -1,0 +1,18 @@
+export const legacyName: string;
+export const legacyPrefix: string;
+export function installedSetting(name: string, env: Record<string, string | undefined>): string | undefined;
+export const installedMasterUnit: RegExp;
+export const installedUnitPrefix: RegExp;
+export const oldLoopUnit: string;
+export const oldExecutorUnit: string;
+export const oldTrialImage: string;
+export const oldRepositoryConfigName: string;
+export function installedDatabaseIdentity(url?: string): { user: string; database: string };
+export const legacyDatabaseIdentity: { user: string; database: string };
+export function installedComposeNames(text: string, installId: string): { project: string; volume: string; user: string; database: string };
+export function prepareForwardHandover(root: string): Promise<boolean>;
+export function migrateBrowserStorage(storage: Storage): void;
+export const migrateSchemaNamesSql: string;
+export function readPreviousSchema(db: { query(sql: string): Promise<{ rows: any[] }> }): Promise<{ version: unknown; release: string | null; digest: string | null } | null>;
+export const backupFormat: string;
+export const backupVersionField: string;

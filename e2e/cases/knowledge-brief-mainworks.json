@@ -1,0 +1,19 @@
+{
+  "id": "knowledge-brief-mainworks",
+  "title": "Loop passes with a registered investigator give src/master a brief with real evidence and the Map shows it",
+  "description": "On this repository's origin/main with a registered investigator account: the loop's architecture pass extracts the revision and files component brief asks (<=3 per pass), the host pump answers them on the revision's exported tree, knowledgeAt gives src/master a purpose that is not the deterministic text with evidence paths that all exist at its revision, and a real browser on Map shows it at 1280 and 390 px with no sideways scroll.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "loop passes with a registered investigator brief src/master with real evidence and the Map shows it",
+      "run": "npm run test:browser -- browser-tests/knowledge-brief-mainworks.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

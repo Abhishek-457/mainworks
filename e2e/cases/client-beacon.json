@@ -1,0 +1,11 @@
+{
+  "id": "client-beacon",
+  "title": "The dashboard reports its own crashes, failed reads and stuck loading lines once each, and Overview shows each once",
+  "description": "A real browser holds the built dashboard open against a real control plane on a temporary Postgres. The Overview's goal detail asks for a read that never answers: nothing is reported before 10 s, then the page posts one stuck_loading fault for its route with the version it runs. A script error on the page posts one error fault. More errors and the line still stuck post nothing more in that session. The control plane lists each fault once and Overview's Caretaker list shows each once.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "a read that never answers, a script error, repeats and Overview's list", "run": "npm run test:browser -- browser-tests/client-beacon.spec.ts", "timeoutSeconds": 300 }
+  ]
+}

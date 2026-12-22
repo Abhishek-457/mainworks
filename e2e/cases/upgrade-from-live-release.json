@@ -1,0 +1,14 @@
+{
+  "id": "upgrade-from-live-release",
+  "title": "An install on the live release upgrades to the candidate tip with its own CLI and serves it",
+  "description": "The release check upgrades a scratch install from the live release to the candidate tip before it trusts the tip. The install is real: Mainworks's publisher clones the first CLI release under the install directory, the old release's own install --apply creates the install's Postgres cluster and serves on it, and the old release's own mainworks upgrade then backs up the database, moves the CLI checkout, reinstalls, redeploys, restarts the loop, refreshes the generated files and checks /healthz. The case passes only when every step passes, the new server has migrated the database to the tip's generation with the work written before the upgrade still there, and the new CLI's status call answers for the install from the tip with the server on the CLI's commit. An upgrade that would break real installs fails here on its own tip and blames the change that caused it: run to a tip without the GY-5612 handover fix, it stops at redeploy naming MODULE_NOT_FOUND. The upgrade's own build and smoke checks are skipped, because this check is that verification. npm, Docker, GitHub (gh and ssh) and systemctl are stand-ins, as a trial has no registry, daemon, GitHub or supervisor. UPGRADE_FROM names another release to start from; UPGRADE_TO names another tip.",
+  "tags": ["deployment", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Upgrade a scratch install from the live release to this checkout's tip with the old release's own CLI, and read the tip back through the install's launcher",
+    "run": "node --import tsx tests/helpers/run-tests.ts --file-timeout=590000 tests/upgrade-from-live-release.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

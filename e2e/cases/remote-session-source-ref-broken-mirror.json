@@ -1,0 +1,14 @@
+{
+  "id": "remote-session-source-ref-broken-mirror",
+  "title": "A remote Builder session receives the item's source-ref commits even when the host's mirror is missing or broken",
+  "description": "An item stored in a real temporary Postgres names a source ref the coordinator holds only under refs/remotes/. Its session, started by the real mainworks host session command on a stub compute host (the real mainworks-host-shim) whose install mirror is an empty directory, then a half-written one, and which has no network, starts on the host: the host makes the mirror a valid repository again, and the source commit rides the one bundle the session is handed beside the item's earlier attempt, so the worktree holds it. When that bundle step fails, the session starts on this machine and the host carries one fault naming the ref.",
+  "tags": ["hosts", "sessions"],
+  "target": "any",
+  "required": true,
+  "steps": [{
+    "kind": "command",
+    "name": "Start a session with a source ref on a host with a broken mirror, then with the bundle step failing",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/remote-session-source-ref-broken-mirror.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

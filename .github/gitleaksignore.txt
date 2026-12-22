@@ -1,0 +1,26 @@
+# Known false positives for the secrets scan (gitleaks fingerprints: commit:file:rule:line).
+# Only fake credentials in test fixtures belong here, never a real secret and never a src/ or config path.
+# GY-409: fake API key in the connect-an-account test fixture.
+31d6c0f2b6e173b2dfaaaf7ad473ceebe665de2a:tests/connect-account.test.ts:generic-api-key:25
+# GY-1186: a truncated fake PEM header in the interrupted-seal-key test fixture (now generated at runtime).
+6f6c98c44a7e39120578367fe641beab8cb8acf4:tests/human-decisions-ui.test.ts:private-key:215
+# GY-1352: a fake reviewer-App PEM in the revert-approver test fixture (now generated at runtime).
+0883df82456408d4121e5b185c5c67f5a01bbced:tests/doctor-setup-from-zero.test.ts:private-key:185
+# GY-1461: fake Confirm-access session values in the sudo-form-capture test fixture (now generated at runtime).
+1c06e084a7b69410fa308f638215811fcc22833b:tests/sudo-form-capture.test.ts:generic-api-key:32
+# GY-1551: a fake OpenSSH private-key armor in the deploy-key test fixture (now assembled at runtime).
+a680d97226f082e44d60e0edb0a7823f02c36392:tests/deploy-key.test.ts:private-key:14
+# GY-1661: a fake provider key in the payload-redaction test fixture (now generated at runtime).
+d7ebe4ca959b3d1f3c4f43b10029c62cafa22774:tests/pi-payload-validation-detail.test.ts:generic-api-key:49
+00a546f818e4a8b21d74d7e74c5522c310089c81:tests/pi-payload-validation-detail.test.ts:generic-api-key:50
+# GY-4120: a fake GitHub token in the contained-step-repro test fixture (now generated at runtime).
+10c5d5ab7e3e24c249bf5d87c97945d1228db891:tests/contained-step-repro.test.ts:generic-api-key:120
+# GY-4222: gitleaks false positives on CLI `--owner-said=...` arguments following `.work.key` in the owner-said-relay-every-lead test.
+86635a15c296a5b1a4ae4b00dae3b8dff6d1add8:tests/owner-said-relay-every-lead.test.ts:generic-api-key:99
+86635a15c296a5b1a4ae4b00dae3b8dff6d1add8:tests/owner-said-relay-every-lead.test.ts:generic-api-key:105
+# GY-4290: a fake OpenSSH private-key armor in the install-move-keeps-build-machines test fixture (replaced with a non-PEM fixture).
+e7005bef687d0c520bf3cd3c4d5034290b65149d:tests/install-move-keeps-build-machines.test.ts:private-key:278
+# GY-5806: a fake api_key written to a stand-in claude's stderr by the onboarding Builder test fixture, to prove masking.
+# The follow-up commit moved the line from 56 to 57; both commits are already in main's history, so only their fingerprints clear them.
+0073308a20eb8193c2315fda08f40c787ac1fc4c:tests/onboarding-first-merge-pinned.test.ts:generic-api-key:57
+2efa4345270bb54084158e5e521b193ba53fd8eb:tests/onboarding-first-merge-pinned.test.ts:generic-api-key:56

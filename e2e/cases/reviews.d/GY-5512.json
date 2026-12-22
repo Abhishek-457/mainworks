@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a product review launch still building and capturing its head holds no dispatch tick, so other reviews launch on time and the launch stays live (GY-5512)",
+  "run": "test ! -e tests/product-launch-holds-no-tick.test.ts || node --import tsx tests/helpers/run-tests.ts tests/product-launch-holds-no-tick.test.ts",
+  "timeoutSeconds": 300
+}

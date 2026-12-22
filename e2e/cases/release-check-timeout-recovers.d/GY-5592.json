@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a release check that times out after its batch run or re-run finished keeps them on the record: the next check on the same tip starts at its first unfinished step and names what it reused (GY-5592)",
+  "run": "test ! -e tests/gate-resumes-finished-steps.test.ts || node --import tsx tests/helpers/run-tests.ts tests/gate-resumes-finished-steps.test.ts",
+  "timeoutSeconds": 300
+}

@@ -1,0 +1,58 @@
+# Durable Mainworks master coordinator.
+#
+# Install as a systemd *user* unit on the coordinator machine or OS identity:
+#   mkdir -p ~/.config/systemd/user
+#   cp examples/master/mainworks-master.service ~/.config/systemd/user/
+#   # edit WorkingDirectory and ExecStart to your checkout and CLI path
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now mainworks-master
+#   journalctl --user -u mainworks-master -f
+#
+# The loop authenticates with the coordinator credential stored by `master init` outside the
+# repository. Do not add a worker, producer, or operator credential here: the coordinator must not
+# be able to claim work, publish evidence, or revise requirements.
+[Unit]
+Description=Mainworks master coordination loop
+After=network-online.target
+Wants=network-online.target
+# Never give up restarting it. Under the default start limit a loop that crashed five times inside
+# ten seconds would be left dead, and a dead coordinator makes no decision at all until a person
+# notices — exactly what this unit exists to prevent.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/code/mainworks
+ExecStart=/usr/bin/node %h/code/mainworks/bin/mainworks.mjs master run
+# The loop persists its cursor before and after every action, so a restart resumes rather than
+# repeating. Give it time to finish the action in flight before SIGKILL.
+Restart=always
+RestartSec=10
+# A hung cycle leaves the process alive and the pipeline silent, which no Restart= setting notices.
+# The loop sends a keep-alive after every cycle that ends with nothing left running, failed ones
+# included, so systemd restarts it only when a cycle stops settling. The window must stay longer than two cycle intervals
+# (run.intervalSeconds, 20 by default) or a healthy loop would be restarted mid-cycle; the loop
+# records that mismatch by name in `master status` instead of obeying it.
+WatchdogSec=180
+NotifyAccess=all
+# A stop completes in seconds: nothing the loop starts in this unit's cgroup ignores SIGTERM. Its
+# scratch runs (triage, diagnosis) record their exit on the stop signal and end with the unit, and
+# the watchdog that bounds each one ends on it too (GY-1432). Reaching this timeout — the journal's
+# "State 'final-sigterm' timed out" — means a process in the unit ignored the stop; read which one
+# from the "Killing process" line that follows.
+TimeoutStopSec=120
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=yes
+# GY-5882: the watchdog's signal is SIGABRT and the loop runs in this checkout, so every hung cycle
+# restarted left a core the size of the loop's memory here. The journal keeps the diagnosis; no core is written.
+LimitCORE=0
+# No PrivateTmp: producer sessions run in Herdr, outside this unit, and create their detached proof
+# worktrees under the shared /tmp. A private /tmp would hide every one of them from the loop, which
+# reads the repository's worktree inventory on each cycle. (The loop also survives a worktree whose
+# path is missing or hidden, but it must see the ones it reports on.)
+PrivateTmp=no
+
+[Install]
+WantedBy=default.target

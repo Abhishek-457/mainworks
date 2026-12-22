@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a case whose probe already failed on the verified commit is known red at once: not re-run on the tip, not probed again, not bisected (GY-5592)",
+  "run": "test ! -e tests/gate-known-red-skips-rerun.test.ts || node --import tsx tests/helpers/run-tests.ts tests/gate-known-red-skips-rerun.test.ts",
+  "timeoutSeconds": 300
+}

@@ -1,0 +1,16 @@
+{
+  "id": "agents-account-details-clean",
+  "title": "Settings -> Agents renders a scannable 6-column table with Unpinned badges and expandable diagnostics",
+  "description": "At 1280px and 390px, Settings -> Agents renders one aligned table (Account, Model, Status, Quota, Roles, Actions) with right-aligned Edit/Re-login/Details actions, no mid-word hostname wraps, compact Unpinned badges instead of the 28-word boilerplate warning, no triple account-name duplication, and raw stderr, credential paths, and Observed timestamps hidden behind a per-row Details toggle.",
+  "tags": ["ui", "fleet"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "agents account details clean table and expandable diagnostics at 1280 and 390 px",
+      "run": "npm run test:browser -- browser-tests/agents-account-details-clean.spec.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+/* GY-3587: the Master page is one viewport tall with overflow hidden; only the active tab's panel scrolls. */
+.shell:has(.master-tabs){height:100dvh;min-height:0;overflow:hidden}
+.shell:has(.master-tabs)>header.main-top-bar{flex-shrink:0}
+.main:has(.master-tabs){flex:1 1 auto;height:auto;min-height:0;overflow:hidden;gap:var(--space-1);padding:8px 40px 24px}
+/* The full-height Master page spends its height on the pane, not on the frame around it. */
+.main:has(.master-tabs) .page-header{gap:2px}
+.main:has(.master-tabs) .tab{padding:5px var(--space-3)}
+.main:has(.master-tabs) .text-button,.main:has(.master-tabs) .palette-button{padding:3px 10px;min-height:0}
+.main:has(.master-tabs) .page-heading{margin:0}
+.main:has(.master-tabs)>:not(.master-tabpanel){flex-shrink:0}
+.master-tabs{flex-shrink:0}
+.master-tabpanel{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.master-tabpanel>.live-terminal,.master-tabpanel>.terminal-mount>.live-terminal{flex:1;min-height:0;height:auto}
+.master-tabpanel>.terminal-mount{flex:1;min-height:0;display:flex;flex-direction:column}
+/* Behind another tab the pane keeps its laid-out size, so showing it never resizes or rescrolls the terminal. */
+.master-tabpanel{position:relative}
+.master-tabpanel>.terminal-mount[hidden]{position:absolute;inset:0;visibility:hidden}
+.master-tabpanel>.lead-history,.master-tabpanel>.lead-product,.master-tabpanel>.master-messages{flex:1;min-height:0;margin-top:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+/* GY-3602: the Lead conversation — the page never scrolls; the feed scrolls inside its panel. */
+.lead-conversation{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.lead-status{flex-shrink:0;display:flex;align-items:center;gap:8px;margin:0;font-size:var(--type-small);color:var(--text-2)}
+.lead-dot{width:8px;height:8px;border-radius:50%;background:var(--backlog);flex-shrink:0}
+.lead-status[data-lead-state='working'] .lead-dot,.lead-status[data-lead-state='running'] .lead-dot{background:var(--shipped)}
+.lead-status[data-lead-state='idle'] .lead-dot,.lead-status[data-lead-state='absent'] .lead-dot{background:var(--needs-you)}
+.lead-status[data-lead-state='refused'] .lead-dot,.lead-status[data-lead-state='unattached'] .lead-dot{background:var(--blocked)}
+/* GY-4822: a message's mark — Queued while no Lead session is attached, Delivered once it is typed into the pane. */
+.lead-mark{margin-left:6px;color:var(--needs-you)}
+.lead-mark[data-lead-mark='Delivered']{color:var(--shipped)}
+/* GY-4958: Conversation — decisions, the latest update, the composer, then held and not-moving work one line each. */
+.lead-heading{margin:var(--space-2) 0 6px;font-size:var(--type-small);font-weight:600}
+.lead-latest{flex-shrink:0;margin:0 0 var(--space-2);display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+.lead-conversation>.lead-summary{flex-shrink:0;max-height:28dvh;overflow-y:auto}
+.lead-decision-cards{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lead-rows{list-style:none;margin:0;padding:0}
+.lead-rows li{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;min-width:0}
+.lead-rows li:last-child{border-bottom:0}
+.lead-rows li>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.lead-rows li>.muted{flex-shrink:0;white-space:nowrap}
+.lead-product{display:flex;flex-direction:column;gap:var(--space-3)}
+.lead-feed{flex:1;min-height:96px;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:0 0 var(--space-3);list-style:none;display:flex;flex-direction:column;gap:10px}
+.lead-entry{display:flex}
+/* GY-5175, GY-5240: the newest card opens at the top of the feed with its whole text and buttons, never sliced by the feed's edge. */
+.lead-feed>.lead-entry:last-child{min-height:100%;align-items:flex-start}
+.lead-entry[data-kind='message']{justify-content:flex-end}
+.lead-message{max-width:68%;background:color-mix(in srgb,var(--shipped) 16%,var(--bg));border-radius:12px 12px 3px 12px;padding:9px 13px;min-width:0}
+.lead-message p{margin:0;overflow-wrap:anywhere}
+.lead-name{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-bottom:3px}
+.lead-card{max-width:78%;border:1px solid var(--border);border-radius:12px;background:var(--raised);padding:13px 15px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.lead-card.approval{border-color:color-mix(in srgb,var(--needs-you) 45%,var(--bg))}
+.lead-kind{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.lead-card.approval .lead-kind{color:var(--needs-you)}
+.lead-card h3{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.repair-output{margin:6px 0 0;padding:8px;border-radius:6px;background:var(--bg);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow-y:auto}
+.lead-what{margin:0;font-size:14px;overflow-wrap:anywhere}
+.lead-what .text-button{padding:0;text-align:left;font-size:inherit;color:var(--text)}
+.lead-why{margin:0;font-size:var(--type-small);color:var(--text-2);overflow-wrap:anywhere}
+.lead-actions{display:flex;flex-wrap:wrap;gap:8px}
+.lead-actions button{padding:8px 12px;font-size:12px}
+.lead-box{display:flex;gap:8px;padding-top:var(--space-3);border-top:1px solid var(--border)}
+.lead-box input{flex:1;min-width:0}
+.lead-box button[type='submit']{white-space:nowrap}
+.lead-box-note{margin:0;padding-top:6px}
+@media(max-width:1000px){.lead-card{max-width:92%}.lead-message{max-width:88%}}
+@media(max-width:1000px){.main:has(.master-tabs){padding:var(--space-3) var(--space-5) 24px}}
+/* GY-5175: on a phone the line under the composer ends above the bottom navigation (with room to spare). */
+@media(max-width:650px){.shell:has(.master-tabs){display:flex;flex-direction:column;height:100dvh;overflow:hidden}.main:has(.master-tabs){flex:1;height:auto;min-height:0;padding:12px var(--space-4) 80px;gap:var(--space-2)}.lead-conversation>.lead-summary{max-height:22dvh}}
+/* GY-3345: threads with other installs' Masters, in the Messages tab; long words wrap, never widen the page. */
+.stall-alarm{margin:0 0 var(--space-2);padding:var(--space-2) var(--space-3);border-left:3px solid var(--blocked);border-radius:var(--radius);background:var(--raised);color:var(--text);overflow-wrap:anywhere}
+.master-messages{min-width:0;margin-top:8px}
+/* GY-3394: the blockers the Master owes — one row each, the item, its wait and the recorded blocker. */
+.master-owes{list-style:none;margin:0;padding:0}
+.master-owes li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+.master-owes li:last-child{border-bottom:0;padding-bottom:0}
+.master-owes .text-button{font-size:13px;color:var(--text);text-align:left}
+.master-owes span{overflow-wrap:anywhere}
+.master-owes .master-owes-blocker{flex:1 1 100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.master-thread{border:1px solid var(--border);border-radius:6px;padding:6px 10px;min-width:0}
+.master-thread h2{font-size:var(--type-small);margin:0 0 4px;color:var(--text-2)}
+.master-thread ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.master-thread li{font-size:var(--type-small);overflow-wrap:anywhere}.master-thread time{color:var(--text-3);font-size:11px}.master-thread p{margin:2px 0 0;white-space:pre-wrap}
+.typed-input{min-width:0;margin-top:8px}.typed-input h2{font-size:var(--type-small);margin:0 0 4px;color:var(--text-2)}.typed-input ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}.typed-input li{font-size:var(--type-small);overflow-wrap:anywhere;min-width:0}.typed-input time{color:var(--text-3);font-size:11px}.typed-input code{white-space:pre-wrap;overflow-wrap:anywhere}
+/* Workload summaries expand without taking space from the conversation. */
+.lead-summary{border-top:1px solid var(--border);padding:6px 0;font-size:var(--type-small)}
+.lead-summary>summary{cursor:pointer;font-weight:600}
+/* GY-5422: the plan review's summary wraps on a phone, never sideways, so its stalled count stays on screen where an ellipsis cut it. */
+.lead-plan-review>summary{overflow-wrap:anywhere}
+/* GY-5640: the plan review as the latest update shows its whole title and text, never clipped by the summaries' scroll box. */
+.lead-conversation>.lead-plan-review[data-latest-update]{max-height:none;overflow:visible}
+.lead-plan-review-cause{margin:6px 0 0;color:var(--text-2);display:flex;flex-direction:column;gap:4px}
+.lead-plan-review-cause p{margin:0;overflow-wrap:anywhere}
+/* GY-5170: the SRE's latest actions in the Conversation — a ruled section like the summaries, brief lines that wrap
+   so a phone shows the numbers, and the count with its Show more on a heading that stays put while the rows scroll. */
+.lead-sre{flex:0 1 auto;min-height:0;max-height:40dvh;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--border);padding:0 0 4px;font-size:var(--type-small)}
+.lead-sre-head{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;align-items:baseline;gap:8px;padding:6px 0 2px}
+.lead-sre h2{margin:0;font-size:var(--type-small);font-weight:600;color:var(--text)}
+.lead-sre-head .text-button{margin-left:auto;padding:0;font-size:var(--type-tiny)}
+.lead-sre p{margin:0}
+.lead-sre .lead-rows li{padding:3px 0;font-size:var(--type-tiny);line-height:1.35}
+.lead-sre .lead-rows li>:first-child{white-space:normal;overflow-wrap:anywhere}
+.lead-summary .lead-rows{margin-top:4px}
+.shell:has(.master-tabs)>.shell-body>.main{overflow:hidden}
+@media(max-width:575px){
+  .shell:has(.master-tabs)>.shell-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+}

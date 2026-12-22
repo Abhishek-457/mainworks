@@ -1,0 +1,2 @@
+.setup-checklist li>[data-setup-action]{display:inline-block;margin-bottom:16px}
+.infra-actions{list-style:none;margin:0;padding:0;display:grid;gap:4px}.infra-actions li{font-size:var(--type-small);overflow-wrap:anywhere;min-width:0}.infra-actions time{color:var(--text-3);font-size:11px}

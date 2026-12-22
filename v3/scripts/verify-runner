@@ -1,0 +1,136 @@
+#!/bin/sh
+# Repository-owned verification entry point for the V3 runner package.
+#
+# Runs the ENTIRE ./internal/runner package with -count=1 against disposable
+# Git repositories and PostgreSQL. It never passes a test-name allowlist, so
+# any new test added to the package is selected automatically.
+#
+# MW_VERIFY_MODE selects one of two modes:
+#
+# gate (default): the only mode that is verification evidence. Both
+#   mandatory capabilities, a disposable PostgreSQL and nested sandbox
+#   namespaces, must be present. Otherwise it reports "infrastructure
+#   unavailable" and exits 75 before any test runs. Database and sandbox
+#   tests are required, test filters are refused and any skipped test other
+#   than the external TestDashboardProducerTrial exits 75. Exit 0 is a full
+#   pass and exit 1 a test failure. When the package contains the queue
+#   benchmark (a test reading MW_QUEUE_BENCH), gate mode sets
+#   MW_QUEUE_BENCH=1 so it runs instead of skipping.
+# partial: developer convenience, never gate evidence. A missing capability
+#   becomes skips with a PARTIAL warning. An explicit
+#   MW_REQUIRE_DATABASE_TESTS=1 or MW_REQUIRE_SANDBOX_TESTS=1 still wins.
+#
+# MW_VERIFY_WITHOUT="database sandbox" treats the named capabilities as
+# missing. It can only make the gate refuse and exists to test that path.
+# MW_VERIFY_PARALLEL bounds concurrent tests (default 2) so disposable
+# clusters and bwrap sandboxes do not exhaust the host's user namespaces
+# while other suites share the machine. The package is pure Go, so CGO is
+# disabled by default for minimal sandboxes without C headers.
+set -u
+cd "$(dirname "$0")/.." || exit 75
+: "${CGO_ENABLED:=0}"
+export CGO_ENABLED
+mode=${MW_VERIFY_MODE:-gate}
+parallel=${MW_VERIFY_PARALLEL:-2}
+without=" ${MW_VERIFY_WITHOUT:-} "
+case $mode in
+gate | partial) ;;
+*) echo "verify-runner: MW_VERIFY_MODE must be gate or partial" >&2; exit 75 ;;
+esac
+case $parallel in
+'' | *[!0-9]* | 0) echo "verify-runner: MW_VERIFY_PARALLEL must be a positive integer" >&2; exit 75 ;;
+esac
+
+db_capable() {
+	case $without in *" database "*) return 1 ;; esac
+	test -n "${MW_TEST_DATABASE_URL:-}" && return 0
+	command -v initdb >/dev/null 2>&1 && command -v pg_ctl >/dev/null 2>&1 && return 0
+	if [ -n "${MW_TEST_POSTGRES_BIN:-}" ] && [ -x "$MW_TEST_POSTGRES_BIN/initdb" ] && [ -x "$MW_TEST_POSTGRES_BIN/pg_ctl" ]; then return 0; fi
+	for dir in /usr/lib/postgresql/*/bin /usr/pgsql-*/bin /usr/local/pgsql/bin /opt/postgres/bin; do
+		test -x "$dir/initdb" && test -x "$dir/pg_ctl" && return 0
+	done
+	return 1
+}
+
+sandbox_capable() {
+	case $without in *" sandbox "*) return 1 ;; esac
+	test -x /usr/bin/bwrap || return 1
+	/usr/bin/bwrap --unshare-all --unshare-user --disable-userns \
+		--ro-bind /usr/bin /usr/bin --symlink usr/bin /bin \
+		--ro-bind /usr/lib /usr/lib --ro-bind /lib /lib --ro-bind-try /lib64 /lib64 \
+		--proc /proc --dev /dev \
+		-- /bin/sh -c 'exit 0' >/dev/null 2>&1
+}
+
+db_missing=
+sandbox_missing=
+db_capable || db_missing="database: no disposable PostgreSQL (set MW_TEST_DATABASE_URL, or install initdb and pg_ctl)"
+sandbox_capable || sandbox_missing="sandbox: nested namespaces unavailable (bwrap missing, nesting depth or /proc/sys/user/max_*_namespaces)"
+
+if [ "$mode" = gate ]; then
+	for arg in "$@"; do
+		case $arg in
+		-run* | --run* | -test.run* | --test.run* | -skip* | --skip* | -test.skip* | --test.skip* | -short | --short | -test.short*)
+			echo "verify-runner: gate mode refuses test filters ($arg)" >&2
+			exit 75
+			;;
+		esac
+	done
+	if [ -n "$db_missing$sandbox_missing" ]; then
+		echo "verify-runner: infrastructure unavailable, the full runner suite cannot run here and this is not a pass" >&2
+		[ -z "$db_missing" ] || echo "verify-runner: missing $db_missing" >&2
+		[ -z "$sandbox_missing" ] || echo "verify-runner: missing $sandbox_missing" >&2
+		exit 75
+	fi
+	MW_REQUIRE_DATABASE_TESTS=1
+	MW_REQUIRE_SANDBOX_TESTS=1
+	export MW_REQUIRE_DATABASE_TESTS MW_REQUIRE_SANDBOX_TESTS
+	if grep -E -q '(Getenv|LookupEnv)\("MW_QUEUE_BENCH"\)' internal/runner/*_test.go; then
+		MW_QUEUE_BENCH=1
+		export MW_QUEUE_BENCH
+		echo "verify-runner: queue benchmark present, MW_QUEUE_BENCH=1" >&2
+	fi
+	log=$(mktemp) || exit 75
+	trap 'rm -f "$log"' EXIT
+	go test -count=1 -v -parallel "$parallel" "$@" ./internal/runner >"$log" 2>&1
+	status=$?
+	cat "$log"
+	case $status in
+	0) ;;
+	1) exit 1 ;;
+	*)
+		echo "verify-runner: infrastructure unavailable, go test exited $status" >&2
+		exit 75
+		;;
+	esac
+	skipped=$(grep -E -e '--- SKIP: ' "$log" | grep -v -E -e '--- SKIP: TestDashboardProducerTrial \(')
+	if [ -n "$skipped" ]; then
+		echo "verify-runner: infrastructure unavailable, tests skipped in gate mode and this is not a pass:" >&2
+		printf '%s\n' "$skipped" >&2
+		exit 75
+	fi
+	echo "verify-runner: FULL run passed, gate mode, no unexpected skips"
+	exit 0
+fi
+
+: "${MW_REQUIRE_DATABASE_TESTS:=}"
+if [ -z "$MW_REQUIRE_DATABASE_TESTS" ]; then
+	if [ -z "$db_missing" ]; then
+		MW_REQUIRE_DATABASE_TESTS=1
+	else
+		MW_REQUIRE_DATABASE_TESTS=0
+		echo "verify-runner: PARTIAL run - database tests skip: $db_missing" >&2
+	fi
+fi
+: "${MW_REQUIRE_SANDBOX_TESTS:=}"
+if [ -z "$MW_REQUIRE_SANDBOX_TESTS" ]; then
+	if [ -z "$sandbox_missing" ]; then
+		MW_REQUIRE_SANDBOX_TESTS=1
+	else
+		MW_REQUIRE_SANDBOX_TESTS=0
+		echo "verify-runner: PARTIAL run - sandbox tests skip: $sandbox_missing" >&2
+	fi
+fi
+export MW_REQUIRE_DATABASE_TESTS MW_REQUIRE_SANDBOX_TESTS
+echo "verify-runner: developer partial mode, not gate evidence" >&2
+exec go test -count=1 -parallel "$parallel" "$@" ./internal/runner

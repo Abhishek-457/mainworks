@@ -1,0 +1,16 @@
+{
+  "id": "launch-wait-names-each-host",
+  "title": "A launch wait names each machine's own refusal and its sessions and trials in use, and the test queue counts Builders' pre-submit checks",
+  "description": "Against a real loop and control plane with two compute hosts (one at its session cap with a Builder check and a merge trial, one paused with a reason) and the lead host at its leadSessions cap with the release check, a ready item's dispatch wait in the loop journal and lead status's Builders line names each host with its own refusal, sessions in use and trials in use (dropping 'no compute host has room'), and clears when a slot frees. With two Builder checks pending or running in the worker verification queue and nothing awaiting merge, lead status testQueue reports builderChecks 2 beside count 0. With leadSessions 2 and two compute hosts that fail preparation, five launches requested in the same second leave at most 2 sessions running on the lead host and the other three waiting with the lead-host reason.",
+  "tags": ["dispatch", "trial"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "launch wait names each host's refusal, sessions and trials, and testQueue counts Builder checks",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/launch-wait-names-each-host.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

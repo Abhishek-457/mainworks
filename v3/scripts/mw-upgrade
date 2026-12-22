@@ -1,0 +1,461 @@
+#!/usr/bin/python3
+"""Upgrade a paused legacy V3 transfer directory holding ./mw and ./dashboard.env.
+
+Plan by default. "apply" installs a verified local bundle and "rollback"
+restores the files saved by the last apply. The script never resumes work,
+switches writers, deploys an application, changes project policy or downloads
+anything. Run it from the transfer directory as the owner of both units.
+"""
+import argparse
+import fcntl
+import hashlib
+from http.client import HTTPConnection, HTTPException
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+DECK = ("index.html", "manual.jpg", "poster.jpg", "story.mp4", "story.vtt", "story.txt", "Mainworks.pptx")
+FILM = ("architecture.mp4", "architecture.vtt", "architecture.txt")
+NAMES = {"mw", *(f"help-deck/{name}" for name in DECK + FILM)}
+SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+PROJECT = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,62}[A-Za-z0-9])?")
+SAFE = re.compile(r"/[A-Za-z0-9/._-]+")
+BACKUP = re.compile(r"backup-\d{8}T\d{6}-\w+")
+PUBLISHING = {"merged", "released"}
+
+
+class Refused(Exception):
+    """A check failed before any change, or the change was undone."""
+
+
+class Broken(Exception):
+    """Restoration failed and needs the operator."""
+
+
+def refuse(message):
+    raise Refused(message)
+
+
+def private_dir(path):
+    try:
+        os.mkdir(path, 0o700)
+    except FileExistsError:
+        pass
+    info = os.lstat(path)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        refuse(f"{path} must be a private directory owned by this user")
+    return path
+
+
+def regular(path):
+    if not stat.S_ISREG(os.lstat(path).st_mode):
+        refuse(f"{path} must be a regular file")
+
+
+def read(path, limit=1 << 20):
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            refuse(f"{path} must be a regular file")
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        refuse(f"{path} is too large")
+    return data
+
+
+def copy(src, dst, mode):
+    """Copy a regular file to a new path without following links. Return its SHA-256."""
+    h = hashlib.sha256()
+    with os.fdopen(os.open(src, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            refuse(f"{src} must be a regular file")
+        with os.fdopen(os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as out:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+                out.write(chunk)
+            out.flush()
+            os.fchmod(out.fileno(), mode)
+            os.fsync(out.fileno())
+    return h.hexdigest()
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def sync_dir(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def write_file(dst, data, mode):
+    tmp = dst.with_name(f".{dst.name}.mw-upgrade")
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as out:
+        out.write(data)
+        out.flush()
+        os.fchmod(out.fileno(), mode)
+        os.fsync(out.fileno())
+    os.replace(tmp, dst)
+    sync_dir(dst.parent)
+
+
+def place(src, dst, mode, want):
+    """Atomically replace dst with a copy of src that matches the recorded digest."""
+    tmp = dst.with_name(f".{dst.name}.mw-upgrade")
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    if copy(src, tmp, mode) != want:
+        os.unlink(tmp)
+        refuse(f"{src} no longer matches its recorded digest")
+    os.replace(tmp, dst)
+    sync_dir(dst.parent)
+
+
+class Install:
+    def __init__(self, args):
+        if not PROJECT.fullmatch(args.project):
+            refuse("invalid project name")
+        if not 0 < args.port < 65536 or args.timeout <= 0:
+            refuse("expected a TCP port and a positive timeout")
+        self.port, self.timeout = args.port, args.timeout
+        self.here = Path(os.getcwd())
+        info = os.lstat(self.here)
+        if info.st_uid != os.getuid() or info.st_mode & 0o022:
+            refuse("run from a transfer directory owned by and writable only by this user")
+        self.mw, self.env = self.here / "mw", self.here / "dashboard.env"
+        regular(self.mw)
+        regular(self.env)
+        self.prod = f"mw3-prod-{args.project}.service"
+        self.coordinator = f"mw3-coordinator-{args.project}.service"
+        self.state = self.here / ".mw-upgrade"
+
+    def lock(self):
+        private_dir(self.state)
+        self.lock_fd = os.open(self.state / "lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(self.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            refuse("another mw-upgrade is running here")
+
+
+def systemctl(*args):
+    try:
+        result = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        refuse(f"systemctl {' '.join(args)}: {e}")
+    if result.returncode:
+        refuse(f"systemctl {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def served_port(argv):
+    for i, arg in enumerate(argv):
+        if arg in ("-port", "--port") and i + 1 < len(argv):
+            return argv[i + 1]
+        if arg.startswith(("-port=", "--port=")):
+            return arg.split("=", 1)[1]
+    return "18749"
+
+
+def check_units(ix):
+    """Accept only the two project units, both active and running ./mw from here."""
+    for unit in (ix.prod, ix.coordinator):
+        fields, envs = {}, []
+        output = systemctl("show", unit, "-p", "LoadState", "-p", "ActiveState", "-p", "ExecStart", "-p", "EnvironmentFiles")
+        for line in output.splitlines():
+            key, _, value = line.partition("=")
+            if key == "EnvironmentFiles":
+                envs.append(value.split(" (", 1)[0])
+            else:
+                fields[key] = value
+        starts = re.findall(r"path=(\S+) ; argv\[\]=([^;]*) ;", fields.get("ExecStart", ""))
+        if fields.get("LoadState") != "loaded" or len(starts) != 1 or starts[0][0] != str(ix.mw):
+            refuse(f"{unit} must exist and run only {ix.mw}")
+        if fields.get("ActiveState") != "active":
+            refuse(f"{unit} is not active")
+        argv = starts[0][1].split()
+        if unit == ix.prod and ("serve" not in argv or served_port(argv) != str(ix.port) or str(ix.env) not in envs):
+            refuse(f"{unit} must serve port {ix.port} with {ix.env}")
+
+
+def get(ix, path, limit):
+    connection = HTTPConnection("127.0.0.1", ix.port, timeout=5)
+    try:
+        connection.request("GET", path, headers={"Cache-Control": "no-cache"})
+        response = connection.getresponse()
+        body = response.read(limit + 1)
+    finally:
+        connection.close()
+    if response.status != 200 or len(body) > limit:
+        refuse(f"{path} returned HTTP {response.status}")
+    return body
+
+
+def served_revision(ix):
+    try:
+        data = json.loads(get(ix, "/api/version", 4096))
+    except Refused:
+        return None
+    found = data.get("revision") if isinstance(data, dict) else None
+    return found if isinstance(found, str) and SHA.fullmatch(found) else None
+
+
+def check_paused(ix):
+    state = json.loads(get(ix, "/api/state", 64 << 20))
+    if not isinstance(state, dict) or state.get("paused") is not True:
+        refuse("the project is not paused")
+    busy = []
+    for w in state.get("work") or []:
+        if not isinstance(w, dict) or w.get("owner") or w.get("expires") or w.get("stage") in PUBLISHING:
+            busy.append(w.get("id") if isinstance(w, dict) else w)
+    if busy:
+        refuse(f"work is still outstanding: {busy}")
+
+
+def check_deck(ix, deck, film):
+    for name in ("index.html", "architecture.txt") if film else ("index.html",):
+        if get(ix, "/help/deck/" + name, 1 << 26) != read(deck / name, 1 << 26):
+            refuse(f"the dashboard does not serve {name} from {deck}")
+
+
+def verify(ix, revision, deck=None, film=False):
+    """Wait until both units run the expected revision, paused and idle."""
+    deadline = time.monotonic() + ix.timeout
+    while True:
+        try:
+            check_units(ix)
+            found = served_revision(ix)
+            if revision and found != revision:
+                refuse(f"the dashboard serves {found}, expected {revision}")
+            check_paused(ix)
+            if deck:
+                check_deck(ix, deck, film)
+            return
+        except (OSError, HTTPException, ValueError, Refused) as e:
+            if time.monotonic() >= deadline:
+                refuse(f"verification failed: {e}")
+            time.sleep(0.25)
+
+
+def stop(ix):
+    systemctl("stop", ix.coordinator)
+    systemctl("stop", ix.prod)
+
+
+def start(ix):
+    systemctl("start", ix.prod)
+    systemctl("start", ix.coordinator)
+
+
+def read_bundle(args, stage):
+    """Copy the bundle into stage after checking the manifest and every file hash."""
+    if not (args.bundle and args.manifest and args.manifest_sha256 and args.revision):
+        refuse("plan and apply need --bundle, --manifest, --manifest-sha256 and --revision")
+    if not DIGEST.fullmatch(args.manifest_sha256) or not SHA.fullmatch(args.revision):
+        refuse("expected a SHA-256 manifest digest and a full revision")
+    bundle, manifest = Path(args.bundle), Path(args.manifest)
+    if not bundle.is_absolute() or not manifest.is_absolute() or not stat.S_ISDIR(os.lstat(bundle).st_mode):
+        refuse("expected an absolute bundle directory and manifest path")
+    data = read(manifest, 1 << 16)
+    if hashlib.sha256(data).hexdigest() != args.manifest_sha256:
+        refuse("the manifest does not match the trusted digest")
+    want = {}
+    for line in data.decode("ascii").splitlines():
+        m = re.fullmatch(r"([0-9a-f]{64})  (\S+)", line)
+        if not m or m[2] not in NAMES or m[2] in want:
+            refuse(f"unexpected manifest line {line!r}")
+        want[m[2]] = m[1]
+    deck = [name for name in DECK if f"help-deck/{name}" in want]
+    film = [name for name in FILM if f"help-deck/{name}" in want]
+    if "mw" not in want or deck and len(deck) != len(DECK) or film and (len(film) != len(FILM) or not deck):
+        refuse("the bundle needs mw, optionally all seven deck files and optionally all three film files")
+    found = set()
+    for entry in os.scandir(bundle):
+        path = bundle / entry.name
+        info = os.lstat(path)
+        if path == manifest:
+            continue
+        if entry.name == "help-deck" and stat.S_ISDIR(info.st_mode):
+            for inner in os.scandir(path):
+                regular(path / inner.name)
+                found.add(f"help-deck/{inner.name}")
+        elif stat.S_ISREG(info.st_mode):
+            found.add(entry.name)
+        else:
+            refuse(f"unexpected bundle entry {entry.name}")
+    if found != set(want):
+        refuse("the bundle files differ from the manifest")
+    if deck:
+        os.mkdir(stage / "help-deck", 0o700)
+    for name, expected in sorted(want.items()):
+        if copy(bundle / name, stage / name, 0o700 if name == "mw" else 0o600) != expected:
+            refuse(f"{name} does not match the manifest")
+    try:
+        result = subprocess.run([str(stage / "mw"), "version", "--json"], cwd=stage, env={"PATH": "/usr/bin:/bin", "HOME": str(stage)}, capture_output=True, text=True, timeout=30)
+        reported = json.loads(result.stdout) if result.returncode == 0 else {}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        reported = {}
+    revision = reported.get("revision") if isinstance(reported, dict) else None
+    if revision != args.revision:
+        refuse(f"the bundle mw reports revision {revision}, expected {args.revision}")
+    return bool(deck), bool(film)
+
+
+def set_deck(env, deck):
+    lines = [line for line in env.decode().splitlines() if not re.match(r"\s*(?:export\s+)?MW_HELP_DECK\s*=", line)]
+    return "\n".join(lines + [f"MW_HELP_DECK={deck}"]).encode() + b"\n"
+
+
+def upgrade(ix, args, apply):
+    ix.lock()
+    stage = Path(tempfile.mkdtemp(prefix="stage-", dir=ix.state))
+    try:
+        deck, film = read_bundle(args, stage)
+        check_units(ix)
+        check_paused(ix)
+        previous = served_revision(ix)
+        deck_dir = ix.here / "help-decks" / args.revision if deck else None
+        if deck_dir and not SAFE.fullmatch(str(deck_dir)):
+            refuse("a Help deck needs a transfer directory path of letters, digits, /, ., _ and -")
+        change = f"install {args.revision} over {previous or 'an unknown revision'}"
+        if deck_dir:
+            change += f" and set MW_HELP_DECK={deck_dir}"
+        if not apply:
+            print(f"Plan: {ix.prod} and {ix.coordinator} are active and the project is paused and idle. The bundle is verified.")
+            print(f"Apply would stop both units, back up ./mw and ./dashboard.env under {ix.state}, {change}, then start both units and verify them.")
+            print("Nothing changed.")
+            return
+        activate(ix, args.revision, stage, previous, deck_dir, film)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+def activate(ix, revision, stage, previous, deck_dir, film):
+    env = read(ix.env)
+    new_env = env
+    if deck_dir:
+        private_dir(deck_dir.parent)
+        if os.path.lexists(deck_dir):
+            private_dir(deck_dir)
+            names = sorted(os.listdir(stage / "help-deck"))
+            if sorted(os.listdir(deck_dir)) != names or any(digest(deck_dir / n) != digest(stage / "help-deck" / n) for n in names):
+                refuse(f"{deck_dir} already exists with different content")
+        else:
+            os.replace(stage / "help-deck", deck_dir)
+            sync_dir(deck_dir.parent)
+        new_env = set_deck(env, deck_dir)
+    backup = Path(tempfile.mkdtemp(prefix=time.strftime("backup-%Y%m%dT%H%M%S-"), dir=ix.state))
+    record = {
+        "backup": backup.name,
+        "previous_revision": previous,
+        "previous_mw": copy(ix.mw, backup / "mw", 0o700),
+        "previous_env": copy(ix.env, backup / "dashboard.env", 0o600),
+        "mw_mode": stat.S_IMODE(os.lstat(ix.mw).st_mode),
+        "env_mode": stat.S_IMODE(os.lstat(ix.env).st_mode),
+        "revision": revision,
+        "installed_mw": digest(stage / "mw"),
+        "installed_env": hashlib.sha256(new_env).hexdigest(),
+        "help_deck": str(deck_dir) if deck_dir else None,
+    }
+    write_file(backup / "record.json", json.dumps(record, indent=1).encode(), 0o600)
+    try:
+        stop(ix)
+        os.chmod(stage / "mw", record["mw_mode"])
+        os.replace(stage / "mw", ix.mw)
+        sync_dir(ix.here)
+        if new_env != env:
+            write_file(ix.env, new_env, record["env_mode"])
+        start(ix)
+        verify(ix, revision, deck_dir, film)
+    except Exception as e:
+        try:
+            restore(ix, backup, record)
+        except Exception as again:
+            raise Broken(f"activation failed ({e}) and restoration failed ({again}). Backup kept in {backup}") from again
+        refuse(f"activation failed, previous files and services were restored: {e}")
+    write_file(ix.state / "last.json", json.dumps(record, indent=1).encode(), 0o600)
+    print(f"Installed {revision}. Both units are active and the project is still paused. Backup: {backup}")
+
+
+def restore(ix, backup, record):
+    stop(ix)
+    place(backup / "mw", ix.mw, record["mw_mode"], record["previous_mw"])
+    place(backup / "dashboard.env", ix.env, record["env_mode"], record["previous_env"])
+    start(ix)
+    verify(ix, record["previous_revision"])
+
+
+def rollback(ix):
+    ix.lock()
+    try:
+        record = json.loads(read(ix.state / "last.json"))
+    except FileNotFoundError:
+        refuse("no recorded upgrade to roll back")
+    if not isinstance(record, dict) or not BACKUP.fullmatch(str(record.get("backup"))):
+        refuse("invalid upgrade record")
+    backup = ix.state / record["backup"]
+    if not os.path.isdir(backup) or os.path.islink(backup):
+        refuse(f"missing backup {backup}")
+    if digest(ix.mw) != record["installed_mw"] or digest(ix.env) != record["installed_env"]:
+        refuse("./mw or ./dashboard.env changed after the upgrade")
+    if digest(backup / "mw") != record["previous_mw"] or digest(backup / "dashboard.env") != record["previous_env"]:
+        refuse("the saved files no longer match their record")
+    check_units(ix)
+    check_paused(ix)
+    if served_revision(ix) != record["revision"]:
+        refuse(f"the dashboard does not serve the upgraded revision {record['revision']}")
+    try:
+        restore(ix, backup, record)
+    except Exception as e:
+        raise Broken(f"rollback failed: {e}. Backup kept in {backup}") from e
+    os.replace(ix.state / "last.json", backup / "rolled-back.json")
+    sync_dir(ix.state)
+    print(f"Restored {record['previous_revision'] or 'the previous binary'} from {backup}. The project is still paused.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("mode", nargs="?", default="plan", choices=("plan", "apply", "rollback"))
+    parser.add_argument("--project", required=True)
+    parser.add_argument("--port", type=int, required=True, help="loopback port of the dashboard unit")
+    parser.add_argument("--bundle", help="absolute path of the trusted local bundle")
+    parser.add_argument("--manifest", help="absolute path of its SHA256SUMS manifest")
+    parser.add_argument("--manifest-sha256", help="trusted SHA-256 digest of the manifest")
+    parser.add_argument("--revision", help="full commit the bundle mw must report")
+    parser.add_argument("--timeout", type=float, default=60, help="seconds to wait for verification")
+    args = parser.parse_args()
+    os.environ.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    try:
+        ix = Install(args)
+        if args.mode != "rollback":
+            upgrade(ix, args, args.mode == "apply")
+        elif args.bundle or args.manifest or args.manifest_sha256 or args.revision:
+            refuse("rollback restores the recorded backup and takes no bundle")
+        else:
+            rollback(ix)
+    except Broken as e:
+        print(f"mw-upgrade: {e}", file=sys.stderr)
+        sys.exit(3)
+    except (Refused, OSError, ValueError, KeyError) as e:
+        print(f"mw-upgrade: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

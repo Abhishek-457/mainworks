@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a culprit revert's trial runs the build and the failing check alone, never the revert diff's test selection, and the next batch run verifies the reverted tip (GY-5283)",
+  "run": "test ! -e tests/gate-revert-trial-runs-failing-check.test.ts || node --import tsx tests/helpers/run-tests.ts tests/gate-revert-trial-runs-failing-check.test.ts",
+  "timeoutSeconds": 480
+}

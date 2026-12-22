@@ -1,0 +1,15 @@
+{
+  "id": "trial-case-result-reuse",
+  "title": "A trial reuses a case's passing result when nothing that case reaches changed since a run that passed it",
+  "description": "Runs real merge trials and Builder checks (mainworks check trial) over a repository whose cases import separate web modules, one of whose cases failed last time and one of whose tests starts a web module in a child node. A check that changes one web/ file runs only the case reaching it and the child-process case; the other passing case is reported reused from the run that passed it, and the check runs fewer cases in less time than with the cache off. A case whose last result failed runs again, the release check and a cache-off run run every case, and a lockfile or runtime change invalidates every reuse.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a changed module runs only the cases reaching it in a merge trial and a Builder check, while cached, failed, child-process, cache-off, release-check, lockfile and runtime cases run",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:trial-case-result-reuse tests/trial-case-result-reuse.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

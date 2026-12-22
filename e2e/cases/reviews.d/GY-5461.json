@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a goal review notes a finding an open goal-review item of another goal already covers, with its goal and screenshot, and files no second item; a finding nothing covers is filed and one whose item is done is filed again (GY-5461)",
+  "run": "test ! -e tests/goal-review-skips-covered-finding.test.ts || node --import tsx tests/helpers/run-tests.ts tests/goal-review-skips-covered-finding.test.ts",
+  "timeoutSeconds": 180
+}

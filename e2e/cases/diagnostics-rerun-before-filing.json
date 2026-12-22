@@ -1,0 +1,16 @@
+{
+  "id": "diagnostics-rerun-before-filing",
+  "title": "Diagnostics re-run each failing case on main's tip before filing, and file nothing when it passes there",
+  "description": "On a test install whose day's run is due, a case and a test that fail on the verified commit but pass on a merge past it file nothing, and the run's record and master status say they passed on re-run at main's tip; a case and a test that fail again on the tip are filed with the first run's failing step and output and the re-run's, each from the commit it ran on. A post-verify sweep files nothing for a case a later merge fixed. The cases' commands and the tests really run, in a checkout of each commit.",
+  "tags": ["diagnostics"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a failing case is re-run on main's tip before anything is filed",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:diagnostics-rerun-before-filing tests/diagnostics-rerun-before-filing.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a headless product review run that exited is ended on the next dispatch tick while its settle still runs, so its request relaunches (GY-5498)",
+  "run": "test ! -e tests/sre-fault-pinned.test.ts || node --import tsx tests/helpers/run-tests.ts tests/sre-fault-pinned.test.ts",
+  "timeoutSeconds": 300
+}

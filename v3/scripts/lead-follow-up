@@ -1,0 +1,50 @@
+#!/bin/sh
+# Reusable, trusted LeadFollowUp adapter for every V3 project.
+#
+# Install it outside every checkout and name it from a wrapper that passes
+# the explicitly configured local Lead, for example:
+#   #!/bin/sh
+#   exec /opt/mainworks/lead/lead-follow-up /opt/mainworks/lead/plan
+#
+# The Coordinator sends the private follow-up brief on stdin. The adapter
+# hands it to the Lead with MW_PLANNER_MODE=follow-up and prints the Lead's
+# answer. The Coordinator validates that answer. Whenever the Lead cannot
+# answer, the adapter escalates, so the item stays parked for an operator.
+# A bare retry is refused: the configured model Lead must send a structured
+# plan, an oversized answer is escalated whole instead of truncated into a
+# potentially valid prefix. Existing follow-up executables that print the
+# plain words retry and escalate directly to the Coordinator keep working.
+# It starts no loop or scheduler, creates no account and never reads the
+# ledger.
+set -u
+umask 077
+
+escalate() {
+	printf '{"action":"escalate","reason":"%s"}\n' "$1"
+	exit 0
+}
+
+[ "$#" -eq 1 ] || escalate "The follow-up adapter needs exactly one Lead executable."
+lead=$1
+case $lead in
+/*) ;;
+*) escalate "The configured Lead is not an absolute path." ;;
+esac
+{ [ -f "$lead" ] && [ -x "$lead" ]; } || escalate "The configured Lead is not an executable file."
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/mw-follow-up.XXXXXX") || escalate "The follow-up adapter could not create a private directory."
+trap 'rm -rf "$dir"' EXIT
+trap 'exit 1' HUP INT TERM
+
+head -c 1048576 >"$dir/brief.json" || escalate "The follow-up brief could not be read."
+if ! MW_PLANNER_MODE=follow-up "$lead" <"$dir/brief.json" >"$dir/answer"; then
+	escalate "The local Lead exited without an answer."
+fi
+[ -s "$dir/answer" ] || escalate "The local Lead printed nothing."
+size=$(wc -c <"$dir/answer")
+[ "$size" -le 65536 ] || escalate "The local Lead answer of $size bytes is too large."
+# A bare retry has no plan. The model Lead must answer one JSON object.
+if [ "$(tr -d '[:space:]' <"$dir/answer")" = retry ]; then
+	escalate "The local Lead answered a bare retry. A retry needs a structured plan: one JSON object with action, diagnosis, correction, regression and revision."
+fi
+cat "$dir/answer"

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "with the Lead over its cores, pi and agy Builders are placed on a ready compute host, and a pi account's auth.json and models.json are lent from its login home, never copied into the worktree (GY-5493)",
+  "run": "test ! -e tests/pi-builders-run-on-compute-hosts.test.ts || node --import tsx tests/helpers/run-tests.ts tests/pi-builders-run-on-compute-hosts.test.ts",
+  "timeoutSeconds": 300
+}

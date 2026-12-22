@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "trial shards keep their fixture root visible to confinement and their Unix sockets short (GY-4882)",
+  "run": "test ! -e tests/shard-root-fits-socket-paths.test.ts || node --import tsx tests/helpers/run-tests.ts tests/shard-root-fits-socket-paths.test.ts",
+  "timeoutSeconds": 120
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "planner reads origin/main source growth (GY-4297)",
+  "run": "test ! -e tests/planner-uses-critical-path.test.ts || node --import tsx --test tests/planner-uses-critical-path.test.ts",
+  "timeoutSeconds": 60
+}

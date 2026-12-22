@@ -1,0 +1,19 @@
+{
+  "id": "v3-empty-migration",
+  "title": "Reconcile a verified empty legacy installation",
+  "description": "Confirm the adopted archive matches a disposable empty restore and reject missing or altered data.",
+  "target": "any",
+  "required": false,
+  "tags": [
+    "deployment",
+    "regression"
+  ],
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Verify archive adoption and compare restored PostgreSQL rows",
+      "run": "node --import tsx tests/helpers/run-tests.ts --file-timeout=590000 tests/v3-empty-migration.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

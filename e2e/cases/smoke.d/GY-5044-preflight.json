@@ -1,0 +1,1 @@
+{"pin":"tests/builder-ui-preflight.test.ts","why":"Reject uncapped disclosure lists and prove full expansion and collapse before Builder submission (GY-5044)."}

@@ -1,0 +1,12 @@
+{
+  "id": "flow-numbers-shown",
+  "title": "Flow numbers: attempts an hour, first-pass yield, wait per station a slow-station line, the Lead machine's load and the fixes merged by source, on Work, on the Lead page and in master status",
+  "description": "The real control plane reads four attempts ended in the last 24 hours, one sent back by the merge trial, and an item waiting 2 hours in review from the ledger: /api/flow carries 75% first-pass yield and the review station's wait for 6 hours, 24 hours and 7 days, and master status carries the same numbers with one attention line naming review and its oldest item. The dispatcher's saved Lead load readings show in both as the median and peak 1-minute load beside the core count for 6 and 24 hours. A real browser on the built dashboard at 1280 and 390 px shows merges an hour, attempts an hour and '75%' first pass in the Work page header, the slow-station line, and a fold opening each station's median and slowest-tenth wait and the rework causes with counts, and the Lead page shows the Lead machine's median and peak load on its cores over 6 and 24 hours, and, once two fixes merge while it is open (none before, so no line), the fixes merged by source for 6 and 24 hours on its next read, with no sideways scroll. /api/flow and master status split the two fixes among the ledger's merges by source: a diagnostic failure on main and a repair.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "/api/flow and master status read 75% first pass, the review wait, one attention line, the fixes by source and the Lead load from the ledger and the dispatcher's readings", "run": "node --import tsx tests/helpers/run-tests.ts tests/flow-numbers-shown.test.ts", "timeoutSeconds": 240 },
+    { "kind": "command", "name": "Work page header, slow-station line, flow fold and the Lead page's load and fixes lines at 1280 and 390 px", "run": "npm run test:browser -- browser-tests/flow-numbers-shown.spec.ts", "timeoutSeconds": 420 }
+  ]
+}

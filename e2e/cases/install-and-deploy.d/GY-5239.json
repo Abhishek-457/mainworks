@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "an install laid out under the old names moves to the Mainworks names on its next start, then starts its loop, runs a trial and serves its dashboard (GY-5239); a deploy whose restart or health check fails rolls back with both homes under their old names and no links added, and one whose new build serves migrates on its handover (GY-5299)",
+  "run": "for f in tests/old-name-install-migrates.test.ts tests/upgrade-rollback-keeps-old-homes.test.ts; do test ! -e $f || node --import tsx tests/helpers/run-tests.ts $f || exit 1; done",
+  "timeoutSeconds": 480
+}

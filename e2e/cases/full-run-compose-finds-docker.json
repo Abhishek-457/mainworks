@@ -1,0 +1,14 @@
+{
+  "id": "full-run-compose-finds-docker",
+  "title": "The daily run's Compose case finds Docker on this machine, and no shard reports spawn docker ENOENT",
+  "description": "GY-5086 AC-1. A repository whose only application is Compose and whose case is bound to none is served against that application by the merge trial, so the case needs this machine's Docker. The scheduled full run now places it on this machine the same way (the merge trial's lookup), where a file-backed docker stand-in on the interactive PATH brings its service up and the case passes; before, the daily run shipped it to a compute host's shard, whose bare environment has no Docker, and reported 'the Compose application did not start: docker compose --env-file failed: spawn docker ENOENT'.",
+  "tags": ["diagnostics"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "the daily run keeps a Compose case on this machine, where its Docker stand-in is found",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/full-run-compose-finds-docker.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

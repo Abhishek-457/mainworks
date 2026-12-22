@@ -1,0 +1,19 @@
+{
+  "id": "map-3d-generic-repos",
+  "title": "The 3D Map draws other repositories from their own knowledge base, grouping a district's overflow into a labelled block",
+  "description": "Two fixture repositories that are not this one, in another language and layout (Python services started from their own directories and plain packages), through a real control plane: the 3D Map draws each one's own districts and buildings from its knowledge base and never a name of this repository; a service is an office, a job a plant. A repository of 300 components keeps each district's largest buildings on their own lots and groups the rest into one labelled block per district (the count on its label), whose card lists exactly the grouped components, each one click from its own card; every district's sign shows, no two labels overlap and no label is under the minimap, at 1280x800 and at 390x844; hover and click on buildings of every district answer within 2 seconds. Screenshots at 1280x800 and 390x844 are kept in test-results/screenshots/map-3d-generic-repos; no sideways scroll.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a Python store and a 300-component Python repository draw their own districts and buildings, with overflow blocks, responsive hover and click",
+      "run": "npm run test:browser -- browser-tests/map-3d-generic-repos.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

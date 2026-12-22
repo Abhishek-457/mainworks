@@ -1,0 +1,9 @@
+*
+!v3
+v3/.env
+v3/.env.*
+v3/.local
+v3/bin
+**/.git
+**/*.pem
+**/*.key

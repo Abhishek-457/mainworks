@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "planner files nothing when idle and drops placeholder drafts (GY-4303)",
+  "run": "test ! -e tests/planner-files-nothing-when-idle.test.ts || node --import tsx --test tests/planner-files-nothing-when-idle.test.ts",
+  "timeoutSeconds": 60
+}

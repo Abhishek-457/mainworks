@@ -1,0 +1,155 @@
+{
+  "id": "needs-you-three-decisions",
+  "title": "Needs you shows only the owner's three decisions; the blocker and the review escalation stay with the Master",
+  "description": "Owner direction 2026-11-15 (GY-3394): Needs you lists only goals and priorities, money and accounts, and credentials for people. With an ordinary blocker, a review escalation, an account login request and a goal question open at once, Needs you carries exactly the account and goal entries — the human-only list names only the two parks, and the board groups the blocker and the review escalation under Blocked, never Needs you — and the Lead page shows the other two. On the base tip the two 40-minute-old blockers reach Needs you instead and the Lead page names neither, so the case fails there.",
+  "tags": [
+    "api",
+    "dashboard",
+    "needs-you"
+  ],
+  "target": "uat",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "seed a 40-minute-old blocker, a 40-minute-old review escalation, an account login request and a goal question",
+      "run": "node --import tsx scripts/e2e-seed-needs-you-three-decisions.mjs",
+      "timeoutSeconds": 60
+    },
+    {
+      "kind": "http",
+      "name": "the human-only list names only the account login and goal requests",
+      "method": "GET",
+      "path": "/api/human-requests",
+      "status": 200,
+      "expect": [
+        {
+          "path": "requests",
+          "includes": {
+            "rule": "human-request",
+            "work": "GY-ELOGIN",
+            "decision": "spending money or opening third-party accounts"
+          }
+        },
+        {
+          "path": "requests",
+          "includes": {
+            "rule": "human-request",
+            "work": "GY-EGOAL",
+            "decision": "goals and priorities"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "http",
+      "name": "Needs you groups exactly the two parks; each item is in one group, so the blocker and the review escalation sit in Blocked",
+      "method": "GET",
+      "path": "/api/board",
+      "status": 200,
+      "expect": [
+        {
+          "path": "groups.needs-you",
+          "includes": {
+            "key": "GY-ELOGIN",
+            "group": "needs-you",
+            "who": "You"
+          }
+        },
+        {
+          "path": "groups.needs-you",
+          "includes": {
+            "key": "GY-EGOAL",
+            "group": "needs-you",
+            "who": "You"
+          }
+        },
+        {
+          "path": "groups.blocked",
+          "includes": {
+            "key": "GY-EOBLOCK",
+            "group": "blocked"
+          }
+        },
+        {
+          "path": "groups.blocked",
+          "includes": {
+            "key": "GY-EREVIEW",
+            "group": "blocked"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "name": "sign in to the dashboard",
+      "action": "open",
+      "path": "/?sign-in#work"
+    },
+    {
+      "kind": "browser",
+      "action": "fill",
+      "label": "Access token",
+      "value": "{{token}}"
+    },
+    {
+      "kind": "browser",
+      "action": "click",
+      "role": "button",
+      "text": "Open control plane",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "open the full Needs you page",
+      "action": "click",
+      "role": "button",
+      "text": "Human requests",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "the account login request waits on you",
+      "action": "expectText",
+      "text": "Log into the provider console and approve its $10 monthly cap",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "the goal question waits on you",
+      "action": "expectText",
+      "text": "Should the export overhaul land before the mobile app?",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "open the Lead page",
+      "action": "click",
+      "role": "link",
+      "text": "Lead",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "open the Lead's Not moving list",
+      "action": "click",
+      "text": "Not moving",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "the Lead page shows the ordinary blocker",
+      "action": "expectText",
+      "text": "Export fails on the staging database",
+      "exact": false
+    },
+    {
+      "kind": "browser",
+      "name": "the Lead page shows the review escalation",
+      "action": "expectText",
+      "role": "button",
+      "text": "Review of the export change will not start",
+      "exact": false
+    }
+  ]
+}

@@ -1,0 +1,219 @@
+#!/usr/bin/python3
+"""mw-release probe for a dedicated systemd user service running current serve.
+
+Exit 0 after the unit runs the active binary and serves its revision, 1 for a
+valid negative observation and 75 when no verdict was established in time. A
+missing, oversized, truncated, malformed or wrongly typed observation is never
+a failed check. MW_PROBE_SECONDS (default 10, at most 300) bounds the retries.
+The deadline is absolute: systemctl, connect, the status line, headers, every
+body chunk and the receipt all share one monotonic budget. Every socket
+operation is re-armed against the remaining time and the clock is checked
+again immediately after it returns, so a slow byte-at-a-time reply, a dripping
+header or a stalled read cannot outlive the budget.
+"""
+from http.client import HTTPConnection, HTTPException
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import time
+
+REVISION = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+LIMIT = 4096
+CHUNK = 8192
+
+
+class Inconclusive(Exception):
+    """The observation is missing or unreadable and proves nothing."""
+
+
+class DeadlineSocket(socket.socket):
+    """A socket whose blocking operations share one absolute deadline.
+
+    Each operation is armed with the remaining time, and the clock is checked
+    again as soon as it returns. A peer that drips bytes just fast enough to
+    win every individual recv still loses: the next check sees an expired
+    deadline and raises socket.timeout (an OSError), which the caller treats
+    as inconclusive.
+    """
+
+    deadline = float("inf")
+
+    def _bounded(self, call, *args):
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise socket.timeout("probe deadline expired")
+        socket.socket.settimeout(self, left)
+        result = call(self, *args)
+        if time.monotonic() >= self.deadline:
+            raise socket.timeout("probe deadline expired")
+        return result
+
+    def recv(self, *args):
+        return self._bounded(socket.socket.recv, *args)
+
+    def recv_into(self, *args):
+        return self._bounded(socket.socket.recv_into, *args)
+
+    def sendall(self, *args):
+        return self._bounded(socket.socket.sendall, *args)
+
+
+class DeadlineHTTPConnection(HTTPConnection):
+    def connect(self):
+        # Replace the connected socket so every later recv/sendall is bounded
+        # by the shared monotonic deadline, operation by operation. TLS
+        # rewraps the socket, so for https this keeps a per-operation bound
+        # on the SSL socket instead.
+        super().connect()
+        try:
+            fd = self.sock.detach()
+        except AttributeError:
+            return  # already an SSL socket
+        self.sock = DeadlineSocket(fileno=fd)
+        self.sock.deadline = deadline
+        self.sock.settimeout(max(.05, left()))
+
+
+def failed(message):
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+def inconclusive(message):
+    print(f"No verdict: {message}", file=sys.stderr)
+    sys.exit(75)
+
+
+try:
+    unit, port = sys.argv[1:]
+    port = int(port)
+    active = Path(os.environ["MW_ACTIVE_BINARY"])
+    seconds = float(os.environ.get("MW_PROBE_SECONDS", "10"))
+except (KeyError, ValueError):
+    inconclusive("usage: dashboard-service UNIT PORT with MW_ACTIVE_BINARY")
+if not 0 < port < 65536 or not 0 < seconds <= 300:
+    inconclusive("expected a TCP port and 0 < MW_PROBE_SECONDS <= 300")
+os.environ["XDG_RUNTIME_DIR"] = f"/run/user/{os.getuid()}"
+deadline = time.monotonic() + seconds
+
+
+def left():
+    return deadline - time.monotonic()
+
+
+def service(*args):
+    try:
+        done = subprocess.run(["systemctl", "--user", *args, unit], stdout=subprocess.PIPE,
+                              text=True, check=True, timeout=max(.05, min(30, left())))
+    except (OSError, subprocess.SubprocessError) as error:
+        raise Inconclusive(f"systemctl {args[0]}: {error}") from None
+    return done.stdout.strip()
+
+
+if os.environ.get("MW_DEACTIVATE") == "1":
+    try:
+        service("stop")
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                failed("Rejected dashboard is still listening")
+        except ConnectionRefusedError:
+            sys.exit(0)
+        except (Inconclusive, OSError) as error:
+            inconclusive(error)
+    except Inconclusive as error:
+        inconclusive(error)
+
+try:
+    target = os.readlink(active)
+    receipt = Path(os.environ["MW_OBSERVED_REVISION"])
+except (OSError, KeyError) as error:
+    inconclusive(f"cannot read the release link or receipt path: {error}")
+if not REVISION.fullmatch(target):
+    inconclusive("the release link does not name a full revision")
+
+
+def running():
+    pid = service("show", "--property=MainPID", "--value")
+    if not re.fullmatch(r"[0-9]+", pid):
+        raise Inconclusive(f"unexpected MainPID {pid!r}")
+    try:
+        return pid != "0" and active.samefile(f"/proc/{pid}/exe")
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        raise Inconclusive(f"cannot inspect process {pid}: {error}") from None
+
+
+def version():
+    if left() <= 0:
+        raise Inconclusive("out of time")
+    connection = DeadlineHTTPConnection("127.0.0.1", port, timeout=max(.05, min(1, left())))
+    try:
+        connection.connect()
+        connection.request("GET", "/api/version")
+        # The deadline guard above fires on the socket operation that lands at
+        # or past the deadline, so status line, headers and body drips are all
+        # bounded; the loop re-checks the clock between chunks as well.
+        response = connection.getresponse()
+        body = bytearray()
+        while True:
+            if left() <= 0:
+                raise Inconclusive("version read exceeded the deadline")
+            chunk = response.read(CHUNK)
+            if not chunk:
+                break
+            body += chunk
+            if len(body) > LIMIT:
+                break
+        if left() <= 0:
+            raise Inconclusive("version read exceeded the deadline")
+        if len(body) <= LIMIT and response.length:
+            raise Inconclusive("truncated version response")
+    except (OSError, HTTPException) as error:
+        raise Inconclusive(f"version request: {error}") from None
+    finally:
+        connection.close()
+    if response.status != 200:
+        raise Inconclusive(f"version HTTP {response.status}")
+    if len(body) > LIMIT:
+        raise Inconclusive("oversized version response")
+    try:
+        document = json.loads(body)
+    except (ValueError, RecursionError):
+        raise Inconclusive("malformed version JSON") from None
+    actual = document.get("revision") if isinstance(document, dict) else None
+    if not isinstance(actual, str) or not REVISION.fullmatch(actual):
+        raise Inconclusive("version response lacks a full revision")
+    if response.getheader("Cache-Control") != "no-store":
+        failed("Expected an uncached dashboard version")
+    return actual
+
+
+try:
+    if not running():
+        service("restart")
+except Inconclusive as error:
+    inconclusive(error)
+
+while True:
+    try:
+        actual = version()
+        if actual != target:
+            failed(f"Dashboard serves {actual}, which does not match the active release {target}")
+        if not running():
+            failed("Dashboard service does not run the active release")
+        if left() <= 0:
+            raise Inconclusive("out of time before the receipt")
+        try:
+            receipt.write_text(actual + "\n")
+        except OSError as error:
+            raise Inconclusive(f"cannot write the receipt: {error}") from None
+        sys.exit(0)
+    except Inconclusive as error:
+        if left() <= 0:
+            inconclusive(error)
+        time.sleep(.1)

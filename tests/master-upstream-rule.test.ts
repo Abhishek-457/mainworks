@@ -1,0 +1,21 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { masterPrompt } from '../src/master/harness.js';
+import { guideTopics } from '../src/guide.js';
+import { loopConfig } from './helpers/loop-fixture.js';
+
+// GY-3249: a red trial caused by the trial host (its network, disk, or a tool its image lacks) is a
+// Mainworks fault; the master is told so, and told never to change the managed repository around it.
+
+const config = loopConfig({ cliPath: '/bin/mainworks', repository: 'owner/game', masterAgentName: 'mainworks-master-game' });
+
+test('unit:tests/master-upstream-rule.test.ts — the master prompt names trial-host faults (network, disk, missing trial-image tool) as upstream faults and forbids changing the managed repository around them', () => {
+  const prompt = masterPrompt(config);
+  assert.match(prompt, /A Mainworks fault \([^)]*trial-host failure: network, disk, missing trial-image tool\) goes to master\.json's upstream or master status/);
+  assert.match(prompt, /never file it in owner\/game or change owner\/game to work around it\./);
+});
+
+test('unit:tests/master-upstream-rule.test.ts — guide master names trial-host faults and forbids changing the managed repository around them', () => {
+  assert.match(guideTopics.lead, /trial-host fault: the trial host's network, disk or a tool missing from the trial image\) on an install for another repository belongs to Mainworks/);
+  assert.match(guideTopics.lead, /never file it as work in the managed repository or change that repository to work around it\./);
+});

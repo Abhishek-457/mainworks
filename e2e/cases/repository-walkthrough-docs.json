@@ -1,0 +1,13 @@
+{
+  "id": "repository-walkthrough-docs",
+  "title": "Follow the README link from a goal to a live release",
+  "description": "Check the approved introduction, all eleven steps, the trade-offs and the distinction between current behavior, pending verification and future experiments.",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Check the repository walkthrough and README links",
+    "run": "node --import tsx --test tests/readme-commands-and-links-resolve.test.ts",
+    "timeoutSeconds": 120
+  }]
+}

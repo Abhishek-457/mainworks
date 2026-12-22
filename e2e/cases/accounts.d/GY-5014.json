@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a signed-out Builder account relaunches without a strike (GY-5014)",
+  "run": "test ! -e tests/builder-signed-out-relaunches.test.ts || node --import tsx tests/helpers/run-tests.ts tests/builder-signed-out-relaunches.test.ts",
+  "timeoutSeconds": 180
+}

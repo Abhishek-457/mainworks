@@ -1,0 +1,14 @@
+{
+  "id": "backup-rotation-keeps-newest-two",
+  "title": "Deploy and upgrade backups keep only the newest two, so the host disk stops filling",
+  "description": "A real temporary Postgres and a temporary install directory holding five older before-*.json files: the deploy watch's restart backup and then mainworks upgrade's backup each leave exactly the two newest before-*.json files in backups/, the one just written among them. A backup write that fails leaves every existing file in place, and files not named before-*.json are untouched.",
+  "tags": ["deployment", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Back up through a deploy restart and an upgrade beside five older backups",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/backup-rotation-keeps-newest-two.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

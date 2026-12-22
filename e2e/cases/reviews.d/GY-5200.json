@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a product review's serve and screenshots run outside the runtime launch bound and report their own failures (GY-5200)",
+  "run": "test ! -e tests/product-review-preparation-outside-launch-bound.test.ts || node --import tsx tests/helpers/run-tests.ts tests/product-review-preparation-outside-launch-bound.test.ts",
+  "timeoutSeconds": 180
+}

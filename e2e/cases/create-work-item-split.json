@@ -1,0 +1,15 @@
+{
+  "id": "create-work-item-split",
+  "title": "create-work-item's steps are area cases that hold them unchanged and select only the area a change reaches",
+  "description": "The case that held every step as one 100-step run is replaced by area cases under e2e/cases/: work-item-intake, slots-and-hosts, planner, release-gate, reviews, accounts, loop-and-status, sre-and-faults, install-and-deploy, worktrees, knowledge-and-guides, ui and trial-and-e2e. Together they hold every step of the old case unchanged and each runs in gate.core; a change only one area's step files reach selects only that area's case.",
+  "tags": ["api", "work"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command", "name": "the area cases hold every step unchanged and select only the area a change reaches",
+      "run": "test ! -e tests/create-work-item-split.test.ts || node --import tsx tests/helpers/run-tests.ts tests/create-work-item-split.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

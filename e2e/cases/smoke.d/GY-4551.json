@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "command",
+    "name": "an install is reached only locally or on its owner's tailnet: no public link (Funnel), invite or teammate route, command or control remains, up serves with tailscale serve, and the owner's sign-in and agent principals work as before (GY-4551)",
+    "run": "node tests/helpers/run-fast.mjs tests/install-reached-only-on-its-tailnet.test.ts",
+    "timeoutSeconds": 120
+  },
+  {
+    "kind": "command",
+    "name": "an install is reached only locally or on its owner's tailnet: no public link (Funnel), invite or teammate route, command or control remains, up serves with tailscale serve, and the owner's sign-in and agent principals work as before — terminal-open-only-to-permitted-roles (GY-4551)",
+    "run": "node tests/helpers/run-fast.mjs tests/terminal-open-only-to-permitted-roles.test.ts",
+    "timeoutSeconds": 120
+  }
+]

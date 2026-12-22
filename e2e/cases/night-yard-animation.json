@@ -1,0 +1,11 @@
+{
+  "id": "night-yard-animation",
+  "title": "The yard moves: a streak on the trial row and a typed top line, no boot, rain, grain or flicker, and every animation still under reduced motion",
+  "description": "A real browser on the built dashboard: a row whose merge trial is out carries a running light streak and the top line types itself out; no boot screen, rain, grain or flicker-in runs (GY-5363 removed them); with prefers-reduced-motion every animation is still.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "streak, typed line and the motion gates on the dashboard", "run": "npm run test:browser -- browser-tests/night-yard-animation.spec.ts", "timeoutSeconds": 300 }
+  ]
+}

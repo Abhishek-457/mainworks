@@ -1,0 +1,12 @@
+{
+  "id": "worker-verification-request-reuse",
+  "title": "A repeated verify waits on the one host verification already queued for it",
+  "description": "GY-3525 / GY-5835: a worker's repeated verify or check trial for the same head and lease epoch joins the running host verification, while a newer head under the same lease epoch stops the older head's trial, frees its container and slot, refuses its callers naming the newer head, lets the newer head pass and complete, and never lets an old epoch stop a new one. An older head the loop already selected while it waits for a build machine never runs once its replacement is requested, and a resent request for it is refused naming the replacement. GY-5840: two newer heads that each compare against the same check while Git answers never both stay active, in either order; the survivor alone runs, passes and completes.",
+  "tags": ["verification", "verify"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "a newer head stops the older head trial and frees its container and slot while same-head repeats join and old epochs never stop a new epoch, a stale selected head never runs after its replacement, and two concurrent newer heads never both stay active", "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:worker-verification-request-reuse tests/worker-verification-supersede.test.ts", "timeoutSeconds": 300 },
+    { "kind": "command", "name": "repeated and interrupted verify requests share one host verification", "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:worker-verification-request-reuse tests/worker-verification-request-reuse.test.ts", "timeoutSeconds": 300 }
+  ]
+}

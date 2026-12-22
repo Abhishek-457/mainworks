@@ -1,0 +1,16 @@
+{
+  "id": "login-home-once",
+  "title": "One sign-in into a runtime login home starts Builders on the Lead, a build machine and another Lead",
+  "description": "A runtime account on its default login home is signed out: no Builder starts and the Lead status names the one command to run. The owner runs that command once; a Builder then launches on the Lead reading that home, a build-machine hand-off carries that home, and another Lead machine borrows it from the login-home service, with no further sign-in.",
+  "tags": ["api", "fleet"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "one sign-in into the runtime login home serves Builders on the Lead, a build machine and another Lead",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/login-home-once.test.ts",
+      "timeoutSeconds": 120
+    }
+  ]
+}

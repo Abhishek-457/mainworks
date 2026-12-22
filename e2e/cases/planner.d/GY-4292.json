@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "planner drafts again at 30 minutes on an empty board, and wakes when fewer than 4 items are ready, while builders are idle (GY-4292, GY-4314)",
+  "run": "for f in tests/planner-paces-with-empty-board.test.ts tests/planner-wakes-below-four-ready.test.ts; do test ! -e $f || node --import tsx --test $f || exit 1; done",
+  "timeoutSeconds": 120
+}

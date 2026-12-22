@@ -1,0 +1,16 @@
+{
+  "id": "trial-cases-on-test-machine",
+  "title": "A merge trial runs its own e2e cases on the fake test machines when the trial itself runs inside a merge trial",
+  "description": "Runs tests/trial-e2e-cases-run-on-a-test-machine.test.ts as a merge trial does: the trial's cases spread across two ready fake test machines, a secret's and an environment's case run here, a dropped host's case reruns here once, and every case runs here when no host is ready.",
+  "tags": ["remote-shards", "merge-writer"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a trial's e2e cases run on two fake test machines from inside a merge trial",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/trial-e2e-cases-run-on-a-test-machine.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "install-and-deploy",
+  "title": "Install, upgrade and deploy keep their names, units and health",
+  "description": "A CLI launched mid-deploy waits for the matching release, an old-name install upgrades and migrates before the rename lands, a runtime resolves its folder binary, a failed control-plane upgrade files its cause, and the serving readers and login-home unit are declared.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a CLI launched mid-deploy waits for the matching release (GY-4003)",
+      "run": "test ! -e tests/launch-waits-for-handover.test.ts || node --import tsx --test tests/launch-waits-for-handover.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

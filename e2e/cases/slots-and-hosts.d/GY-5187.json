@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "lead status workerVerifications names the machine each verification runs on (GY-5187)",
+  "run": "test ! -e tests/worker-verifications-names-run-host.test.ts || node --import tsx tests/helpers/run-tests.ts tests/worker-verifications-names-run-host.test.ts",
+  "timeoutSeconds": 180
+}

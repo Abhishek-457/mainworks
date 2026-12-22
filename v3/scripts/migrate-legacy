@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Rehearse in a new database. Never start a writer or change the legacy install.
+set -euo pipefail
+umask 077
+fail() { echo "$*" >&2; exit 1; }
+[[ $# == 3 ]] || fail 'Usage: migrate-legacy (--from CLI | BACKUP BACKUP_RECEIPT.json) NEW_DIRECTORY'
+: "${MW_DATABASE_URL:?Set a dedicated empty archive database URL}"
+: "${MW_RESTORE_URL:?Set the isolated legacy restore database URL}"
+mw=${MW_BIN:-mw}
+for tool in "$mw" jq node cmp; do command -v "$tool" >/dev/null || fail "Missing $tool"; done
+if [[ $1 == --from ]]; then
+ : "${DATABASE_URL:?Set the original installation DATABASE_URL}"
+ legacy=("$2")
+ if [[ "$2" == *.mjs ]]; then
+  [[ -r $2 ]] || fail "Cannot read $2"
+  legacy=(node "$2")
+ else
+  command -v "$2" >/dev/null || fail "Missing legacy CLI"
+ fi
+ "$mw" archive check-isolated
+ # Old restore commands initialize tables before checking for existing rows.
+ for url in "$MW_RESTORE_URL" "$MW_DATABASE_URL"; do
+  MW_DATABASE_URL="$url" "$mw" archive check-empty || fail 'Both destinations must be empty and reachable'
+ done
+ mkdir -m 700 -- "$3"
+ root=$(cd -- "$3" && pwd -P)
+ backup=$root/ledger.backup
+ receipt=$root/backup.json
+ "${legacy[@]}" db backup "$backup" >"$receipt"
+ "${legacy[@]}" db verify "$backup" >"$root/verify.json"
+ jq -es '.[1].valid == true and .[0].rows == .[1].rows and .[0].schema == .[1].schema' "$receipt" "$root/verify.json" >/dev/null ||
+  fail 'Legacy verification did not match the backup receipt'
+ out=$root/rehearsal
+else
+ backup=$1 receipt=$2 out=$3
+fi
+digest=$(jq -er '.digest | select(test("^sha256:[a-f0-9]{64}$"))' "$receipt") ||
+ fail 'Use the original JSON output of db backup, including its digest.'
+mkdir -m 700 -- "$out"
+"$mw" migrate "$backup" "$out/inventory" > "$out/preflight.json"
+jq -es '.[0].digest == .[1].digest and .[0].schema == .[1].schema and
+ (.[0].rows == (.[1] | .omitted_tables + {work_items} + (if .worker_checks_present then {worker_checks} else {} end)))' \
+ "$receipt" "$out/preflight.json" >/dev/null || fail 'Backup does not match source receipt.'
+if [[ $1 == --from ]]; then
+ DATABASE_URL="$MW_RESTORE_URL" "${legacy[@]}" db restore "$backup" >"$root/restore.json"
+ unset DATABASE_URL
+fi
+"$mw" archive import-new "$backup" > "$out/archive.json"
+jq -es '.[0].digest == .[1].digest and .[0].rows == .[1].archived_rows' \
+ "$receipt" "$out/archive.json" >/dev/null || fail 'Archive differs from source receipt.'
+"$mw" archive export "$digest" "$out/roundtrip"
+cmp -- "$backup" "$out/roundtrip" || fail 'Exported bytes differ from backup.'
+rm -- "$out/roundtrip"
+MW_ARCHIVE_INVENTORY_SHA256=$(jq -er .inventory_sha256 "$out/archive.json") \
+ "$mw" adopt import "$digest" > "$out/adoption.json"
+"$mw" reconcile "$digest" > "$out/comparison.json"
+plan=null
+if [[ -n ${MW_MIGRATION_REPO:-} ]]; then
+ "$mw" cutover "$digest" "$MW_MIGRATION_REPO" > "$out/cutover.json"
+ plan=$(jq -ec --arg digest "$digest" --slurpfile adoption "$out/adoption.json" '
+   if .digest==$digest and (.items|length)==$adoption[0].held and all(.items[]; .action=="hold")
+   then {main, blocked_items:([.items[]|select(.blockers|length>0)]|length),
+         by_reason:([.items[].blockers[]?]|group_by(.)|map({key:.[0],value:length})|from_entries)}
+   else error("Cutover plan does not account for held work") end' "$out/cutover.json")
+fi
+jq -es --argjson plan "$plan" '.[0] as $a | .[1] as $b | .[2] as $c |
+ if $a.work_items == ($b.held + $b.archived) and $a.work_items == $c.matched_items and $c.unmatched_pins == 0
+ then {mode:"rehearsal",digest:$a.digest,schema:$a.schema,matched:$c.matched_items,held:$b.held,archived:$b.archived,pins:$c.unfinished_scenario_pins} + (if $plan then {cutover:$plan} else {} end)
+ else error("Incomplete comparison") end' "$out/archive.json" "$out/adoption.json" "$out/comparison.json" | tee "$out/result.json"

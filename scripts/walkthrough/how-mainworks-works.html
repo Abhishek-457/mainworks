@@ -1,0 +1,397 @@
+<title>How Mainworks Works</title>
+<style>
+/* Layout: one column holding the walkthrough player; Mainworks palette */
+:root {
+  --bg: #f5f6f7;
+  --surface: #ffffff;
+  --fg: #1b2129;
+  --muted: #5b6672;
+  --rule: #d9dee3;
+  --accent: #b5480f;
+  --accent-soft: #fbe9df;
+  --steel: #2f4a63;
+  --ok: #2c7a4b;
+  --bad: #b3362a;
+  --ext: #6a4bb5;
+  --ext-soft: #efe9fb;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161b; --surface: #1a2027; --fg: #e6eaee; --muted: #9aa6b2; --rule: #2c343d;
+    --accent: #f08a4b; --accent-soft: #3a2418; --steel: #8fb3d6; --ok: #6fcf97; --bad: #f08a80; --ext: #b9a2f0; --ext-soft: #2a2140; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161b; --surface: #1a2027; --fg: #e6eaee; --muted: #9aa6b2; --rule: #2c343d;
+  --accent: #f08a4b; --accent-soft: #3a2418; --steel: #8fb3d6; --ok: #6fcf97; --bad: #f08a80; --ext: #b9a2f0; --ext-soft: #2a2140; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-inline: 20px; padding-block: 40px 64px;
+}
+main { max-width: 760px; margin: 0 auto; display: grid; gap: 48px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 800; line-height: 1.05; }
+h2 { font-size: 1.45rem; font-weight: 700; margin-bottom: 12px; }
+h3 { font-size: 1.02rem; font-weight: 700; }
+p { margin: 0; max-width: 65ch; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+header { display: grid; gap: 14px; }
+.lede { font-size: 1.12rem; color: var(--muted); }
+code { font-family: var(--font-mono); font-size: 0.88em; }
+section { display: grid; gap: 14px; }
+
+/* Walkthrough player */
+.player { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; display: grid; }
+.screen { position: relative; aspect-ratio: 16 / 9; max-width: 100%; background: var(--bg); }
+.screen svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.poster { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; background: color-mix(in srgb, var(--bg) 82%, transparent); border: 0; cursor: pointer; color: var(--fg); font: inherit; width: 100%; }
+.poster[hidden] { display: none !important; }
+.poster .big { width: 64px; height: 64px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
+.poster .big::after { content: ""; border-left: 20px solid var(--surface); border-top: 12px solid transparent; border-bottom: 12px solid transparent; margin-left: 6px; }
+.poster strong { font-family: var(--font-display); font-size: 1.2rem; }
+.poster span { color: var(--muted); font-size: 0.9rem; }
+.caption { height: 6.4em; padding: 10px 16px; border-top: 1px solid var(--rule); font-size: 0.98rem; display: flex; align-items: center; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px 14px; }
+.controls button { font: inherit; font-size: 0.85rem; border: 1px solid var(--rule); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.controls button:focus-visible, .chapters button:focus-visible, .poster:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#play { min-width: 76px; font-weight: 600; }
+#scrub { flex: 1 1 200px; min-width: 0; accent-color: var(--accent); }
+#clock { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chapters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 16px; }
+.chapters button { font: inherit; font-size: 0.78rem; font-family: var(--font-mono); border: 1px solid var(--rule); background: transparent; color: var(--muted); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.chapters button.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+/* Shapes inside the animation */
+.v-card rect { fill: var(--surface); stroke: var(--rule); stroke-width: 1.5; }
+.v-card.hl rect { stroke: var(--accent); stroke-width: 2; }
+.v-card.ok rect { stroke: var(--ok); stroke-width: 2; }
+.v-card.bad rect { stroke: var(--bad); stroke-width: 2; }
+.v-card.steel rect { fill: var(--steel); stroke: var(--steel); }
+.v-card.steel text { fill: var(--surface); }
+.t-title { font-family: var(--font-display); font-weight: 700; font-size: 16px; fill: var(--fg); }
+.t-sub { font-family: var(--font-body); font-size: 12.5px; fill: var(--muted); }
+.t-key { font-family: var(--font-mono); font-size: 13px; fill: var(--accent); font-weight: 500; }
+.t-label { font-family: var(--font-mono); font-size: 12px; fill: var(--muted); letter-spacing: 0.06em; }
+.t-scene { font-family: var(--font-mono); font-size: 13px; fill: var(--accent); letter-spacing: 0.08em; }
+.t-brand { font-family: var(--font-display); font-weight: 800; font-size: 15px; fill: var(--fg); }
+.t-nav { font-family: var(--font-body); font-weight: 600; font-size: 12.5px; fill: var(--muted); }
+.t-nav.on { fill: var(--accent); }
+.t-code { font-family: var(--font-mono); font-size: 11px; fill: var(--fg); }
+.t-add { font-family: var(--font-mono); font-size: 11px; fill: var(--ok); }
+.t-del { font-family: var(--font-mono); font-size: 11px; fill: var(--bad); }
+.v-line { stroke: var(--muted); stroke-width: 2; fill: none; }
+.v-line.bad { stroke: var(--bad); }
+.v-ring { fill: none; stroke: var(--steel); stroke-width: 3; }
+.v-dot { fill: var(--accent); }
+.v-bar-bg { fill: var(--rule); }
+.v-bar { fill: var(--ok); }
+.ok-text { fill: var(--ok); }
+.bad-text { fill: var(--bad); }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">Mainworks · how it works</span>
+    <h1>From a goal to production</h1>
+    <p class="lede">The human keeps goals, money and credentials. The Lead (master) decides. The loop dispatches Builders, requests review and proof, and drives the merge writer across compute machines and the coordinator.</p>
+  </header>
+
+  <section aria-labelledby="watch">
+    <div class="player">
+      <div class="screen">
+        <svg id="stage" viewBox="0 0 960 540" role="img" aria-label="Animated walkthrough of Mainworks taking a goal to production across Map, Work, Task and Lead"></svg>
+        <button class="poster" id="poster" type="button" aria-label="Play the walkthrough">
+          <div class="big" aria-hidden="true"></div>
+          <strong>How Mainworks works</strong>
+          <span>11 short scenes · 95 seconds</span>
+        </button>
+      </div>
+      <div class="caption" id="caption" aria-live="polite">Press play to follow one goal from a sentence to production.</div>
+      <div class="controls">
+        <button type="button" id="play">Play</button>
+        <input type="range" id="scrub" min="0" max="95" step="0.1" value="0" aria-label="Position in the walkthrough">
+        <span id="clock">0:00 / 1:35</span>
+      </div>
+      <div class="chapters" id="chapters"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const stage = document.getElementById('stage');
+  const DURATION = 95;
+  const objs = [], updaters = [];
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || stage).appendChild(e);
+    return e;
+  }
+  function text(parent, x, y, cls, str, anchor = 'middle') { const t = el('text', { x, y, class: cls, 'text-anchor': anchor }, parent); t.textContent = str; return t; }
+  function card(w, h, title, sub, cls, key) {
+    const g = el('g', { class: 'v-card ' + (cls || '') });
+    el('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: 10 }, g);
+    let y = sub ? -4 : 6;
+    if (key) { text(g, 0, -h / 2 + 22, 't-key', key); y = sub ? 6 : 12; }
+    text(g, 0, y, 't-title', title);
+    if (sub) text(g, 0, y + 20, 't-sub', sub);
+    return g;
+  }
+  function label(str, cls) { const g = el('g', {}); text(g, 0, 0, cls || 't-label', str); return g; }
+  function line(points, cls) { const g = el('g', {}); el('path', { d: 'M' + points.map(p => p.join(' ')).join(' L'), class: 'v-line ' + (cls || ''), 'marker-end': 'url(#arrow)' }, g); return g; }
+  const defs = el('defs', {});
+  const marker = el('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0 0 L10 5 L0 10 z', class: 'v-dot' }, marker);
+
+  // Mainworks top bar chrome with the factory-roof mark (one window lit) and the four places.
+  const bar = el('g', {});
+  el('rect', { x: 0, y: 0, width: 960, height: 50, fill: '#ffffff', stroke: '#d9dee3', 'stroke-width': 1 }, bar);
+  const mark = el('g', { transform: 'translate(18 11) scale(0.44)' }, bar);
+  el('rect', { width: 64, height: 64, rx: 14, fill: '#111714' }, mark);
+  el('path', { d: 'M12 50V24L26 34V24L40 34V24L54 34V50Z', stroke: '#c5e69b', 'stroke-width': 4.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }, mark);
+  el('rect', { x: 19, y: 40, width: 8, height: 6, rx: 1.5, fill: '#F5B86A' }, mark);
+  el('rect', { x: 31, y: 40, width: 8, height: 6, rx: 1.5, fill: '#c5e69b', opacity: '.45' }, mark);
+  el('rect', { x: 43, y: 40, width: 5, height: 6, rx: 1.5, fill: '#c5e69b', opacity: '.45' }, mark);
+  text(bar, 54, 31, 't-brand', 'Mainworks', 'start');
+  const navNames = ['Map', 'Work', 'Lead', 'Settings'];
+  const navEls = navNames.map((n, i) => text(bar, 175 + i * 74, 31, 't-nav', n, 'start'));
+  const sceneLabel = text(bar, 932, 31, 't-scene', '', 'end');
+
+  function A(g) {
+    const k = [];
+    const o = {
+      at(t, x, y, s = 1) { k.push([t, x, y, 0, s * 0.94], [t + 0.5, x, y, 1, s]); return o; },
+      to(t, x, y, s, d = 0.9) { const p = k[k.length - 1]; k.push([t, p[1], p[2], p[3], p[4]], [t + d, x, y, p[3], s == null ? p[4] : s]); return o; },
+      out(t) { const p = k[k.length - 1]; k.push([t, p[1], p[2], p[3], p[4]], [t + 0.45, p[1], p[2], 0, p[4]]); return o; },
+    };
+    objs.push({ g, k });
+    return o;
+  }
+  const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  function pose(k, t) {
+    if (t < k[0][0]) return [k[0][1], k[0][2], 0, k[0][4]];
+    for (let i = k.length - 1; i >= 0; i--) {
+      if (t >= k[i][0]) {
+        const a = k[i], b = k[i + 1];
+        if (!b) return [a[1], a[2], a[3], a[4]];
+        const e = ease((t - a[0]) / ((b[0] - a[0]) || 1));
+        return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e, a[4] + (b[4] - a[4]) * e];
+      }
+    }
+    return [0, 0, 0, 1];
+  }
+
+  const chapters = [[0, 'Roles'], [9, 'Decide'], [18, 'Loop'], [27, 'Ready'], [36, 'Build'], [45, 'Review'], [54, 'Merge trial'], [63, 'Deploy'], [72, 'Revert'], [81, 'Failures'], [90, 'Where things run']];
+  const sceneNav = [0, 2, 1, 1, 1, 1, 1, 1, 1, 2, 3];
+  updaters.push(t => {
+    let i = 0; chapters.forEach(([s], j) => { if (t >= s) i = j; });
+    sceneLabel.textContent = String(i + 1).padStart(2, '0') + ' · ' + chapters[i][1].toUpperCase();
+    navEls.forEach((n, j) => n.setAttribute('class', j === sceneNav[i] ? 't-nav on' : 't-nav'));
+  });
+  const ok = (s, x, y, at, out) => { const g = el('g', {}); text(g, 0, 0, 't-title ok-text', '✓ ' + s, 'start'); A(g).at(at, x, y).out(out); };
+
+  // 1 · Roles & Map (0–9): Map as home + roles overview
+  const mapHome = el('g', { class: 'v-card ok' });
+  el('rect', { x: -430, y: -36, width: 860, height: 72, rx: 10 }, mapHome);
+  text(mapHome, -408, -8, 't-title ok-text', 'MAP · HOME', 'start');
+  text(mapHome, -408, 16, 't-sub', 'The code as buildings  ·  2 builders at work  ·  Waiting yard · 3  ·  Overview: bottleneck and decisions', 'start');
+  A(mapHome).at(-0.5, 480, 102).out(8.5);
+  A(card(270, 76, 'Human (owner)', 'goals · money · credentials', 'hl')).at(-0.5, 190, 200).out(8.5);
+  A(card(270, 76, 'Lead (Master AI)', 'decides · plans · unblocks', 'steel')).at(-0.5, 480, 200).out(8.5);
+  A(card(270, 76, 'Caretaker', 'checks health every 30m', '')).at(-0.5, 770, 200).out(8.5);
+  A(card(270, 76, 'Loop (plain code)', 'dispatches · reviews · proves', 'hl')).at(-0.5, 290, 315).out(8.5);
+  A(card(270, 76, 'Builders (AI)', 'write code in worktrees')).at(-0.5, 670, 315).out(8.5);
+  A(card(650, 58, 'Merge writer + compute machines', 'trials on latest main · tests run on compute machines first', 'ok')).at(-0.5, 480, 425).out(8.5);
+
+  // 2 · Decide & Lead conversation (9–18)
+  const lead = el('g', { class: 'v-card' });
+  el('rect', { x: -420, y: -185, width: 840, height: 370, rx: 12 }, lead);
+  text(lead, -396, -152, 't-label', 'LEAD CONVERSATION · CARDS YOU CAN ACT ON · TERMINAL ONE CLICK AWAY', 'start');
+  el('rect', { x: -396, y: -132, width: 380, height: 76, rx: 8, fill: '#fbe9df', stroke: '#b5480f' }, lead);
+  text(lead, -380, -104, 't-key', 'YOU', 'start');
+  text(lead, -380, -82, 't-title', 'Ship the onboarding flow this week.', 'start');
+  el('rect', { x: -396, y: -38, width: 792, height: 108, rx: 8, fill: '#f5f6f7', stroke: '#2f4a63' }, lead);
+  text(lead, -380, -10, 't-key', 'LEAD · FILED 3 TASKS WITH CHECKABLE CRITERIA', 'start');
+  text(lead, -380, 14, 't-title', 'GY-1 Connect account  ·  GY-2 Confirm Builder  ·  GY-3 First merge', 'start');
+  text(lead, -380, 38, 't-sub', 'Human keeps only: goals & priorities · money & accounts · credentials for people.', 'start');
+  el('rect', { x: -396, y: 90, width: 250, height: 42, rx: 8, fill: '#2c7a4b', stroke: '#2c7a4b' }, lead);
+  text(lead, -271, 116, 't-title', 'Approve goal', 'middle');
+  el('rect', { x: -130, y: 90, width: 230, height: 42, rx: 8, fill: '#ffffff', stroke: '#d9dee3' }, lead);
+  text(lead, -15, 116, 't-sub', 'Open live terminal →', 'middle');
+  A(lead).at(9.2, 480, 295).out(17.5);
+
+  // 3 · Loop (18–27)
+  const ring = el('g', {});
+  el('circle', { cx: 0, cy: 0, r: 92, class: 'v-ring' }, ring);
+  const tick = el('circle', { cx: 0, cy: -92, r: 9, class: 'v-dot' }, ring);
+  text(ring, 0, -6, 't-title', 'Loop');
+  text(ring, 0, 16, 't-sub', 'plain code, every cycle');
+  A(ring).at(18.3, 480, 295).out(26.5);
+  updaters.push(t => { const a = t * Math.PI / 2; tick.setAttribute('cx', (Math.sin(a) * 92).toFixed(1)); tick.setAttribute('cy', (-Math.cos(a) * 92).toFixed(1)); });
+  ['dispatch builders', 'release backlog', 'review', 'proof', 'merge writer', 'caretaker'].forEach((w, i) => {
+    const ang = -Math.PI / 2 + i * Math.PI / 3, r = 175;
+    A(label(w.toUpperCase(), 't-key')).at(19 + i * 0.6, 480 + Math.cos(ang) * r, 300 + Math.sin(ang) * r * 0.85).out(26.5);
+  });
+
+  // 4 · Ready & Work page (27–36)
+  const workView = el('g', { class: 'v-card' });
+  el('rect', { x: -420, y: -185, width: 840, height: 370, rx: 12 }, workView);
+  text(workView, -396, -152, 't-label', 'WORK · GROUPED BY GOAL · NEEDS YOU PINNED ON TOP', 'start');
+  el('rect', { x: -396, y: -134, width: 792, height: 58, rx: 8, fill: '#fbe9df', stroke: '#b5480f' }, workView);
+  text(workView, -380, -108, 't-key', 'NEEDS YOU (1)', 'start');
+  text(workView, -380, -88, 't-sub', 'GY-9  Approve npm publish token scope  ·  waiting 4m', 'start');
+  text(workView, -396, -50, 't-label', 'GOAL: FIRST-RUN ONBOARDING', 'start');
+  el('rect', { x: -396, y: -36, width: 792, height: 58, rx: 8, fill: '#ffffff', stroke: '#2c7a4b' }, workView);
+  text(workView, -380, -10, 't-title', 'GY-1  Connect account & confirm Builder', 'start');
+  text(workView, -380, 10, 't-sub', 'Ready → Builder starts next cycle  ·  criteria + e2e proof bound', 'start');
+  el('rect', { x: -396, y: 36, width: 792, height: 58, rx: 8, fill: '#ffffff', stroke: '#d9dee3' }, workView);
+  text(workView, -380, 62, 't-title', 'GY-2  Ship first change', 'start');
+  text(workView, -380, 82, 't-sub', 'Held — waiting for GY-1', 'start');
+  text(workView, 0, 146, 't-label', 'NO ONE BUILDS UNTIL THE TASK SAYS WHAT DONE MEANS');
+  A(workView).at(27.2, 480, 295).out(35.5);
+
+  // 5 · Build & Task page with diff and live session (36–45)
+  const taskPage = el('g', { class: 'v-card' });
+  el('rect', { x: -430, y: -195, width: 860, height: 390, rx: 12 }, taskPage);
+  text(taskPage, -406, -162, 't-key', 'TASK · GY-1 · CONNECT ACCOUNT & CONFIRM BUILDER', 'start');
+  text(taskPage, 406, -162, 't-sub', 'Builder in worktree · under lease', 'end');
+  // Left pane: Diff
+  el('rect', { x: -406, y: -142, width: 400, height: 276, rx: 8, fill: '#f5f6f7', stroke: '#d9dee3' }, taskPage);
+  text(taskPage, -390, -118, 't-label', 'DIFF · src/setup.ts (+14 -3)', 'start');
+  text(taskPage, -390, -90, 't-code', '  export function confirmBuilder(fleet) {', 'start');
+  text(taskPage, -390, -68, 't-del', '-   return fleet.accounts.length > 0;', 'start');
+  text(taskPage, -390, -46, 't-add', '+   return fleet.accounts.some(a =>', 'start');
+  text(taskPage, -390, -24, 't-add', '+     a.eligible && a.smoke === "pass");', 'start');
+  text(taskPage, -390, -2, 't-code', '  }', 'start');
+  text(taskPage, -390, 44, 't-label', 'CHECKS', 'start');
+  text(taskPage, -390, 68, 't-add', '✓ unit:confirm-builder (passed)', 'start');
+  text(taskPage, -390, 90, 't-add', '✓ typecheck + build (passed)', 'start');
+  // Right pane: Live session
+  el('rect', { x: 10, y: -142, width: 396, height: 276, rx: 8, fill: '#12161b', stroke: '#2c343d' }, taskPage);
+  text(taskPage, 26, -118, 't-key', 'LIVE SESSION · claude-builder-1', 'start');
+  text(taskPage, 26, -90, 't-sub', '$ npm run test:affected -- tests/setup.test.ts', 'start');
+  text(taskPage, 26, -66, 't-add', 'ok 1 - unit:confirm-builder (142ms)', 'start');
+  text(taskPage, 26, -42, 't-sub', '$ git commit -m "GY-1: confirm builder"', 'start');
+  text(taskPage, 26, -18, 't-sub', '$ mainworks complete GY-1 1 --head 9c0945f', 'start');
+  text(taskPage, 26, 8, 't-add', 'Submitted head 9c0945f. Lease ended.', 'start');
+  text(taskPage, 0, 166, 't-label', 'SUBMITTING ENDS THE LEASE · BUILDERS PUSH NOTHING');
+  A(taskPage).at(36.2, 480, 295).out(44.5);
+
+  // 6 · Review (45–54)
+  A(card(200, 60, 'GY-1 head', 'submitted', 'hl')).at(45.3, 170, 265).out(53.5);
+  A(line([[275, 265], [350, 265]])).at(46.2, 0, 0).out(53.5);
+  A(card(260, 70, 'Independent reviewer', 'never the builder', 'ok')).at(46.6, 490, 265).out(53.5);
+  ok('Criteria met', 650, 220, 48, 53.5);
+  ok('Exact head approved', 650, 260, 48.8, 53.5);
+  ok('Proofs named', 650, 300, 49.6, 53.5);
+  A(label('sensitive changes: approved before merge · others: reviewed after')).at(50.6, 480, 430).out(53.5);
+
+  // 7 · Merge trial (54–63)
+  A(card(150, 54, 'main', 'latest tip', 'steel')).at(54.3, 170, 185).out(62.5);
+  A(card(150, 54, 'GY-1 head', 'approved', 'hl')).at(54.6, 170, 345).out(62.5);
+  A(line([[250, 185], [370, 250]])).at(55.4, 0, 0).out(62.5);
+  A(line([[250, 345], [370, 285]])).at(55.6, 0, 0).out(62.5);
+  A(card(230, 74, 'Merge trial', 'compute machines first')).at(56, 490, 265).out(62.5);
+  A(line([[610, 265], [655, 265]])).at(57, 0, 0).out(62.5);
+  ok('Build', 670, 240, 57.4, 62.5);
+  ok('Tests and proofs', 670, 280, 58, 62.5);
+  A(card(460, 58, 'Merge writer pushes main', 'with its own key · nobody else writes main', 'steel')).at(59.2, 480, 425).out(62.5);
+
+  // 8 · Deploy (63–72)
+  [['main', 'new commit'], ['Deploy', 'build + restart'], ['Health + e2e', 'required cases'], ['Live', 'serving it']].forEach(([t1, t2], i) => {
+    A(card(170, 66, t1, t2, i === 3 ? 'ok' : '')).at(63.4 + i * 1.3, 140 + i * 225, 235).out(71.5);
+    if (i < 3) A(line([[228 + i * 225, 235], [272 + i * 225, 235]])).at(64 + i * 1.3, 0, 0).out(71.5);
+  });
+  A(card(420, 60, 'Post-merge review', 'normal changes are reviewed once live', 'hl')).at(67.8, 480, 375).out(71.5);
+  A(label('the loop deploys main itself')).at(68.8, 480, 460).out(71.5);
+
+  // 9 · Revert (72–81)
+  A(card(320, 62, 'A required live case fails', 'after GY-1 is served', 'bad')).at(72.3, 480, 140).out(80.5);
+  A(line([[480, 175], [480, 235]], 'bad')).at(73.4, 0, 0).out(80.5);
+  A(card(360, 64, 'Merge writer reverts GY-1', 'automatically, on latest main', 'ok')).at(73.8, 480, 270).out(80.5);
+  A(line([[480, 305], [480, 365]])).at(75.2, 0, 0).out(80.5);
+  A(card(360, 64, 'Last good commit serves again', 'a re-land item is filed', 'hl')).at(75.6, 480, 400).out(80.5);
+
+  // 10 · Failures (81–90)
+  ['Trial fails on main', 'Worker blocked', 'Deploy fails'].forEach((s, i) => A(card(240, 52, s, '', 'bad')).at(81.3 + i * 0.4, 200 + i * 280, 130).out(90.5));
+  A(card(380, 60, 'Loop & caretaker surface the cause', 'once per new cause', 'hl')).at(82.8, 480, 245).out(90.5);
+  A(card(380, 60, 'Lead diagnoses, files a repair', 'a Builder fixes it · every gate stays', 'steel')).at(84, 480, 345).out(90.5);
+  A(label('AGENTS CHECK AGENTS · THE HUMAN KEEPS THREE DECISIONS', 't-scene')).at(85.6, 480, 455).out(90.5);
+
+  // 11 · Where things run (90–95)
+  const where = el('g', {});
+  el('image', { href: '../../docs/diagrams/where-things-run.svg', x: -480, y: -245, width: 960, height: 490 }, where);
+  A(where).at(90.2, 480, 295, 0.96).out(94.6);
+
+  const captions = [
+    [0, 9, 'The Map is home: the code and who is building in it. The human sets goals. The master (AI) decides. The loop (plain code) acts. Workers build. The merge writer is the only writer of main.'],
+    [9, 13, 'In Lead, the human keeps three decisions: goals and priorities, money and accounts, and credentials for people.'],
+    [13, 18, 'The Lead conversation turns goals into cards you can act on and files work items with checkable criteria and proofs.'],
+    [18, 27, 'Every cycle the loop dispatches workers and requests independent review and proof, then drives the merge writer while the caretaker checks health.'],
+    [27, 36, 'Work groups tasks by goal with Needs you pinned on top. A released feature goes straight to a worker when its dependencies are done.'],
+    [36, 45, 'On the Task page you inspect the diff, checks and live session. A worker builds in its own worktree under a lease, commits, and submits the exact head.'],
+    [45, 54, 'An independent reviewer judges the exact head against its criteria. Sensitive changes are approved before merge.'],
+    [54, 63, 'The merge writer trials the head on the latest main, running test shards on compute machines first, and merges only when all pass.'],
+    [63, 72, 'The loop deploys main and checks health and required end-to-end cases. Normal changes get a post-merge review.'],
+    [72, 81, 'If a required live case fails, the merge writer reverts the merge automatically and files a re-land item.'],
+    [81, 90, 'Any failure goes to the master, which diagnoses it and files a repair. Agents check agents; gates never relax.'],
+    [90, 95, 'Coordinator, compute machines and caretaker. mainworks guide infra lists each part and its logs.'],
+  ];
+  const capEl = document.getElementById('caption');
+  const playBtn = document.getElementById('play'), scrub = document.getElementById('scrub');
+  const clock = document.getElementById('clock'), poster = document.getElementById('poster');
+  const chapWrap = document.getElementById('chapters');
+  const chapBtns = chapters.map(([s, name], i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = (i + 1) + ' ' + name;
+    b.addEventListener('click', () => { seek(s + 0.01); if (!playing) render(); });
+    chapWrap.appendChild(b);
+    return b;
+  });
+  const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  let t = 0, playing = false, last = 0, lastCap = '';
+  function render() {
+    for (const o of objs) {
+      const p = pose(o.k, t);
+      if (p[2] < 0.01) { o.g.style.display = 'none'; continue; }
+      o.g.style.display = '';
+      o.g.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ') scale(' + p[3].toFixed(3) + ')');
+      o.g.style.opacity = p[2].toFixed(3);
+    }
+    for (const u of updaters) u(t);
+    const cap = captions.find(([a, b]) => t >= a && t < b) || captions[captions.length - 1];
+    if (cap[2] !== lastCap) { capEl.textContent = cap[2]; lastCap = cap[2]; }
+    scrub.value = t.toFixed(1);
+    clock.textContent = fmt(t) + ' / ' + fmt(DURATION);
+    let ci = 0; chapters.forEach(([s], j) => { if (t >= s) ci = j; });
+    chapBtns.forEach((b, j) => b.classList.toggle('on', j === ci));
+  }
+  function frame(now) {
+    if (!playing) return;
+    t = Math.min(DURATION, t + (now - last) / 1000);
+    last = now; render();
+    if (t >= DURATION) { pause(); return; }
+    requestAnimationFrame(frame);
+  }
+  function play() { if (t >= DURATION) t = 0; playing = true; poster.hidden = true; playBtn.textContent = 'Pause'; last = performance.now(); requestAnimationFrame(frame); }
+  function pause() { playing = false; playBtn.textContent = t >= DURATION ? 'Replay' : 'Play'; }
+  function seek(s) { t = Math.max(0, Math.min(DURATION, s)); poster.hidden = true; if (playing) last = performance.now(); render(); }
+  playBtn.addEventListener('click', () => (playing ? pause() : play()));
+  poster.addEventListener('click', play);
+  scrub.addEventListener('input', () => seek(parseFloat(scrub.value)));
+  document.addEventListener('keydown', e => {
+    if (e.target === scrub || (e.target.closest && e.target.closest('.chapters'))) return;
+    if (e.code === 'Space' && e.target.closest && e.target.closest('.player')) { e.preventDefault(); playing ? pause() : play(); }
+  });
+  render();
+})();
+</script>

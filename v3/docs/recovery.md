@@ -1,0 +1,49 @@
+# Resume a Builder in the local pilot
+
+If an account runs out of credits, the trusted Builder wrapper should exit 75. A manual run stops. The loop retries after a delay and parks the item at three consecutive infrastructure failures. Restore capacity or select another approved account in the external wrapper, keep the project configuration unchanged and use `mw step ID` to resume a parked item. Mainworks rejects configuration changes while work is unfinished. Account selection and budget authority remain external.
+
+The next Builder sees `MW_RESUMED=1`, the same title, criteria, original repair reason, previous submission when applicable, and a fresh detached checkout of the original base with recovered edits. Inspect `git status` and `git diff`, finish the work, run checks and commit. A wrapper that normally copies starter files should skip that step on resume. Edits from local commits, staged files and working files return as **unstaged changes**. Local commit history and staging choices are discarded. The Test Runner still integrates against current main and all subsequent checks still apply.
+
+## What survives
+
+1. Before launching the Builder the Coordinator writes a private marker next to the bare repository in `<repo>.mw-recovery/<work-id>/checkpoint.json`. The checkout is a sibling of the marker. Keep the parent directory writable and private. The ledger supplies the brief on every assignment. The marker binds the edits to the title, criteria and previous submission.
+2. After a timeout, Builder crash or unsuccessful exit, the Coordinator compares the working files against the original base using a separate Git index. It atomically replaces the marker with the edits before removing the interrupted tree. A failed save leaves the active checkout available. The pilot limits saved edits to 32 MiB. If exceeded, move large generated files out of the active tree before retrying.
+3. If the Coordinator itself dies, wait for the assignment lease to expire. Check that any detached child processes have stopped. The next claim on the same host recovers the marked tree before replacing it. This covers process loss on an intact filesystem. Disk loss, incomplete writes inside an edited file and background processes continuing to modify files remain risks.
+4. After a successful submission the Coordinator waits for the ledger to accept the handoff before deleting the work item's recovery directory. A later rejection begins a fresh repair with the submitted commit available in `$HOME/previous`.
+
+## Boundaries
+
+Recovery carries regular file contents, executable bits and deletions. It skips ignored untracked files, symlinks, Git metadata, hooks, local config, the temporary home, common credential paths and recognized key or token patterns. Some legitimate files matching these filters may need recreation. Never place secrets in the checkout, brief or command output. Pattern matching cannot identify arbitrary credentials or sanitize code intentionally committed for submission. This feature is for trusted single-host projects. It does not provide isolation, cross-machine transfer or backup.
+
+## Account failover
+
+With named Builder accounts, a retry prefers an alias that already built the item, so ordinary rework keeps its context. When that alias is unavailable at resume, for example out of credit, dispatch tries the other eligible Builders in pool order. The new alias receives `MW_RESUMED=1` and the saved edits. Every alias that built the item stays recorded and can never review it. A new Builder is withheld while it is the last independent Code Reviewer. Without an independent reviewer, review waits and nothing launches.
+
+The resumed Builder's `MW_REASON` starts with the failure summary, followed by the original repair instruction kept in the checkpoint. The interruption that caused the retry is not passed as the repair reason. The ledger keeps the raw reason.
+
+Earlier tests assumed a resumed Builder always ran on a different alias without making the first one unavailable. That contradicted the prior-Builder preference in `Project.candidates` (#6041, which handles stale rehearsal bases, left that preference untouched). `TestAcceptedHandoff` now publishes the first alias as exhausted at resume and checks the edits, one launch per alias, the release of reservations, removal of the checkpoint and review by the independent alias only.
+
+## Verify
+
+Run the whole runner package, never a list of selected test names, against disposable Git repositories and PostgreSQL. The repository-owned entry point `v3/scripts/verify-runner` runs `go test -count=1 ./internal/runner` with no name filter, so an arbitrary new test in the package is selected automatically (`TestVerifyEntrySelectsNewTests` proves this on a disposable module fixture under a temporary directory).
+
+Shared verification of any change under `v3/` goes through `v3/scripts/verify-v3`, which invokes that entry point in gate mode. This path is deliberately separate from the legacy V2 delivery adapter declared in `mainworks.json`: that adapter's isolated preMerge context has neither a disposable PostgreSQL nor nested user namespaces, so a gate wired there exits 75 on every future V3 submission and could never count as evidence. `TestVerifyEntrySelectsNewTests` asserts both that the shared path invokes the entry point and that the V2 adapter does not.
+
+The default **gate mode** is the only mode that counts as evidence. Before any test starts it checks both mandatory capabilities, a disposable PostgreSQL and nested sandbox namespaces. If either is missing it prints `infrastructure unavailable` with the missing capability and exits 75, which a gate treats as an infrastructure failure, never a pass. Otherwise it sets `MW_REQUIRE_DATABASE_TESTS=1` and `MW_REQUIRE_SANDBOX_TESTS=1`, and `MW_QUEUE_BENCH=1` when the package contains the queue benchmark (a test reading `MW_QUEUE_BENCH`, such as `TestOrderedQueueSixtyThreeWaiting`), so the benchmark runs instead of skipping. Without the benchmark, as on the current base, that flag stays unset. Gate mode refuses test filters, runs verbosely and exits 75 if any test skipped other than the external `TestDashboardProducerTrial`. Exit 0 means the whole package ran and passed. Exit 1 means a test failed. `TestVerifyEntryGateRefusesMissingCapability`, `TestVerifyEntryGateRefusesSkips` and `TestVerifyEntryGateEnablesQueueBench` cover these paths.
+
+`MW_VERIFY_MODE=partial` is for developers only. Missing capabilities turn into skips with a `PARTIAL run` warning and the run is labelled `not gate evidence`. An explicit `MW_REQUIRE_DATABASE_TESTS=1` or `MW_REQUIRE_SANDBOX_TESTS=1` still makes a missing capability fail. `MW_VERIFY_WITHOUT="database sandbox"` treats capabilities as missing, which can only make the gate refuse. `MW_VERIFY_PARALLEL` bounds concurrent tests, 2 by default, so the package's disposable clusters and bwrap sandboxes do not exhaust the host's user namespaces while other suites share the machine. The entry point defaults `CGO_ENABLED=0` because the package is pure Go.
+
+Prerequisites for a gate run. All are mandatory except the external dashboard trial. A missing one makes the gate exit 75, never pass:
+
+- `git` and `python3` on PATH. Each test creates its own bare repository with `demo/setup.py`.
+- PostgreSQL. Set `MW_TEST_DATABASE_URL` to a disposable database, or install `initdb` and `pg_ctl` (or set `MW_TEST_POSTGRES_BIN`) so `internal/pgtest` starts a private cluster per test. The private cluster refuses to run as root.
+- `/usr/bin/bwrap` able to create user, mount and network namespaces and read `/proc/self/ns/net`, for the rehearsal and migration check tests. Container nesting depth or exhausted `/proc/sys/user/max_*_namespaces` make this unavailable.
+- Go module dependencies available offline, a populated module cache or vendor directory, as the gate image provides with its dependency bundle.
+- `node` on PATH with the `playwright` package resolvable from `v3/scripts`, either from a parent `node_modules` or through `NODE_PATH` (for example `NODE_PATH=/node_modules` when the gate image mounts its dependencies there). `TestInteractiveRealBrowser` drives the shipped `qa-interactive-wrapper.cjs` and `qa-interactive.cjs` in a real browser and skips without them, so the gate exits 75 (seen at `interactive_test.go:419`).
+- A Chromium for that test: `CHROMIUM` set to a system binary such as `/usr/bin/chromium`, or Playwright's own Chromium installed under `PLAYWRIGHT_BROWSERS_PATH` (default `~/.cache/ms-playwright`).
+- `MW_QUEUE_BENCH=1` for queue benchmark coverage when the package contains it. Gate mode sets it automatically, so never allowlist the benchmark's skip. Set it yourself only for partial or direct `go test` runs.
+- `TestDashboardProducerTrial` is an external trial and skips by default. It needs `MW_DASHBOARD_TRIAL_REPO`, a bare mirror whose main is the running V3 pilot, and `MW_DASHBOARD_TRIAL_PRODUCER`, an external ScenarioProducer observing that pilot. Its skip means the external trial was not exercised, not that it passed. Run it separately against those prerequisites and record the result.
+
+Evidence for future work: on merged tree 82b7cc9da136 a gate run with fresh PostgreSQL, the dashboard trial repository and producer and offline nested bwrap passed 68 tests and exited 75 because `TestInteractiveRealBrowser` skipped. Adding Playwright under `/node_modules` and `CHROMIUM=/usr/bin/chromium` passed all 69 top-level tests with no skips in 94s. Combined offline with #6085, `MW_QUEUE_BENCH=1`, `NODE_PATH=/node_modules`, `CHROMIUM=/usr/bin/chromium`, a real dashboard producer and PostgreSQL passed all 82 top-level tests with no skips in 213s.
+
+Record the command, commit and full `go test` output with each change to this package. Label any partial run as partial in the evidence.

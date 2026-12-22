@@ -1,0 +1,16 @@
+{
+  "id": "codex-borrowed-login-while-home-in-use",
+  "title": "Codex sessions borrow the account and run while another codex session holds the lease or a codex process reads the login home",
+  "description": "With a real login-home service and a codex account home, a codex session holds the refresh lease, or a codex process reads the home directly. Further codex sessions borrow through the real host login-home run, start, call the API and exit 0, never Not logged in. None refreshes the account, and the home keeps its real refresh token. Where codex is installed, the real codex login status reads the lent copy as logged in.",
+  "tags": ["login-home", "accounts"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "further codex sessions borrow and run beside a lease holder and beside a codex process reading the home, without rotating its refresh token",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/codex-borrowed-login-while-home-in-use.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

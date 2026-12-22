@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "planner prompt stays byte-identical after the planner shrank (GY-4322)",
+  "run": "test ! -e tests/planner-prompt-byte-identical.test.ts || node --import tsx --test tests/planner-prompt-byte-identical.test.ts",
+  "timeoutSeconds": 60
+}

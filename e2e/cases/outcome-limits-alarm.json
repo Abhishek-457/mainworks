@@ -1,0 +1,26 @@
+{
+  "id": "outcome-limits-alarm",
+  "title": "Outcome numbers past their limits wake the Lead once a day",
+  "description": "GET /api/flow reports the minutes main was red in each window, from the release check that first failed or held on a tip until a later tip passed (a passing day reads 0, a 40-minute spell reads 40). Each of merge-to-live p90, red-main minutes, reverts per 1,000 merges and reactive share past its master-config limit wakes the Lead once that day with the number, the limit and its worst items; numbers within limits wake nobody. Lead status and the Overview show the four beside their limits on one line, marking any past its limit.",
+  "tags": [
+    "api",
+    "dashboard",
+    "regression"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "red-main minutes, the daily outcome wake and the four numbers beside their limits",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/outcome-limits-alarm.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "the Overview shows the four numbers beside their limits on one line at 390 and 1280 px, any past its limit marked",
+      "run": "npm run test:browser -- browser-tests/overview-outcomes.spec.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mainworks · Archive review</title>
+<style>
+/*dashboard*/
+main{padding-bottom:50px}
+#digest{font:12px/1.6 var(--mono);color:var(--muted)}
+#filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0}
+input,select,button{color:inherit;background:#13222d;font:inherit;border:1px solid #405663;border-radius:8px;padding:10px 14px;max-width:100%}
+input{flex:1;min-width:min(100%,250px)}
+button,select{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
+button:hover{background:#20363f}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
+#items{max-height:62vh;overflow:auto}
+#items button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 20px;background:transparent}
+#items button:hover,#items button[aria-current=true]{background:#193732}
+#items button[aria-current=true]{box-shadow:inset 4px 0 var(--a)}
+#items b{display:block;margin-top:3px;font-weight:550}
+#paging{padding:14px 18px;gap:8px}
+#paging button{font-size:14px;padding:7px 10px}
+article{padding:clamp(16px,2vw,28px);scroll-margin-top:12px}
+h2{margin:5px 0}
+h3{font-size:17px;border-top:1px solid var(--line);padding-top:16px;margin:20px 0 9px}
+dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:7px 14px;margin:12px 0}
+dt{color:var(--muted);font-size:14px}
+dd,.criterion{white-space:pre-wrap}
+.criterion,.check{padding:12px 15px;background:#0d1921;border-radius:8px;margin:8px 0}
+.check code{display:block;color:#bfced4}
+.dependency{color:var(--a);margin:3px 7px 3px 0;font:14px var(--mono)}
+@media(max-width:760px){.grid{grid-template-columns:1fr}#items{max-height:38vh}dl{grid-template-columns:80px minmax(0,1fr)}.row{gap:7px}}
+</style>
+</head>
+<body>
+<header><div class="brand">Mainworks</div><small>Private · Read only</small></header>
+<main>
+ <div class="intro">
+  <small>Migration / Isolated snapshot</small>
+  <h1>Archive review</h1>
+  <p>Held items were unfinished in V2. Archived items were marked done. This copy cannot run work, grant approvals or publish releases.</p>
+ </div>
+ <!--product-->
+ <div id="digest"></div>
+ <div id="filters">
+  <input type="search" id="query" aria-label="Search by V2 key or title" placeholder="Search by V2 key or title" autocomplete="off" disabled>
+  <select id="scope" aria-label="Import status" disabled><option value="">All work</option><option value="held">Held</option><option value="archived">Archived</option></select>
+  <span id="count" class="meta" role="status">Loading snapshot…</span>
+ </div>
+ <p id="warning" role="alert" hidden></p>
+ <div id="browser" hidden>
+  <div class="grid">
+   <section class="panel" aria-label="Imported work">
+    <div id="items"></div>
+    <div id="paging" class="row"><button id="prev">Previous</button><span class="meta" id="range"></span><button id="next">Next</button></div>
+   </section>
+   <article id="detail" tabindex="-1" aria-label="Historical work details"></article>
+  </div>
+ </div>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const byKey=new Map(),checks=new Map(),size=50
+let work=[],matches=[],offset=0
+function el(tag,text,cls){
+ const node=document.createElement(tag)
+ if(text!=null)node.textContent=text
+ if(cls)node.className=cls
+ return node
+}
+function facts(values){
+ const dl=el('dl')
+ for(const [key,value] of Object.entries(values)){
+  if(value==null||value==='')continue
+  dl.append(el('dt',key),el('dd',typeof value==='boolean'?(value?'Yes':'No'):value))
+ }
+ return dl
+}
+function heading(w){
+ const box=el('div',null,'row')
+ box.append(el('small',w.legacy.key),el('small',w.stage,w.stage==='held'?'warn':'key'))
+ return box
+}
+function inspect(w,focus=false){
+ const detail=$('detail')
+ detail.replaceChildren()
+ if(!w){
+  detail.append(el('p',work.length?'No matches. Try a different key or status.':'No work in this snapshot.'))
+  return
+ }
+ for(const button of $('items').children)button.setAttribute('aria-current',button.dataset.key===w.legacy.key)
+ const v=w.legacy,hold=v.hold,until=hold?.until
+ detail.append(heading(w),el('h2',w.title),facts({'V2 stage':v.stage,Revision:v.revision,'V2 ID':v.id,'V2 head':v.head,'Was assigned':v.assigned,'Was ready':v.ready}))
+ detail.append(el('h3','Acceptance criteria'))
+ for(const c of v.criteria||[]){
+  const box=el('div',null,'criterion')
+  box.append(el('small',c.id),el('div',c.text))
+  if(c.bootstrap)box.append(el('div','Test setup · '+c.bootstrap.reason,'meta'),el('div',(c.bootstrap.contractPaths||[]).join(', '),'meta'))
+  if(c.proofs?.length)box.append(el('div','Required proof · '+c.proofs.join(', '),'meta'))
+  detail.append(box)
+ }
+ if(!v.criteria?.length)detail.append(el('p',w.criteria||'No criteria recorded.'))
+ detail.append(el('h3','V2 holds and dependencies'))
+ if(hold||v.blocker){
+  detail.append(facts({Blocker:v.blocker,Reason:hold?.reason||(hold?.active?'Held without a reason':null),Since:hold?.at,Condition:until?.kind,Key:until?.key,Revision:until?.sha,Until:until?.at}))
+ }else detail.append(el('p','No source hold or blocker recorded.'))
+ if(!v.dependencies?.length)detail.append(el('p','No dependencies recorded.'))
+ for(const key of v.dependencies||[]){
+  if(!byKey.has(key)){detail.append(el('p',key+' · Outside this snapshot'));continue}
+  const button=el('button',key+' →','dependency')
+  button.onclick=()=>{
+   $('scope').value=''
+   $('query').value=key
+   filter()
+   $('detail').focus()
+  }
+  detail.append(button)
+ }
+ const policy=v.policy
+ if(policy)detail.append(el('h3','V2 policy'),facts({Checks:policy.checks?.join(', '),Review:policy.review,Provider:policy.reviewProvider,'Deploy smoke':policy.deploySmoke}))
+ const history=checks.get(v.id)||[]
+ detail.append(el('h3','Check history · '+history.length),el('p',history.length?'Snapshot order. These records do not establish approval for a new revision.':'No worker checks recorded.'))
+ for(const c of history){
+  const box=el('div',null,'check')
+  box.append(el('small',c.outcome,c.outcome==='pass'?'':'warn'),el('div','Check · '+c.id,'meta'),el('code',c.head||'No head recorded'))
+  detail.append(box)
+ }
+ if(focus&&matchMedia('(max-width:760px)').matches)detail.focus()
+}
+function show(start){
+ offset=start
+ const list=$('items'),visible=matches.slice(start,start+size)
+ list.replaceChildren()
+ for(const w of visible){
+  const button=el('button')
+  button.dataset.key=w.legacy.key
+  button.append(heading(w),el('b',w.title))
+  button.onclick=()=>inspect(w,true)
+  list.append(button)
+ }
+ list.scrollTop=0
+ $('range').textContent=visible.length?(start+1)+'–'+(start+visible.length)+' / '+matches.length:'0 results'
+ $('prev').disabled=start===0
+ $('next').disabled=start+size>=matches.length
+ inspect(visible[0])
+}
+function filter(){
+ const query=$('query').value.trim().toLowerCase(),scope=$('scope').value
+ matches=work.filter(w=>(!scope||w.stage===scope)&&(w.legacy.key.toLowerCase().includes(query)||w.title.toLowerCase().includes(query)))
+ const exact=matches.findIndex(w=>w.legacy.key.toLowerCase()===query)
+ if(exact>0)matches.unshift(matches.splice(exact,1)[0])
+ $('count').textContent=matches.length+' of '+work.length
+ show(0)
+}
+$('prev').onclick=()=>show(offset-size)
+$('next').onclick=()=>show(offset+size)
+$('query').oninput=$('scope').onchange=filter
+async function load(){
+ try{
+  const response=await fetch('/api/archive',{cache:'no-store'})
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  work=data.work||[]
+  for(const w of work)byKey.set(w.legacy.key,w)
+  for(const c of data.checks||[]){
+   if(!checks.has(c.work_id))checks.set(c.work_id,[])
+   checks.get(c.work_id).push(c)
+  }
+  $('digest').textContent='Snapshot · '+data.digest
+  for(const option of $('scope').options)if(option.value)option.textContent+=' · '+work.filter(w=>w.stage===option.value).length
+  filter()
+  $('browser').hidden=false
+  $('query').disabled=$('scope').disabled=false
+ }catch{
+  $('count').textContent='Unavailable'
+  $('warning').textContent='Could not read this archive. Check access and reload to try again.'
+  $('warning').hidden=false
+ }
+}
+load()
+</script></body></html>

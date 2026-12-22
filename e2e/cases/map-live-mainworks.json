@@ -1,0 +1,19 @@
+{
+  "id": "map-live-mainworks",
+  "title": "The Map shows the line live: Builders as bots, a stuck item's age, factory counts matching Work, a merge's train, and Trace through a real merged item",
+  "description": "On this repository's own checkout (a clone of the candidate's HEAD) with a real control plane: three Builders hold leases on real attempt worktrees, two changing src/merge-writer and one src/store, and the loop's pass posts the knowledge base and the worktrees' changed paths. In a real browser on the Map's 2D view each Builder is a bot at the building its changed paths belong to (two at src/merge-writer, one per item, one at src/store); the item the stall detector names (GET /api/not-moving, after two hours without a move) wears a red tag with its age and no other does; the yard holds the released item with no files. A merge recorded through the merge writer's ledger while the Map is open plays the train to the Production depot with a banner naming the item. After a real batch gate run verifies main with that merge and the serve pass serves it, the factory's stage counts equal the Work page's rows by stage for the same snapshot, and Trace an item steps through the merged item's recorded stations — released, dispatched, built, reviewed, merged, verified, live — each on the building that did it (the yard, dispatch, the item's own building, the reviewer, the merge writer, the batch gate, the deploy watch), opening its card. Screenshots at 1280 and 390 are kept in test-results/screenshots/map-live-mainworks; no sideways scroll.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Builders as bots at their buildings, a stuck item's red tag, the factory counting the Work page's rows, a merge's train and banner, and Trace through a real merged item's stations",
+      "run": "npm run test:browser -- browser-tests/map-live-mainworks.spec.ts",
+      "timeoutSeconds": 900
+    }
+  ]
+}

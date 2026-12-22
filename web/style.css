@@ -1,0 +1,256 @@
+/* GY-161: one design system. These tokens and the two IBM Plex families are the only colour and
+   font definitions in the dashboard; every rule below reads them through var(), and a tint is a
+   color-mix of a token, never a new colour. tests/ui-dashboard.test.ts keeps it that way.
+   GY-3272: the default tokens are Night Yard, the neo-noir look — near-black blue, neon status
+   colours — and Daylight, the light theme the theme menu and the palette offer,
+   overrides the same token names on <html data-theme='daylight'>, so every rule below reads one
+   set of names in either look. Both sets hold WCAG AA for text (e2e:night-yard-theme audits it).
+   GY-5352: the top bar, its status pill, the command palette, the shortcut sheet and the version label are styled in
+   web/components/top-bar.css, which web/main.tsx imports right after this sheet, so the cascade order is unchanged. */
+:root{
+  --bg:#070b14;--surface:#0a101c;--raised:#0d1524;--border:#1d2a47;--text:#e8edf6;--text-2:#b3c0d9;
+  --needs-you:#ff85d0;--blocked:#ffb056;--warn:var(--blocked);--danger:#ff6b6b;--moving:#6fd3ff;--up-next:#c5e69b;--backlog:var(--text-2);--shipped:#5ede8c;
+  --text-3:color-mix(in srgb,var(--text-2) 70%,var(--bg));--accent:var(--up-next);--on-accent:var(--bg);
+  --font-sans:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--radius:8px;--radius-lg:12px;
+  --type-title:28px;--type-sentence:18px;--type-item:15px;--type-body:14px;--type-small:13px;--type-tiny:12px;
+  font-family:var(--font-sans);color:var(--text);background:var(--bg);font-synthesis:none;font-size:var(--type-body)}
+/* Daylight: the same names, read by the same rules, on paper-white. Nothing noir keys in below. */
+html[data-theme='daylight']{
+  --bg:#f3f4ef;--surface:#fbfcf9;--raised:#e9ebe2;--border:#d3d9ca;--text:#20261e;--text-2:#4c574a;
+  --needs-you:#8f0f66;--blocked:#74450a;--warn:var(--blocked);--danger:#a3121f;--moving:#075a7e;--up-next:#3a5c0d;--shipped:#155f30;
+  --text-3:#5c675a;--on-accent:#ffffff}*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button,a,input,textarea,select{outline-offset:4px}button{cursor:pointer;border:1px solid var(--up-next);background:var(--up-next);color:var(--raised);border-radius:7px;padding:11px 16px;font-weight:600}button:disabled{opacity:.5;cursor:not-allowed}button[aria-busy=true]{cursor:wait}a{color:var(--up-next);text-decoration:none}p{line-height:1.65;color:var(--text-2)}h1,h2,h3{font-weight:550}h1{font-size:34px;letter-spacing:-1.1px;margin:10px 0}h2{font-size:18px}h3{font-size:14px}small{color:var(--text-2)}.shell{display:flex;min-height:100vh}.brand{display:flex;align-items:center;gap:11px;font-size:23px;font-weight:650;letter-spacing:-.8px}.mark{border:1px solid color-mix(in srgb,var(--shipped) 70%,var(--bg));border-radius:8px;width:31px;height:33px;color:var(--up-next);text-align:center;font-family:var(--font-sans);font-size:29px;line-height:28px}.text-button{background:none;border:0;color:var(--text-2);padding:5px 0;font-size:12px}.main{flex:1;min-width:0;padding:0 38px}header{height:78px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;color:var(--text-2);font-size:12px}.live{font-size:11px}.green{background:var(--shipped)}.page-heading{display:flex;justify-content:space-between;align-items:center;margin:39px 0 28px}.page-heading p{margin-bottom:0;font-size:13px}.notice{padding:14px 17px;border:1px solid color-mix(in srgb,var(--needs-you) 50%,var(--bg));background:var(--border);border-radius:6px;margin:14px 0;font-size:12px;line-height:1.6;color:var(--text-2)}.notice a{margin-left:8px}.notice code{display:inline;padding:1px 5px;margin:0;border-radius:4px}.danger{border-color:color-mix(in srgb,var(--danger) 51%,var(--bg));color:var(--danger);background:var(--border)}.amber{color:var(--needs-you)}.graph{display:flex;align-items:center;overflow:auto;padding:13px 0 10px}.node{flex:1;min-width:94px;text-align:left;background:var(--raised);border:1px solid var(--border);color:var(--text);padding:15px 12px}.node:hover,.node.selected{border-color:var(--up-next);background:color-mix(in srgb,var(--shipped) 25%,var(--bg))}.node.waiting{border-top:2px solid var(--needs-you)}.node>span{display:block;text-transform:uppercase;font-size:9px;letter-spacing:1.2px;color:var(--text-2)}.node strong{display:block;font-weight:450;font-size:29px;margin:15px 0}.node small{display:block;font-size:9px;line-height:1.8;overflow-wrap:anywhere}.count{font-size:11px;background:var(--border);color:var(--text-2);padding:3px 7px;border-radius:5px;margin-left:7px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.card{display:block;text-align:left;background:var(--raised);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:17px;width:100%;font-weight:400}.card:hover{border-color:var(--text-2);background:var(--border)}.card-top{display:flex;justify-content:space-between;color:var(--text-2);font-size:10px}.card h3{line-height:1.5;margin:15px 0 20px;min-height:21px}.push{margin-left:auto}.reason{font-size:11px;border-top:1px solid var(--border);padding-top:12px;margin-bottom:0;color:var(--needs-you);overflow-wrap:anywhere}.violation{border-color:color-mix(in srgb,var(--blocked) 76%,var(--bg))}.column{min-width:260px;width:260px}.column>h3{text-transform:capitalize;font-size:12px;color:var(--text-2);padding:8px 0}.column .card{margin-bottom:12px}footer{display:flex;justify-content:space-between;margin:42px 0 24px;padding-top:18px;border-top:1px solid var(--border);font-size:10px;color:var(--text-3)}.overlay{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 60%,transparent);display:flex;justify-content:flex-end;z-index:10}.modal{background:var(--raised);overflow:auto;padding:42px 32px;position:relative;border-left:1px solid var(--border);max-width:100vw}.modal>h2{font-size:25px;line-height:1.4}.close{position:absolute;right:18px;top:12px;border:0;background:none;color:var(--text-2);font-size:26px;padding:4px 9px}.tags{display:flex;gap:8px;margin:19px 0}.tags span{background:var(--border);color:var(--text);border-radius:5px;padding:6px 9px;font-size:10px}.gate,.criterion{border-bottom:1px solid var(--border);padding:12px 0;font-size:12px}.gate p,.criterion p{margin:6px 0;font-size:11px}.green-text{color:var(--text-2)}.gate strong{text-transform:capitalize}code{display:block;font-size:11px;line-height:1.9;background:var(--bg);padding:8px;overflow-wrap:anywhere;margin:8px 0;color:var(--text-2)}.timeline>div{border-left:1px solid var(--text-3);padding:10px 15px;display:flex;gap:13px;font-size:10px}.timeline span{color:var(--text-2)}.timeline strong{font-weight:450}.modal{width:520px;margin:auto;max-height:94vh;border:1px solid var(--border);border-radius:10px;padding:32px}.modal form{display:grid;gap:14px}label{display:grid;gap:7px;font-size:12px;color:var(--text-2)}input,textarea,select{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:11px}textarea{resize:vertical}.muted{font-size:11px;margin:0}@media(min-width:1600px){.main{padding:0 64px}.node{padding:20px}}@media(max-width:1000px){.main{padding:0 22px}.page-heading{gap:15px}.page-heading h1{font-size:28px}}@media(max-width:650px){.shell{display:block}.main{margin:0;padding:0 17px}header{height:60px}.live{display:none}.page-heading{margin-top:27px;align-items:flex-start}.page-heading button{font-size:11px;padding:10px}.page-heading p{font-size:11px}footer span{max-width:180px;text-align:right}.timeline>div{flex-wrap:wrap}.modal{margin:12px}}
+/* Connection recovery must remain accessible on small screens. */
+
+.history-scroll{max-height:320px;overflow:auto;overscroll-behavior:contain;margin:12px 0}.history-scroll:focus-visible{outline:2px solid var(--up-next);outline-offset:3px}.history-option{display:flex;align-items:center;gap:8px;margin:12px 0}.history-option input{width:auto}.history-scroll .timeline>div{flex-wrap:wrap;overflow-wrap:anywhere}
+.assignment-details{overflow-wrap:anywhere}.card{cursor:pointer}.card-open{display:block;width:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}.card-open:focus-visible{outline:2px solid var(--up-next);outline-offset:3px;border-radius:3px}.candidate-link{color:var(--up-next);-webkit-user-select:text;user-select:text}.candidate-link:hover{text-decoration:underline}.candidate-link:focus-visible{outline:2px solid var(--up-next);outline-offset:3px;border-radius:3px}.candidate-details{font-size:12px;overflow-wrap:anywhere}.candidate-details code{display:inline;margin:0;padding:2px 5px}.candidate-details a code{color:inherit;background:var(--border)}
+img.mark{display:block;width:32px;height:36px;border:0;border-radius:0;object-fit:contain;flex-shrink:0}
+
+.identity{display:inline-block;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.identity.ai{color:var(--moving);background:color-mix(in srgb,var(--moving) 25%,var(--bg));border:1px solid color-mix(in srgb,var(--moving) 48%,var(--bg))}.identity.human{color:var(--needs-you);background:color-mix(in srgb,var(--needs-you) 29%,var(--bg));border:1px solid color-mix(in srgb,var(--needs-you) 54%,var(--bg))}.identity.undeclared,.identity.none{color:var(--text);background:var(--border);border:1px solid var(--text-3)}.session{display:inline-flex;align-items:center;gap:5px;margin-right:14px;white-space:nowrap}
+.slice-card{display:block;text-align:left;background:var(--raised);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:17px;width:100%}.slice-card h3{line-height:1.5;margin:15px 0 20px}
+.artifacts{display:grid;gap:8px;margin-top:10px}.artifact{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--surface)}.artifact small{display:block;margin-top:4px;overflow-wrap:anywhere}.artifact-actions{display:flex;align-items:start;gap:7px;flex-wrap:wrap;justify-content:flex-end}.artifact-actions button,.artifact-actions a{font-size:11px;padding:7px 9px}.artifact-actions a{border:1px solid var(--text-3);border-radius:5px}.artifact-preview{grid-column:1/-1;max-width:100%;max-height:360px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}.artifact-empty{padding:8px;border:1px dashed var(--text-3);border-radius:5px}.evidence-row>strong{overflow-wrap:anywhere}@media(max-width:650px){.artifact{grid-template-columns:1fr}.artifact-actions{justify-content:flex-start}.artifact-preview{grid-column:1}}
+.post-deploy-state{font-size:12px}
+.grant-form{display:grid;grid-template-columns:1fr 1.4fr 1.6fr auto;gap:12px;align-items:end;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border)}.grant-form input{font-size:12px;padding:9px 10px}.grant-form button{font-size:12px;padding:10px 14px}@media(max-width:1000px){.grant-form{grid-template-columns:1fr}}
+.pulse-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bars{height:170px;display:grid;grid-template-columns:repeat(12,1fr);align-items:end;gap:8px;border-bottom:1px solid var(--border)}.bar{width:100%;min-height:2px;background:var(--shipped);border-radius:3px 3px 0 0}.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:650px){.bars{height:130px;gap:4px}.pulse .page-heading{display:flex}.pulse-actions{margin-top:8px}}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}.tab{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--text-2);padding:10px 12px;font-weight:500;font-size:13px}.tab.active{color:var(--shipped);border-bottom-color:var(--up-next)}
+.page-heading h1{margin:0}
+.stage-strip{margin-bottom:26px}.stage-strip .graph{gap:6px;padding:0 0 6px}.stage-strip .node{padding:11px 10px}.stage-strip .node strong{margin:8px 0 0;font-size:24px}.stage-strip .node>span{text-transform:none;letter-spacing:0;font-size:11px}.stage-strip .node small{margin-top:6px;text-transform:none}
+.list-tools{display:flex;align-items:center;gap:14px;justify-content:flex-end;margin:0 0 8px}.list-tools input{width:220px;font-size:12px;padding:9px 11px}
+.card h3{margin:10px 0 8px}.card .status-line{margin:0;font-size:12px;line-height:1.5;color:var(--text)}
+.tone-stuck{border-color:color-mix(in srgb,var(--blocked) 59%,var(--bg))}.card.tone-stuck .status-line,.status-sentence.tone-stuck{color:var(--blocked)}.tone-working .status-line{color:var(--up-next)}
+.shipped-list{list-style:none;padding:0;margin:0 0 10px}.shipped-list li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}.shipped-list .text-button{font-size:13px;color:var(--text);text-align:left}
+.status-sentence{font-size:16px;line-height:1.5;color:var(--text);margin:0 0 16px}.status-sentence.tone-working{color:var(--up-next)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0 0 14px;font-size:12px}.facts>div{display:contents}.facts dt{color:var(--text-2)}.facts dd{margin:0;min-width:0}
+.blocking-now{border-left:3px solid var(--needs-you);padding:8px 12px;background:var(--raised);color:var(--needs-you);font-size:13px}
+.steps{list-style:none;padding:0;margin:8px 0;font-size:12px}.steps>li{padding:6px 0;color:var(--text-2)}.steps>li.done{color:var(--text-2)}.steps>li.current{color:var(--needs-you);font-weight:600}.steps li ul{font-weight:400;margin:6px 0 0;padding-left:20px;color:var(--text-2)}.steps li p{font-weight:400;margin:4px 0 0 18px;font-size:12px}
+.more-details,.edit-menu{margin:14px 0;font-size:12px}.more-details summary,.edit-menu summary{cursor:pointer;color:var(--up-next);font-weight:600;padding:6px 0}
+.edit-menu{border:1px solid var(--border);border-radius:7px;padding:4px 14px 12px}.edit-menu button{margin:8px 8px 0 0;font-size:12px;padding:9px 13px}
+.criterion-text{color:var(--text)}.proof-markers{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px}.marker-pass{color:var(--text-2)}.marker-fail{color:var(--danger)}.marker-pending{color:var(--needs-you)}
+abbr.term{text-decoration:underline dotted var(--text-2);text-underline-offset:3px;cursor:help}
+/* GY-1979: the top bar lays the release line and the section's tabs out inside itself — a column
+   that grows with its content (min-height, never a fixed height), so a sectioned page's line and
+   tabs never spill onto the page heading. The line reads as text, one row, no paragraph margins. */
+.page-header{display:flex;flex-direction:column;gap:var(--space-1)}.page-header:empty{display:none}.project-name{margin:0;color:var(--text);font-size:var(--type-sentence);font-weight:600;overflow-wrap:anywhere}
+/* GY-3273: the project's emblem beside the project name — the master's drawing or the default mark. */
+.project-emblem{width:20px;height:20px;margin-right:9px;border-radius:5px;vertical-align:-4px}
+.host-update-line{margin:0;font-size:var(--type-small);overflow-wrap:anywhere}
+.release-line,.week-line{margin:0;font-size:var(--type-small);color:var(--text-2);overflow-wrap:anywhere}.main>.page-heading,.main .page-heading{margin:18px 0 14px}.main .page-heading h1{font-size:28px}
+.stage-strip{margin-bottom:10px}.stage-strip .node{padding:8px 10px}.stage-strip .node strong{font-size:20px;margin:4px 0 0}
+.list-tools{margin:0 0 4px}
+.card{padding:12px 14px}.card h3{margin:6px 0 6px;min-height:0}.cards{gap:10px}
+@media(max-width:650px){.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:8px}.list-tools{justify-content:flex-start;flex-wrap:wrap}.list-tools input{width:160px}}
+.status-age{white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--text-2)}
+.status-age.overdue{color:var(--blocked);font-weight:650}
+.overdue-mark{font-size:9px;vertical-align:1px}
+.card.overdue{border-color:color-mix(in srgb,var(--blocked) 57%,var(--bg))}.card.overdue:hover{border-color:color-mix(in srgb,var(--blocked) 83%,var(--bg))}
+
+/* ---------------------------------------------------------------------------------------------
+   GY-161 design system: the approved design in design/dashboard/*.dc.html (Main, Item, Workers,
+   Phone, Insights, System). Groups carry their colour as --group, set once per group class, so a
+   dot, a tile, a badge and a section border all read the same token.
+   --------------------------------------------------------------------------------------------- */
+body{background:var(--bg);color:var(--text);font-family:var(--font-sans)}
+.mono,code{font-family:var(--font-mono)}
+button{border-radius:var(--radius);border-color:var(--accent);background:var(--accent);color:var(--on-accent);min-height:40px;padding:0 var(--space-4);font-weight:600;font-size:var(--type-body)}
+button.text-button,.text-button{min-height:0;padding:var(--space-1) 0;background:none;border:0;color:var(--text-2);font-weight:500}
+a{color:var(--accent)}p{color:var(--text-2)}
+.group-needs-you{--group:var(--needs-you)}.group-blocked{--group:var(--blocked)}.group-moving{--group:var(--moving)}.group-up-next{--group:var(--up-next)}.group-backlog{--group:var(--backlog)}.group-shipped{--group:var(--shipped)}
+
+/* The one status badge (web/components/status-badge.tsx). */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:var(--type-tiny);font-weight:500;white-space:nowrap;background:color-mix(in srgb,var(--group) 16%,var(--bg));color:color-mix(in srgb,var(--group) 80%,var(--text))}
+.badge-needs-you{--group:var(--needs-you)}.badge-blocked{--group:var(--blocked)}.badge-moving{--group:var(--moving)}.badge-up-next{--group:var(--up-next)}.badge-backlog{--group:var(--backlog)}.badge-shipped{--group:var(--shipped)}
+.badge-dot{width:7px;height:7px;border-radius:50%;background:var(--group)}.badge-backlog .badge-dot{background:transparent;border:1.5px dashed var(--group)}
+.brand{font-size:20px;font-weight:600;letter-spacing:-.4px;gap:10px;padding:0 var(--space-3)}
+img.mark{width:26px;height:26px}
+
+.signed-in{font-size:var(--type-tiny);color:var(--text-3)}
+
+.main{padding:var(--space-6) 40px;display:flex;flex-direction:column;gap:var(--space-5);min-width:0}
+.tabs{display:flex;gap:var(--space-1);flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.tab,.tabs .tab{min-height:0;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--text-2);padding:10px var(--space-3);font-weight:500;font-size:var(--type-small)}
+.tab.active{color:var(--text);border-bottom-color:var(--accent)}
+/* Page heading and the summary sentence. */
+.main .page-heading,.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-4);margin:0}
+.main .page-heading h1,.page-heading h1{margin:0;font-size:var(--type-title);font-weight:600;letter-spacing:-.5px}
+.summary{margin:var(--space-1) 0 0;font-size:var(--type-body);color:var(--text-2)}
+.page-heading .page-fact{margin:var(--space-2) 0 0;font-size:var(--type-sentence);font-weight:500;line-height:1.5;color:var(--text)}
+.speed{margin:18px 0 0}
+.page-actions{display:flex;align-items:center;gap:var(--space-3);flex-shrink:0}.page-actions button,.page-actions a{white-space:nowrap}
+.search input{width:280px;height:40px;padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius);background:var(--raised);color:var(--text);font-size:var(--type-body)}
+.count{font-size:var(--type-small);background:none;color:var(--text-2);padding:0;margin-left:var(--space-2);font-weight:400}
+/* Summary tiles: each one filters the page to exactly its group's rows. */
+.tiles{display:flex;gap:var(--space-3)}
+.tile{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;min-height:0;padding:14px var(--space-4);background:var(--raised);border:1px solid var(--border);border-radius:10px;color:var(--text);text-align:left;font-weight:400}
+.tile:hover{border-color:color-mix(in srgb,var(--group) 40%,var(--border))}.tile.selected{border-color:var(--group);background:color-mix(in srgb,var(--group) 8%,var(--raised))}
+
+.tile-label{display:flex;align-items:center;gap:var(--space-2);font-size:var(--type-small);font-weight:500;color:var(--group)}.tile.group-backlog .tile-label{color:var(--text-2)}
+.tile strong{font-size:26px;font-weight:600}.tile small{font-size:var(--type-tiny);color:var(--text-2)}
+
+.decide{background:var(--needs-you);border-color:var(--needs-you);color:var(--on-accent)}
+
+.status-age{color:var(--text-2)}.status-age.overdue{color:var(--blocked)}
+/* The four item states (GY-1979). */
+.steps-bar{display:flex;flex-direction:column;gap:6px;min-width:0}
+.steps-track{display:flex;gap:3px}.step-seg{flex:1;height:6px;border-radius:3px;background:var(--border)}
+.step-seg.done{background:var(--shipped)}.step-seg.current{background:var(--moving);animation:gy-pulse 1.6s ease-in-out infinite}
+.group-blocked .step-seg.current{background:var(--blocked)}
+.steps-label{font-size:var(--type-small);color:color-mix(in srgb,var(--moving) 75%,var(--text))}.group-blocked .steps-label{color:color-mix(in srgb,var(--blocked) 75%,var(--text))}
+@keyframes gy-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.panel{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4) 18px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.panel h2,.panel>summary{display:flex;align-items:baseline;gap:10px;margin:0;font-size:var(--type-item);font-weight:600;color:var(--text)}.panel h2 small{font-size:var(--type-small);font-weight:400;color:var(--text-2)}
+/* The shared empty state (GY-3322): a card saying what fills the page, and at most one action. */
+.panel.empty{align-items:flex-start}.panel.empty p{margin:0;font-size:var(--type-body);color:var(--text-2)}
+.panel>summary{cursor:pointer}
+.main>.more-details,.panel>.more-details{margin:0}
+.more-details h3{margin:var(--space-5) 0 var(--space-2)}
+/* Insights: headline numbers, the Flow panel, the charts, one Show details toggle (GY-168). */
+
+.kpi{display:flex;flex-direction:column;gap:6px;padding:var(--space-4) 18px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);font-size:var(--type-small);color:var(--text-2)}.kpi strong{font-size:var(--type-title);font-weight:600;color:var(--text)}.kpi small{font-size:var(--type-tiny);color:var(--text-3)}.kpi.stale strong{color:var(--text-3)}
+
+@keyframes gy-halo{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--group) 55%,transparent)}100%{box-shadow:0 0 0 8px color-mix(in srgb,var(--group) 0%,transparent)}}
+/* GY-705: the Now lane stays compact — each column wraps its dots to the available width and shows twelve before a '+N more' control; an expanded column scrolls inside the capped lane. */
+
+/* Below the width two labelled pills fit a column, a dot is its halo alone; its key stays in its title and label. */
+
+/* Every animation respects the viewer's reduced-motion setting. */
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.step-seg.current{animation:none;transition:none}}
+
+@media(max-width:1000px){.main{padding:var(--space-5)}}
+/* Phone: tiles become chips, rows become cards. */
+@media(max-width:650px){
+  .shell{display:block}
+  
+  
+  
+  
+  .main{padding:20px var(--space-4);gap:var(--space-4)}
+  .main .page-heading,.page-heading{flex-direction:column;align-items:stretch}.main .page-heading h1{font-size:24px}
+  .page-actions{flex-wrap:wrap}.search,.search input{width:100%}
+  .tiles{flex-wrap:wrap;gap:var(--space-2)}.tile{flex:0 0 auto;flex-direction:row;align-items:center;gap:var(--space-2);min-height:36px;padding:0 14px;border-radius:999px}.tile small{display:none}.tile strong{font-size:var(--type-small);font-weight:600}
+  .steps-track .step-seg{height:4px}
+  
+}
+.panel>h2 .push{margin-left:auto;font-size:var(--type-small);font-weight:500;color:var(--accent)}
+@media(max-width:650px){.panel>h2 .push{font-size:var(--type-tiny)}}
+.candidate-details code{font-size:var(--type-tiny)}
+/* Workers: one table of agent sessions (design/dashboard/Workers.dc.html); on a phone each row is a card, so no column is cut off. */
+.sessions-table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--border);border-radius:var(--radius-lg);font-size:var(--type-body);color:var(--text)}
+.sessions-table th[scope=col]{font-size:var(--type-small);font-weight:500;color:var(--text-3);text-align:left;padding:12px var(--space-4)}
+.sessions-table td,.sessions-table th[scope=row]{padding:14px var(--space-4);border-top:1px solid var(--border);vertical-align:top;text-align:left;font-weight:400;overflow-wrap:anywhere}
+/* Dense account and session lists keep the shared table styling with shorter desktop rows. */
+@media(min-width:651px){.sessions-table.compact-table th[scope=col],.sessions-table.compact-table th[scope=row],.sessions-table.compact-table td{padding:6px var(--space-3)}}
+.sessions-table th[scope=row] .mono{display:block}.sessions-table .attach{display:flex;gap:0 var(--space-3);flex-wrap:wrap}.sessions-table .attach .text-button{padding:2px 0}.sessions-table .copy{font-size:var(--type-tiny);white-space:nowrap}
+.sessions-table th[scope=row][data-label=Agent],.sessions-table td[data-label=Role]{overflow-wrap:normal;word-break:keep-all}.sessions-table .agent-name,.sessions-table td[data-label=Role]{white-space:nowrap}
+.sessions-table td[data-label=Since]{color:var(--text-2)}.sessions-table .spent{white-space:nowrap}
+.sessions-table .text-button{font-size:var(--type-body);color:var(--up-next);text-align:left}
+.health,.health.live{display:inline-flex;align-items:center;gap:6px;color:var(--text-2);font-size:var(--type-small)}.health-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--text-2);flex-shrink:0}
+.health.live{color:var(--shipped)}.health.live .health-dot{background:var(--shipped);border-color:var(--shipped)}
+.health.stale{color:var(--needs-you)}.health.stale .health-dot{border-color:var(--needs-you)}
+.live-run-state{margin:0 0 var(--space-2);font-size:var(--type-small)}
+@media(max-width:650px){.sessions-table:not(.figures),.sessions-table:not(.figures) tbody,.sessions-table:not(.figures) tr,.sessions-table:not(.figures) th[scope=row],.sessions-table:not(.figures) td{display:block;width:100%}.sessions-table:not(.figures) thead{display:none}.sessions-table:not(.figures) tr{border-top:1px solid var(--border);padding:var(--space-2) 0}.sessions-table:not(.figures) td,.sessions-table:not(.figures) th[scope=row]{border:0;padding:6px var(--space-4)}.sessions-table:not(.figures) td::before{content:attr(data-label);display:block;font-size:var(--type-tiny);color:var(--text-3)}}
+/* A commit shows eight characters; the whole SHA stays in the text so a selection copies it. */
+code.sha{display:inline-block;max-width:8ch;overflow:hidden;white-space:nowrap;vertical-align:bottom;font-family:var(--font-mono)}
+.chip{background:var(--raised);border:1px solid var(--border);border-radius:999px;padding:4px 12px;color:var(--text-2);font-weight:400}
+.chip.active{color:var(--text);border-color:var(--text-2)}
+.connect-button{flex-shrink:0}.check-label{display:flex;align-items:center;gap:8px}.check-label input{width:auto;margin:0}
+details.advanced{margin:26px 0}
+details.advanced>summary{cursor:pointer;color:var(--up-next);font-weight:600;padding:6px 0}
+details.advanced[open]>summary{margin-bottom:14px}
+.project-memory{margin-top:var(--space-4)}.project-memory .memory-content{display:grid;gap:var(--space-3);margin-top:var(--space-2)}.project-memory .memory-block h3{font-size:var(--type-small);color:var(--text-2);margin:0 0 var(--space-1)}.project-memory .memory-list{list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:var(--type-small)}
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.live-terminal{display:flex;flex-direction:column;min-width:0;min-height:0;gap:8px;height:60dvh}
+.terminal-info{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--text-2);flex-shrink:0;overflow-wrap:anywhere}
+.terminal-session{color:var(--text)}
+.terminal-host{flex:1;min-height:0;min-width:0;overflow:hidden;background:#000}
+.terminal-host .xterm{height:100%}
+/* GY-3479: xterm parks its input textarea at left:-9999em; focusing it there panned a phone's view sideways, cutting the sidebar. It stays invisible inside the terminal instead. */
+.terminal-host .xterm .xterm-helper-textarea{left:0}
+.terminal-keys{display:none;flex-shrink:0;gap:3px}
+@media(max-width:650px){.terminal-keys{display:flex}.terminal-keys button{flex:1;min-width:0;padding:12px 2px;font-size:11px}.terminal-info{font-size:11px}}
+
+/* A compact priority picker beside the item title, sized independently of form fields. */
+.priority-control{display:inline-flex;align-self:flex-start}
+.priority-control select{width:auto;min-height:32px;padding:4px 8px;font-size:var(--type-tiny)}
+.build-line{display:block;background:none;border:0;min-height:0;padding:0;margin:var(--space-1) 0 0;color:var(--shipped);font-weight:450;font-style:italic;text-align:left;font-size:var(--type-body)}.toast{position:fixed;right:24px;bottom:24px;z-index:30;max-width:420px;padding:14px 18px;border:1px solid var(--shipped);border-radius:var(--radius);background:var(--raised);color:var(--text);cursor:pointer;box-shadow:0 8px 24px rgb(0 0 0/.35)}.confetti{position:fixed;inset:0;pointer-events:none;z-index:29;overflow:hidden}.confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:confetti-fall 1.8s ease-in forwards}@keyframes confetti-fall{to{transform:translate(var(--drift),105vh) rotate(720deg);opacity:.6}}
+
+/* GY-3272 Night Yard keeps its colours, a soft glow on what is chosen, the trial streak and the merge toast's pulse;
+   GY-5363 removed the rain, grain, flicker, glitch, terminal scanlines and boot screen. Every rule keys off
+   html:not([data-theme='daylight']), and the reduced-motion rule above stops every animation. */
+.tile strong,.kpi strong,.activity-strip .mono,.shipped-strip .mono{font-variant-numeric:tabular-nums}
+/* An item in trial carries a light streak running along its row: one band sweeping on a transform, clipped to the row. */
+html:not([data-theme='daylight']) .task-row{position:relative}
+html:not([data-theme='daylight']) .task-row.trial{overflow:clip}
+html:not([data-theme='daylight']) .task-row.trial::after{content:'';position:absolute;top:0;bottom:0;left:-45%;width:35%;pointer-events:none;
+  background:linear-gradient(105deg,transparent,color-mix(in srgb,var(--moving) 26%,transparent),transparent);
+  animation:gy-streak 2.8s linear infinite}
+@keyframes gy-streak{to{transform:translateX(420%)}}
+/* The Work page's line types itself out: the whole text stays in the page while a clip-path wipes it open. */
+html:not([data-theme='daylight']) .build-line .typed{display:inline-block;animation:gy-type .6s steps(var(--chars),end) both}
+@keyframes gy-type{from{clip-path:inset(0 100% 0 0)}}
+/* The chosen tab, the chosen tile and a hovered row glow softly. */
+html:not([data-theme='daylight']) .tab.active,html:not([data-theme='daylight']) .tile.selected,html:not([data-theme='daylight']) .task-row:hover{box-shadow:0 0 16px color-mix(in srgb,var(--accent) 20%,transparent)}
+/* A ship pulses neon while its toast is up. */
+@keyframes gy-neon{0%,100%{box-shadow:0 0 10px color-mix(in srgb,var(--shipped) 35%,transparent)}50%{box-shadow:0 0 26px color-mix(in srgb,var(--shipped) 80%,transparent)}}
+.toast.pulse{animation:gy-neon 1.6s ease-in-out infinite}
+/* The beacons: every live agent session breathes (the top bar's own beacon is in web/components/top-bar.css). */
+.health.live .health-dot{--group:var(--shipped);animation:gy-halo 2s ease-out infinite}
+
+.where-it-runs .facts{margin:0}.where-it-runs .facts dd{overflow-wrap:anywhere}
+/* The row the keyboard cursor is on (GY-3272). */
+[data-row].kb-cursor{outline:2px solid var(--accent);outline-offset:-2px;background:var(--raised);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 20%,transparent)}
+
+/* Figure tables (GY-3315, GY-3322): the shared table for numbers, right-aligned under their headers in tabular figures;
+   it stays a table on a phone, where the detail columns fold away. Inside a card the table drops its own border. */
+.table-scroll{overflow-x:auto;max-width:100%}.panel .sessions-table{border:0}
+.sessions-table.figures{font-variant-numeric:tabular-nums}.sessions-table.figures .num{text-align:right;overflow-wrap:normal}
+.sessions-table.figures th:first-child,.sessions-table.figures td:first-child{padding-left:0}.sessions-table.figures th:last-child,.sessions-table.figures td:last-child{padding-right:0}
+@media(max-width:650px){.sessions-table.figures .detail{display:none}.sessions-table.figures th,.sessions-table.figures td{padding-left:var(--space-2);padding-right:var(--space-2)}}
+.task-key{display:inline-flex;align-items:center;flex-shrink:0;white-space:nowrap;min-height:0;padding:1px 6px;border:1px solid var(--border);border-radius:4px;background:var(--raised);color:var(--text-2);font-size:var(--type-tiny);line-height:1.4;cursor:pointer;vertical-align:baseline}
+.task-key:hover{border-color:var(--accent);color:var(--text)}.task-key.copied{border-color:var(--shipped);color:var(--shipped)}
+/* GY-3598: Redesign 1 — the shell's column under the top bar, the places' links, main's padding and the page header's tabs. The top bar's own rules (the bar, the Caretaker pill, Pause team, the account menu) live in web/components/top-bar.css (GY-5352). */
+.shell{display:flex;flex-direction:column;min-height:100vh;background:var(--bg)}
+.main-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.nav-link{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;color:var(--text-2);font-weight:500;text-decoration:none;white-space:nowrap}
+.nav-link:hover{color:var(--text);background:var(--raised)}
+.nav-link.active{background:var(--raised);color:var(--text);font-weight:600}
+.nav-badge{padding:1px 7px;border-radius:999px;background:var(--blocked);color:var(--on-accent);font-size:12px;font-weight:600}
+.main{width:100%;margin:0 auto;padding:var(--space-5) 32px var(--space-6);display:flex;flex-direction:column;gap:var(--space-5);min-width:0}
+@media(max-width:650px){.main{padding:var(--space-4) 14px 80px}}
+.page-header .tabs{margin:0}
+
+/* GY-4953 + GY-4978: seven destinations — a left sidebar on desktop, a fixed bottom bar under 575 px. */
+.shell-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:168px minmax(0,1fr)}
+.shell-body>.main-nav{position:sticky;top:0;align-self:start;height:calc(100vh - 48px);display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:2px;padding:12px 8px;border-right:1px solid var(--border)}
+.shell-body .nav-link{padding:9px 12px}
+.delegate-goal{min-height:32px;padding:0 12px;font-size:var(--type-small);flex-shrink:0;white-space:nowrap}
+@media(max-width:575px){
+  .shell-body{display:block}
+  .shell-body>.main-nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:30;height:auto;display:flex;flex-direction:row;flex-wrap:nowrap;justify-content:space-around;gap:0;padding:0;border-right:0;border-top:1px solid var(--border);background:var(--bg)}
+  .shell-body .nav-link{min-height:52px;padding:0 4px;justify-content:center;border-radius:0;font-size:11px}
+  .shell-body .nav-badge{padding:0 4px;font-size:10px}
+  /* GY-5168: on every page the content ends, and anything the browser scrolls to stops, above the fixed bar, with room to spare. */
+  .main{padding-bottom:76px}
+  html{scroll-padding-bottom:76px}
+}

@@ -1,0 +1,16 @@
+{
+  "id": "review-lease-expiry-relaunches",
+  "title": "A review whose lease ran out gets another reviewer in the next cycle, with no Lead",
+  "description": "GY-5262: on a real temporary Postgres control plane and a fake clock, the loop's real cycle launches a review, the reviewer works past its one-hour lease without a verdict, and the Lead's every launch fails on a trust prompt. Each cycle that finds a lease run out settles the attempt, gives its reviewer slot back, and relaunches the review on another reviewer profile, five times running, where four used to abandon the request to the Lead. When every reviewer profile refuses the launch, lead status names the cause in one attention line and the retry stays queued; signed in again, the queued retry posts a verdict the control plane records, and the request is answered. No cycle leaves the item in review with no live session and no queued launch.",
+  "tags": ["review", "dispatch"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "review lease expiry relaunch regression",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/review-lease-expiry-relaunches.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

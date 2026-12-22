@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a QA walk files one item per symptom across pages, not one per page, and feature_broken and overlap stay one per page (GY-5483)",
+  "run": "test ! -e tests/qa-walk-files-one-item-per-symptom.test.ts || node --import tsx tests/helpers/run-tests.ts tests/qa-walk-files-one-item-per-symptom.test.ts",
+  "timeoutSeconds": 600
+}

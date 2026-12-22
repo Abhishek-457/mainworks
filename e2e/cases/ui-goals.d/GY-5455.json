@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a goal whose every change the served commit holds says 'Goal review running' from the moment its review starts, 'waits for the deploy' only while a change is not served, and 'starts within the hour' until one starts (GY-5455)",
+  "run": "npm run test:browser -- browser-tests/ui-goals.spec.ts --grep GY-5455",
+  "timeoutSeconds": 300
+}

@@ -1,0 +1,14 @@
+{
+  "id": "workspace-legacy-branch",
+  "title": "A rework on a pre-rename graphyard/gy-N-E branch reserves, runs and releases exactly as mainworks/",
+  "description": "GY-5620: items submitted before the GY-5025 rename keep a graphyard/gy-N-E branch. createWorktree reuses the submission's branch on rework, while validBranch accepted only mainworks/, so every rework launch of those in-flight items ended at the workspace reservation. The command step proves the whole path on a real store and repository: the legacy branch is reserved, submitted, reworked, reserved again at its earlier worktree while that hold is released to the ledger, and submitted once more; another prefix is still refused as 'Invalid Mainworks branch name'.",
+  "tags": ["api", "work", "workspace"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "a graphyard/gy-N-E rework launches, releases its earlier hold and completes while another prefix is refused",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/workspace-legacy-branch.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

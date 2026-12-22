@@ -1,0 +1,11 @@
+{
+  "id": "ui-settings",
+  "title": "Settings is one page with Workers, Costs, Accounts, Delivery and More tabs holding every old Settings control",
+  "description": "A real browser on the built dashboard over a real control plane, as operator and as viewer at 1280 and 390 px. Settings shows five tabs (Workers, Costs, Accounts, Delivery, More), each a short list of rows with a short status that unfold the old page: agent sessions and hosts, the fleet, costs, provider accounts with sign-ins due, release settings, environments, setup, access for people, Slack, operator automation, help, pause team, theme and sign-out. Every old route (#workers, #agents, #costs, #slack, #release, #setup, #environments, #guide, #automation) opens Settings on its tab with its row unfolded. The operator really marks an account's quota and back, saves and turns off the release settings with the GY-4901 approval rule, names the owner, pauses and resumes the team, switches theme and signs out; the viewer sees no owner-only row or control and the API refuses each operator action with 403. Over 25 not-moving, 5 held and 4,000 delivered items with a failed sign-in and a stale host at 1280x800 and 390x844, each tab has no sideways scroll, its rows above the fold, at most one alert, and a full-page screenshot.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "five Settings tabs, old routes, roles and crowded layout at 1280 and 390 px", "run": "npm run test:browser -- browser-tests/ui-settings.spec.ts", "timeoutSeconds": 600 }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "the release check places its test shards on an idle build machine while the Lead is seeded over its cores, and on the Lead only when every build machine is away or over its cores (GY-5798)",
+  "run": "test ! -e tests/gate-shards-prefer-idle-build-machine.test.ts || node --import tsx tests/helpers/run-tests.ts tests/gate-shards-prefer-idle-build-machine.test.ts",
+  "timeoutSeconds": 300
+}

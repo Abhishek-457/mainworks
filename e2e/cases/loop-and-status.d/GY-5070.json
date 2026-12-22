@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "below the disk floor the Lead is woken once per episode and once per item waiting on the disk (GY-5070)",
+  "run": "test ! -e tests/disk-floor-wakes-once.test.ts || node --import tsx tests/helpers/run-tests.ts tests/disk-floor-wakes-once.test.ts",
+  "timeoutSeconds": 180
+}

@@ -1,0 +1,11 @@
+{
+  "id": "quiet-shard-retried-elsewhere",
+  "title": "A quiet test shard is rerun on another machine, and a test-run bench never blocks builder sessions",
+  "description": "GY-5238: on a real temporary Postgres and two stub hosts, a shard that prints nothing and uses no CPU for the silence window is stopped and rerun on the other host, the trial completes, and the first host stays ready while its probe passes; a host whose probe fails after a quiet shard is benched. A builder session launch on a benched host proceeds, and over a 10-minute bench an install sharing the host gets exactly one 'Test machine offline' wake.",
+  "tags": ["trial", "hosts", "dispatch"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "a quiet shard reruns elsewhere, a bench spares builders and wakes the Lead once", "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:quiet-shard-retried-elsewhere tests/quiet-shard-retried-elsewhere.test.ts", "timeoutSeconds": 300 }
+  ]
+}

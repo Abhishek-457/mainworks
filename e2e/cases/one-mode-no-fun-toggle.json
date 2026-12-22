@@ -1,0 +1,18 @@
+{
+  "id": "one-mode-no-fun-toggle",
+  "title": "The dashboard has one mode: no Fun toggle",
+  "description": "A real browser on the built dashboard: no Fun control exists on the Work, Master, Workers or Settings pages; a stored Fun preference from before the change (mainworks.fun = off) has no effect, so the build line, agent names and the activity strip still show and the page carries no data-fun attribute; the left menu and the Lead page read Lead and Workers; and no source file under web/ or src/ references the Fun mode setting.",
+  "tags": [
+    "dashboard"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "one mode, no Fun toggle, on the dashboard",
+      "run": "npm run test:browser -- browser-tests/one-mode-no-fun-toggle.spec.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "verification-survives-loop-restart",
+  "title": "Optional verification preserves its head across a loop restart",
+  "description": "Restart the coordinator while its server holds an optional verify request, retry the same worker/head through real required trial validation, and retain independent review and proof gates. GY-5840: a take that loses its database hands the loop nothing, the next take runs the waiting request once, and complete still submits.",
+  "tags": ["workers", "verification"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "Recover every undelivered claim after a database disconnect", "run": "node --import tsx tests/helpers/run-tests.ts tests/builder-check-survives-restart.test.ts", "timeoutSeconds": 240 },
+    { "kind": "command", "name": "Verify across coordinator restart, then submit", "run": "node --import tsx tests/helpers/run-tests.ts tests/verification-survives-loop-restart.test.ts", "timeoutSeconds": 240 }
+  ]
+}

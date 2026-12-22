@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "host prepare caps the compute slice's memory at 70% and 85% of RAM, and a host missing a cap shows one attention line naming host add --prepare (GY-5613)",
+  "run": "test ! -e tests/host-prepare-caps-slice-memory.test.ts || node --import tsx tests/helpers/run-tests.ts tests/host-prepare-caps-slice-memory.test.ts",
+  "timeoutSeconds": 300
+}

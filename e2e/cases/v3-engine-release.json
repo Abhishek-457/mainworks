@@ -1,0 +1,16 @@
+{
+  "id": "v3-engine-release",
+  "title": "Release and roll back the complete V3 engine in either layout",
+  "description": "Install temporary engine revisions, recover an interrupted switch and reject stale or broken releases from the combined and standalone repositories.",
+  "target": "any",
+  "required": false,
+  "tags": ["deployment", "regression"],
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Run the full engine release and rollback trial in both layouts",
+      "run": "node --import tsx tests/helpers/run-tests.ts --file-timeout=590000 tests/v3-engine-release.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

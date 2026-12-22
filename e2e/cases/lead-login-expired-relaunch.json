@@ -1,0 +1,16 @@
+{
+  "id": "lead-login-expired-relaunch",
+  "title": "A Lead whose login expired is relaunched on the next Lead account in the same cycle",
+  "description": "Starts a real temporary Postgres control plane with two Claude accounts in the Lead role and a fake Herdr pane. After a heartbeat wake the Lead's pane shows 'Login expired · Please run /login': lead status shows screenError 'login expired'; the next cycle closes the pane, holds the account as not logged in, and launches the Lead with the usual handover on the other account in the same cycle without waking the dead pane, and lead status lists the account as not logged in. The registry already holding the Lead's account as not logged in ends the Lead the same way while its pane shows nothing. A Lead older than its rotation interval (run.masterSessionMinutes, default 240 minutes) is rotated onto a fresh session before its due heartbeat wakes it.",
+  "tags": ["master", "api"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "an expired or registry-held Lead login relaunches the Lead on the next account at once, and an old Lead is rotated",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/lead-login-expired-relaunch-e2e.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

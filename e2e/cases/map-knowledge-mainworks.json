@@ -1,0 +1,19 @@
+{
+  "id": "map-knowledge-mainworks",
+  "title": "The Map draws this repository's served revision from the knowledge base alone",
+  "description": "On this repository's served revision (the candidate checkout's HEAD, in a clone without a working tree): the loop's architecture pass extracts it and posts the knowledge base to a real control plane, the real serve pass marks it served, and a real browser without WebGL on the built dashboard shows the Map's 2D view (GY-5117): one lot and one sign per district, external packages' included; every component once as a building with its name, the layout engine's size class and its role's shape; one road per linked pair; and every component's panel with its name, text, sources and links with their file:line evidence, all equal to knowledgeAt(served). Screenshots at 1280 and 390 px, with no sideways scroll.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "districts, buildings, names and link evidence equal knowledgeAt(served) for every component, in a real browser with screenshots",
+      "run": "npm run test:browser -- browser-tests/map-knowledge-mainworks.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

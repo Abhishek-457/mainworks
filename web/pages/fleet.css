@@ -1,0 +1,55 @@
+/* The fleet panel's probe mark (GY-945): a fresh quota reading reads as plain text, an old one
+   as the needs-you amber, a failed probe as the blocked colour — shared tokens, no page colours. */
+.probe{color:var(--text-2)}
+.probe.stale{color:var(--needs-you)}
+.probe.failed{color:var(--danger)}
+/* GY-409 connect an account: the picker, the primary action, and the collapsed advanced forms. */
+.connect-providers{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;list-style:none;padding:0;margin:14px 0 4px}
+.connect-providers button{width:100%;text-align:left;background:var(--raised);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:14px;font-weight:400}
+.connect-providers button:hover{border-color:var(--up-next)}
+.connect-providers small{line-height:1.6;display:block;margin-top:5px}
+.status-chip{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap;border:1px solid currentColor}.status-chip.tone-ok{color:var(--shipped)}.status-chip.tone-busy{color:var(--moving)}.status-chip.tone-wait{color:var(--needs-you)}.status-chip.tone-bad{color:var(--blocked)}.status-chip.tone-off{color:var(--text-2)}
+.role-launches{font-size:13px;color:var(--text)}.role-launches p{margin:0 0 6px}.role-launches ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}.role-launches li{line-height:1.6;overflow-wrap:anywhere}
+/* GY-4785: the logins on this machine the registry lacks, one line each with its own Add. */
+.available-logins{list-style:none;padding:0;margin:0;display:grid;gap:8px}.available-logins li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;line-height:1.6;overflow-wrap:anywhere}.available-logins button{padding:5px 14px;font-size:13px}
+.role-chip{display:inline-block;padding:1px 8px;border:1px solid var(--border);border-radius:999px;background:var(--raised);font-size:var(--type-small);cursor:help}
+table.agents-table th[scope=row],table.agents-table td{vertical-align:middle;overflow-wrap:normal;word-break:keep-all}
+@media(min-width:651px){.sessions-table.compact-table.agents-table th[scope=row],.sessions-table.compact-table.agents-table td{padding:4px var(--space-3)}}
+table.agents-table .usage-window-label,table.agents-table .account-name,table.agents-table .account-host,table.agents-table .model-name,table.agents-table .unpinned-badge{white-space:nowrap}
+table.agents-table .account-cell{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+table.agents-table .account-name{font-weight:500;color:var(--text)}
+table.agents-table .account-sub{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:var(--type-tiny);color:var(--text-2)}
+table.agents-table .account-placement,table.agents-table .account-shared{white-space:normal;overflow-wrap:break-word;color:var(--text-2)}
+table.agents-table .model-cell{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+table.agents-table .unpinned-badge{cursor:help}
+table.agents-table .status-cell{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+table.agents-table .status-note{font-size:var(--type-small);color:var(--text-2);white-space:normal;overflow-wrap:break-word}
+table.agents-table .status-until{font-size:var(--type-tiny);color:var(--text-2);white-space:nowrap}
+table.agents-table td.account-roles{white-space:normal;overflow-wrap:break-word}
+table.agents-table th.col-actions,table.agents-table td.account-actions{text-align:right;white-space:nowrap}
+table.agents-table .action-group{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px}
+table.agents-table .action-btn{background:var(--raised);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:2px 9px;font-size:var(--type-small);font-weight:500;line-height:1.3;white-space:nowrap}
+table.agents-table .action-btn:hover{border-color:var(--text-2)}
+table.agents-table .action-btn.details-toggle[aria-expanded=true]{border-color:var(--text-2);color:var(--up-next)}
+table.agents-table tr.account-details-row>td{background:var(--surface);padding:var(--space-3) var(--space-4);white-space:normal;overflow-wrap:anywhere}
+.account-diagnostics{display:grid;gap:6px;font-size:var(--type-small)}
+.account-diagnostics p{margin:0;line-height:1.5}
+.account-diagnostics .diagnostic-stderr{font-family:var(--font-mono,monospace);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0;padding:8px 10px;border-radius:6px;background:var(--bg);border:1px solid var(--border)}
+table.agents-table small{color:var(--text-2)}table.agents-table tr[hidden]{display:none}
+@media(max-width:650px){table.agents-table td.account-actions{text-align:left}table.agents-table .action-group{justify-content:flex-start;flex-wrap:wrap}table.agents-table tr.account-details-row>td::before{content:none}}
+.plan-header-row{background:var(--surface);border-top:2px solid var(--border)}
+.plan-header{padding:6px var(--space-4);text-align:left}
+.plan-header-content{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.plan-name{font-size:var(--type-body);font-weight:600;color:var(--text)}
+.plan-usage{display:inline-flex;align-items:center;gap:10px;flex-wrap:nowrap;vertical-align:middle}
+.usage-bar-container{display:inline-flex;align-items:center;gap:4px;font-size:var(--type-small);cursor:help}
+.usage-window-label{font-weight:600;color:var(--text-2);text-transform:uppercase;font-size:11px}
+.usage-bar-track{display:inline-block;width:48px;height:6px;background:var(--raised);border:1px solid var(--border);border-radius:4px;overflow:hidden;position:relative}
+.usage-bar-fill{display:block;height:100%;border-radius:3px}
+.usage-bar-fill.ok{background:var(--shipped)}
+.usage-bar-fill.warn{background:var(--needs-you)}
+.usage-bar-fill.danger{background:var(--danger)}
+.usage-window-stats{font-size:11px;color:var(--text-2);white-space:nowrap}
+.usage-not-reported{color:var(--text-3);cursor:help}
+tr.spent-summary td{padding:6px var(--space-4)}tr.spent-summary button{all:unset;cursor:pointer;color:var(--text-2);font-size:var(--type-small);overflow-wrap:anywhere}tr.spent-summary button::before{content:"▸ ";color:var(--text-3)}tr.spent-summary button[aria-expanded=true]::before{content:"▾ "}tr.spent-summary button:focus-visible{outline:2px solid var(--border);outline-offset:2px}
+@media(max-width:650px){.plan-header-content{flex-direction:column;align-items:flex-start;gap:6px}}

@@ -1,0 +1,129 @@
+import { z } from 'zod';
+import { batchLimit, maxMergeWriterParallel } from '../master/merge-writer-settings.js';
+import { mergeRefusalCauseSchema } from '../model-boundary/merge-ledger.js';
+/** How many queued heads, how many refusals, how many pending rework requests and how many trial-timeout records `state.mergeWriter` keeps. */
+export const mergeWriterKeptQueue = 50, mergeWriterKeptRefusals = 20, mergeWriterKeptReworks = 50, mergeWriterKeptTimeouts = 50;
+/** How many record writes whose reply was lost `state.mergeWriter` keeps, and how many cycles one is replayed before the ledger is adopted instead (GY-1852). */
+export const mergeWriterKeptUnconfirmed = 20, mergeWriterUnconfirmedReplays = 10;
+const shaField = z.string().max(64), instant = z.string().max(64);
+/**
+ * A rework a failed trial grounds that the server has not yet confirmed (AC-3): kept until the
+ * decision request succeeds or the snapshot shows the item reworked, moved to a new head or done,
+ * and requested again every cycle until then. A refused head leaves the queue, so nothing but this
+ * record would ask again.
+ */
+const pendingReworkSchema = z.object({ key: z.string().max(100), id: z.string().max(100), head: shaField, reason: z.string().max(2000), cause: mergeRefusalCauseSchema.optional(), refusedAt: instant, attempts: z.number().int().min(0).max(100_000), lastError: z.string().max(2000).nullable() }).strict();
+export type PendingRework = z.infer<typeof pendingReworkSchema>;
+/**
+ * GY-1852: a merge record write whose reply the loop never saw (a transport failure or a 5xx): the
+ * attempt and write it was sent under and its exact input, replayed next cycle under the same key.
+ */
+const unconfirmedRecordSchema = z.object({ key: z.string().max(100), id: z.string().max(100), attempt: z.string().max(100), write: z.number().int().min(0).max(1000),
+  event: z.record(z.string(), z.unknown()), sentAt: instant, replays: z.number().int().min(0).max(100_000), lastError: z.string().max(2000) }).strict();
+export type UnconfirmedRecord = z.infer<typeof unconfirmedRecordSchema>;
+/** GY-2053: the newest attempt progress the writer's own summary keeps, so a multi-attempt flight keeps showing movement. */
+const attemptProgressSchema = z.object({ at: instant, what: z.string().max(2000) }).strict();
+/**
+ * GY-2990: what a serve revert in flight is answering, persisted before its trial so a restart after
+ * the push still settles it: the failing serve, the reverted merge, the revert commit and the tip it
+ * was made on.
+ */
+const revertFlightSchema = z.object({ serve: shaField, mergeSha: shaField, revertSha: shaField, baseTip: shaField,
+  failingCase: z.string().max(500), failingStep: z.string().max(2000).nullable(), failingReason: z.string().max(2000).nullable() }).strict();
+export type RevertFlight = z.infer<typeof revertFlightSchema>;
+/**
+ * GY-4779: what a base-failure revert in flight is answering, persisted before its trial so a restart
+ * after the push still settles it: main's tip the failure stood on, the checks that fail there, the
+ * reverted landing, the revert commit and the tip it was made on.
+ */
+/** The most failing test files and test names a base-failure revert keeps (GY-4779). */
+export const baseRevertFilesMax = 20, baseRevertTestsMax = 50;
+const failingFiles = z.array(z.string().max(300)).max(baseRevertFilesMax), failingTests = z.array(z.string().max(500)).max(baseRevertTestsMax);
+const baseRevertFlightSchema = z.object({ failureTip: shaField, failingFiles, failingTests,
+  culprit: z.string().max(100), mergeSha: shaField, revertSha: shaField, baseTip: shaField }).strict();
+export type BaseRevertFlight = z.infer<typeof baseRevertFlightSchema>;
+/** Whether a revert in flight answers a base failure (GY-4779) rather than a failing serve (GY-2990). */
+export const isBaseRevert = (revert: RevertFlight | BaseRevertFlight): revert is BaseRevertFlight => 'failureTip' in revert;
+/** `state.mergeWriter`: when the writer last delivered, the heads owed a merge oldest first, the merge in flight, the newest refusals, the reworks still to be confirmed, and the trial timeouts counted toward a refusal. */
+export const mergeWriterStateSchema = z.object({
+  trials: z.array(z.object({ mergeSha: shaField, startedAt: instant, finishedAt: instant, heads: z.array(z.object({ key: z.string(), head: shaField }).strict()),
+    steps: z.array(z.object({ step: z.string(), durationMs: z.number().min(0) }).strict()) }).strict()).max(20).optional(),
+  lastMergeAt: instant.nullable().default(null),
+  /** GY-3881: landings that took the fast path — onto a tip that moved after their trial, with no second trial. Absent until one does. */
+  untrialledLandings: z.number().int().min(0).optional(),
+  queue: z.array(z.object({ key: z.string().max(100), id: z.string().max(100), head: shaField, submittedAt: instant, waitingMs: z.number().int().min(0),
+    /** GY-3695: the effective priority the queue ordered the head by (absent on state written before it). */ priority: z.number().int().min(0).optional(),
+    /** GY-3451: what the head waits for before its trial starts — a green base while main fails — or absent when it is due. */ waiting: z.string().max(500).optional() }).strict()).max(mergeWriterKeptQueue).default([]),
+  /** The merge in flight; `attempt` identifies the flight across loop restarts, persisted before its first write. `step` (GY-2963) is where its trial is, with the instant the step began; `revert` (GY-2990) marks a serve revert, or a base-failure revert (GY-4779). */
+  inFlight: z.object({ key: z.string().max(100), id: z.string().max(100), head: shaField, startedAt: instant, attempt: z.string().max(100).optional(),
+    step: z.string().max(100).optional(), stepStartedAt: instant.optional(), host: z.string().max(200).optional(), revert: z.union([revertFlightSchema, baseRevertFlightSchema]).optional(),
+    /** GY-3159: the head's detached trial run, whose directory the next loop adopts the run from after a restart. */
+    run: z.object({ directory: z.string().max(1000), mergeSha: shaField }).strict().optional() }).strict().nullable().default(null),
+  /** Every queue position the merge in flight trials at once (GY-3120 `mergeHeads`), in queue order, each with its own trial step; `inFlight` is the first. Absent while nothing merges. Up to `batchLimit` heads per trial slot (GY-3672). */
+  inFlights: z.array(z.object({ key: z.string().max(100), id: z.string().max(100), head: shaField, startedAt: instant, attempt: z.string().max(100).optional(), step: z.string().max(100), stepStartedAt: instant, host: z.string().max(200).optional(),
+    /** GY-3159: the head's detached trial run, whose directory the next loop adopts the run from after a restart. */
+    run: z.object({ directory: z.string().max(1000), mergeSha: shaField }).strict().optional() }).strict()).max(Math.max(maxMergeWriterParallel * batchLimit, 100)).optional(),
+  refusals: z.array(z.object({ key: z.string().max(100), head: shaField, reason: z.string().max(2000), cause: mergeRefusalCauseSchema.optional(), at: instant }).strict()).max(mergeWriterKeptRefusals).default([]),
+  reworks: z.array(pendingReworkSchema).max(mergeWriterKeptReworks).default([]),
+  /** GY-2053: the newest attempt progress — a retrial's intent, a trial verdict, a push, a reconcile — recorded beside every ledger write a flight or reconcile makes, so the movement the summary reports advances inside a long flight. Absent until a write records it. */
+  progress: attemptProgressSchema.optional(),
+  /** GY-2053: the writer's own motion bound, its worst case for one flight (one trial timeout plus a cycle); the owed-decision readers hold a held head inside it. Absent until the writer step first runs. */
+  motionBoundMs: z.number().int().min(0).optional(),
+  /** GY-2079: the heads whose merge trial timed out, kept until they leave the queue; absent until one does. `count` is the timeouts counted toward the refusal bound (only where another head passed since the previous one); `reason` is set while the bound refusal it names is still owed. */
+  timeouts: z.array(z.object({ key: z.string().max(100), id: z.string().max(100), head: shaField, at: instant, count: z.number().int().min(1).max(100_000), othersPassed: z.boolean(), reason: z.string().max(2000).nullable() }).strict()).max(mergeWriterKeptTimeouts).optional(),
+  /** A stalled host was replaced once for these queued heads, independently of their timeout refusal budget. */
+  stallReplacements: z.array(z.object({ key: z.string().max(100), head: shaField }).strict()).max(mergeWriterKeptQueue).optional(),
+  /** GY-4020: while the batch gate lands a revert, the merge pushes it holds and why; absent otherwise. */
+  pushHold: z.object({ reason: z.string().max(500), held: z.array(z.string().max(200)).max(100), since: instant }).strict().optional(),
+  /** GY-1852: record writes whose reply was lost, replayed with their exact input before anything new starts; absent until one is. */
+  unconfirmed: z.array(unconfirmedRecordSchema).max(mergeWriterKeptUnconfirmed).optional(),
+  /**
+   * GY-2990: the last served commit whose required cases passed, the reverts a failing serve
+   * already caused (each keyed by the serve it answered, so one serve reverts once, and carrying
+   * its failing case, so an owed re-land is filed whatever is served later, and never twice; a merge reverts once altogether, so a serve that still fails
+   * after its revert never reverts the same merge again), and the revert held when its own
+   * trial failed. Absent until the serve-revert step first runs.
+   */
+  serveRevert: z.object({
+    lastVerified: shaField.nullable().default(null),
+    /** `recorded` marks ledger-backed cache entries; unmarked legacy receipts stay on disk until migrated. */
+    reverts: z.array(z.object({ recorded: z.boolean().optional(), serve: shaField, culprit: z.string().max(100), mergeSha: shaField, revertSha: shaField, reland: z.string().max(100).nullable(),
+      failingCase: z.string().max(500), failingStep: z.string().max(2000).nullable(), failingReason: z.string().max(2000).nullable(), at: instant }).strict()).default([]),
+    held: z.object({ recorded: z.boolean().optional(), serve: shaField, culprit: z.string().max(100), reason: z.string().max(2000), at: instant }).strict().nullable().default(null),
+    /**
+     * GY-2990 rework: the last revert attempt that needs another try (a trial failing only
+     * where the base fails, a rejected push, a thrown trial): the failing serve, the culprit
+     * merge and the tip it was tried on, with when it settled. The next attempt waits
+     * `baseFailureHoldMs` like a base-held head (executor.ts GY-1834) unless the tip moves, so
+     * retrials never starve the merge queue's base-failure repair.
+     */
+    retry: z.object({ serve: shaField, culprit: z.string().max(100), mergeSha: shaField, baseTip: shaField, reason: z.string().max(2000), at: instant }).strict().nullable().default(null),
+    /**
+     * GY-2990 rework: the failing serve the one-merge-reverts-once guard already answered, with
+     * the baseline it was answered under — a serve still failing after its revert reads nothing
+     * until either moves.
+     */
+    answered: z.object({ serve: shaField, lastVerified: shaField }).strict().nullable().default(null),
+  }).strict().optional(),
+  /**
+   * GY-4779: the base failures this writer answered, each by the tip its trial failed on. A landed
+   * revert lifts the hold for its failure and owes its culprit's rework until applied; a `reason` with no revert
+   * is a failure no revert answers, which the hold keeps for the repair path and nothing tries twice.
+   * `retry` is the last attempt that needs another try (a rejected push, a trial that reached no
+   * verdict), waited for `baseFailureHoldMs` unless the tip moves. Absent until the step first runs.
+   */
+  baseRevert: z.object({
+    /** The failure being bisected right now, beside the cycle; cleared when its attempt settles. */
+    searching: z.object({ tip: shaField, files: failingFiles, tests: failingTests }).strict().nullable().default(null),
+    answered: z.array(z.object({ failureTip: shaField, failingFiles, failingTests, at: instant,
+      culprit: z.string().max(100).nullable(),
+      /** The landed revert, and whether its culprit was sent back to rework yet. */
+      revert: z.object({ mergeSha: shaField, revertSha: shaField, reworked: z.boolean() }).strict().nullable(),
+      /** Why no revert landed, when none did. */
+      reason: z.string().max(2000).nullable() }).strict()).max(20).default([]),
+    retry: z.object({ failureTip: shaField, baseTip: shaField, reason: z.string().max(2000), at: instant }).strict().nullable().default(null),
+  }).strict().optional(),
+}).strict();
+export type MergeWriterState = z.infer<typeof mergeWriterStateSchema>;
+export const emptyMergeWriterState = (): MergeWriterState => mergeWriterStateSchema.parse({});
+

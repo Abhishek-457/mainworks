@@ -1,0 +1,11 @@
+{
+  "id": "release-stage-settings",
+  "title": "Settings › Release turns on a test stage before production, shows what runs where and approves with one button",
+  "description": "A real control plane on an empty project serves the built dashboard and reads a real repository's main. At 1280 px the owner opens Settings › Release (test stage off), turns the test stage on with a test and a live address, reads one line when nobody is named to approve, names who may approve and saves. The loop's deploy of a verified commit runs the project's UAT command only; the page says the commit is on test and waits for approval, with one Approve button. After Approve the loop's pass runs the production command for that same commit and the page shows test and live on the same commit, nothing waiting, and the history of moves. At 390 px the next commit waits with the same words and button, the addresses are kept, and turning the stage off reads as before. No horizontal scroll at either width.",
+  "tags": ["dashboard", "api", "delivery"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "Settings › Release sets up a test stage and approves a commit live at 1280 px and 390 px", "run": "npm run test:browser -- browser-tests/release-stage-settings.spec.ts", "timeoutSeconds": 300 }
+  ]
+}

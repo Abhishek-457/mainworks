@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mainworks · Give every engineer a software factory</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#080e14;--panel:#13232d;--panel2:#192d38;--line:#30414b;--mint:#7af2d0;--amber:#ffab67;--blue:#94caff;--ink:#eff6f7;--muted:#9aafb9;
+ --serif:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Liberation Serif',serif;--sans:Inter,'Segoe UI',system-ui,'Helvetica Neue',Arial,sans-serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;--nav:64px}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 75% 0,#16303a 0,transparent 60%),radial-gradient(ellipse at 0 100%,#1a2233 0,transparent 55%),var(--bg);color:var(--ink);font:17px/1.5 var(--sans);overflow:hidden}
+body::before{content:"";position:fixed;inset:0;background-image:radial-gradient(#9fd8d022 1.2px,transparent 1.3px);background-size:36px 36px;pointer-events:none}
+a{color:var(--mint)}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+.deck{position:fixed;inset:0 0 var(--nav) 0}
+.slide{position:absolute;inset:0;overflow-y:auto;display:grid;align-items:center;padding:clamp(18px,4vh,48px) clamp(18px,5vw,84px);opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .35s,transform .35s,visibility 0s .35s}
+.slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .35s,transform .35s}
+@media(prefers-reduced-motion:reduce){.slide{transition:none}}
+.wrap{width:min(100%,1280px);margin:auto;display:grid;gap:clamp(20px,4vw,64px);grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center}
+.wrap.one{grid-template-columns:1fr}
+.kick{font:600 13px/1.4 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--mint);display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.kick::before{content:"";width:4px;height:20px;border-radius:2px;background:currentColor}
+h1,h2{font-family:var(--serif);font-weight:500;letter-spacing:-.02em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(38px,5.5vw,78px)}
+h1 .mint{display:block}
+@media(min-width:861px){h1{font-size:min(4.45vw,70px)}}
+h2{font-size:clamp(30px,4.2vw,58px)}
+.lede{font-size:clamp(17px,1.6vw,22px);color:#c3d4db;max-width:46ch;margin-top:20px;text-wrap:pretty}
+.amber{color:var(--amber)}.mint{color:var(--mint)}.blue{color:var(--blue)}
+.art{width:100%;height:auto;display:block;max-height:calc(100vh - var(--nav) - 120px)}
+.cta{display:inline-flex;align-items:center;gap:12px;margin-top:30px;padding:14px 24px;border-radius:999px;background:var(--mint);color:#06231f;font-weight:700;text-decoration:none;font-size:18px}
+.cta:hover,.cta:focus-visible{background:#a5ffe5;outline:3px solid #7af2d055;outline-offset:3px}
+.cta svg{width:18px;height:18px}
+.hint{display:block;margin-top:18px;color:var(--muted);font:13px var(--mono)}
+/* film */
+.film{width:min(100%,calc((100vh - var(--nav) - 238px)*16/9),1180px);margin:auto}
+.film video{display:block;width:100%;aspect-ratio:16/9;background:#03070a;border-radius:16px;border:1px solid var(--line);box-shadow:0 0 0 6px #7af2d012,0 30px 80px #000a}
+.film header{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.film h2{font-size:clamp(26px,3.4vw,44px)}
+.film p{color:var(--muted);font-size:15px;margin-top:12px}
+/* chips + cards */
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:7px;font:600 12.5px/1.6 var(--sans);white-space:nowrap}
+.chip.h{color:#ffbd82;background:#322820}.chip.a{color:var(--mint);background:#133830}.chip.s{color:var(--blue);background:#152f47}
+.chip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.eras{width:100%;border-collapse:collapse;background:linear-gradient(145deg,#192934,#101b23);border:1px solid var(--line);border-radius:16px;overflow:hidden;font-size:15px}
+.eras{border-spacing:0;border-collapse:separate}
+.eras th,.eras td{padding:13px 14px;text-align:left;border-top:1px solid var(--line);vertical-align:middle}
+.eras thead th{border-top:0;font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.eras tbody th{font-weight:500;color:#c3d4db}
+.eras .f{background:#183e3940;box-shadow:inset 2px 0 var(--mint)}
+.eras thead .f{color:var(--mint)}
+.eras small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
+.states{display:grid;grid-template-columns:repeat(7,1fr);column-gap:22px;text-align:center;font:14px var(--mono);margin-top:34px}
+.states span{background:#0d1c25;border:1px solid #385360;border-radius:9px;padding:12px 4px;position:relative;white-space:nowrap;color:var(--mint)}
+.states span+span::before{content:"→";position:absolute;right:100%;width:22px;color:#83aaba}
+.states strong{grid-column:1/5;position:relative;margin:0 calc(12.5% - 8px);padding:16px 0 8px;border:1.5px solid var(--amber);border-top:0;border-radius:0 0 12px 12px;font-weight:500;color:var(--amber)}
+.states strong::before{content:"▲";position:absolute;top:-3px;left:-.42em}
+.ledger{margin-top:30px;display:grid;gap:8px;grid-template-columns:repeat(3,1fr)}
+.ledger div{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:10px;padding:12px 16px;font-size:15px;color:#c3d4db}
+.ledger b{display:block;font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);margin-bottom:3px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}
+.card{background:linear-gradient(145deg,#192934,#101b23);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:16px;padding:24px}
+.card h3{font:500 26px/1.15 var(--serif);margin:12px 0 10px}
+.card p{color:#c3d4db;font-size:16px}
+.card .limit{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);color:var(--ink)}
+.card .limit b{display:block;font:600 12px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--c);margin-bottom:4px}
+.card svg.ic{width:44px;height:44px;fill:none;stroke:var(--c);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.steps{list-style:none;display:grid;gap:14px;margin-top:30px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:54px 1fr;gap:16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px;font-size:clamp(16px,1.5vw,20px)}
+.steps li::before{content:counter(s);font:500 40px/1 var(--serif);color:var(--c,var(--mint));text-align:center}
+.steps small{display:block;color:var(--muted);font-size:14px}
+.note{margin-top:22px;color:var(--muted);font-size:14.5px;max-width:70ch}
+/* nav */
+.nav{position:fixed;left:0;right:0;bottom:0;height:var(--nav);display:flex;align-items:center;gap:10px;padding:0 clamp(10px,2vw,28px);background:#0a141ccc;backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:5}
+.nav .brand{display:flex;align-items:center;gap:8px;font:600 16px var(--serif);margin-right:6px}
+.nav ol{list-style:none;display:flex;gap:4px;flex:1;justify-content:center;min-width:0}
+.nav button{font:inherit;color:var(--muted);background:none;border:1px solid transparent;border-radius:9px;cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:13.5px;white-space:nowrap}
+.nav button i{font:600 12px var(--mono);font-style:normal;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:1px solid #3d5663}
+.nav button:hover{color:var(--ink);border-color:var(--line)}
+.nav button:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+.nav button[aria-current="true"]{color:var(--mint);background:#173e39}
+.nav button[aria-current="true"] i{background:var(--mint);color:#06231f;border-color:var(--mint)}
+.nav .step{border-color:var(--line);color:var(--ink);font-size:18px;padding:6px 14px}
+.nav .step:disabled{opacity:.35;cursor:default}
+.bar{position:fixed;left:0;bottom:var(--nav);height:2px;background:var(--mint);transition:width .35s;z-index:6}
+@media(max-width:1180px){.nav button span{display:none}.nav button{padding:8px 5px}}
+@media(max-width:860px){
+ :root{--nav:56px}
+ body{font-size:16px}
+ .slide{align-items:start}
+ .wrap{grid-template-columns:1fr}
+ .art{max-height:38vh}
+ .cards,.ledger{grid-template-columns:1fr}
+ .nav .brand span{display:none}
+ .nav ol{gap:0}
+ .film{width:100%}
+ .eras{font-size:13px}.eras th,.eras td{padding:9px 7px}
+ .wrap>*{min-width:0}.eras{table-layout:fixed;overflow-wrap:anywhere;font-size:12px}.eras th,.eras td{padding:8px 4px}.eras thead th{letter-spacing:0;font-size:10px}.eras .chip{white-space:normal;padding:3px;max-width:100%}
+ .chip{font-size:11px;padding:2px 6px}.chip svg{display:none}
+ .states{grid-template-columns:1fr 104px;gap:18px 0}
+ .states span{grid-column:1}
+ .states span+span::before{content:"↓";right:0;width:100%;bottom:100%;height:19px}
+ .states strong{grid-area:1/2/5/3;display:grid;align-items:center;margin:14px 0;padding:0 6px;border:1.5px solid var(--amber);border-left:0;border-radius:0 12px 12px 0;font-size:12px}
+ .states strong::before{content:"◀";left:-2px;top:-.7em}
+}
+@media(max-width:480px){.nav button i{width:20px;height:20px;font-size:11px}.nav button{padding:6px 2px}.nav .step{padding:4px 9px}.nav .brand{display:none}}
+.download{margin-left:18px;color:var(--mint);display:inline-block;font-size:16px}
+@media(max-width:1350px){.nav button span{display:none}}
+@media(max-width:480px){.nav{gap:3px;padding:0 4px}.nav button{padding:5px 1px}.nav .step{padding:4px 6px}.download{margin:14px 8px}}
+.capacity{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:32px 0}
+.capacity>div{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(12px,1.5vw,24px);color:var(--muted)}
+.capacity>div:last-child{background:#102e2b;border-color:var(--mint)}
+.capacity b{display:block;font:500 clamp(40px,5.1vw,80px)/1.2 var(--serif);font-variant-numeric:lining-nums}
+.capacity b:not(.mint){color:var(--ink)}
+.points{display:grid;gap:12px;margin-top:24px;padding-left:1.1em;color:#d3e3e8;font-size:clamp(17px,1.5vw,22px);line-height:1.35;text-wrap:pretty}
+.points li{padding-left:.25em}
+.points li::marker{color:var(--mint)}
+.assume{display:block;color:var(--muted);font-size:16px;margin-top:18px}
+.triggers{display:grid;grid-template-columns:1fr minmax(100px,24%) 1fr;align-items:center;gap:14px 0;position:relative;--accent:var(--amber);margin-top:30px}
+.triggers.auto{--accent:var(--mint)}
+.triggers .wire{position:absolute;inset:0;width:100%;height:100%;stroke:var(--accent);fill:none;stroke-width:2}
+.triggers article{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 8px;text-align:center;font-size:clamp(17px,2vw,28px);position:relative}
+.triggers small{display:block;color:var(--blue);font:600 clamp(11px,1vw,15px) var(--mono);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+.triggers .actor{grid-column:2;grid-row:1/4;position:relative;justify-self:center;text-align:center;color:var(--accent);font:600 clamp(12px,1.4vw,20px) var(--mono);background:var(--bg);padding:12px 5px;border-radius:20px}
+.actor svg{display:block;width:clamp(50px,7vw,96px);margin:0 auto 8px}
+.triggers article:nth-of-type(even){color:var(--accent);border-color:var(--accent)}
+@media(max-width:640px){
+ .triggers{grid-template-columns:1fr 86px 1fr}
+ .triggers article{font-size:15px;padding:12px 2px}
+ .triggers small{font-size:10px;letter-spacing:0}
+ .triggers .actor{font-size:11px}
+}
+.policy{margin:28px 0;display:grid;gap:8px}
+.policy>div{display:grid;grid-template-columns:32% 1fr;align-items:center;background:var(--panel);padding:20px;border-radius:10px;border:1px solid var(--line);font-size:clamp(16px,1.4vw,20px)}
+.policy b{font-weight:500;color:var(--amber)}
+.policy span:before{content:"→";color:var(--mint);margin-right:15px}
+@media(min-width:861px) and (max-width:1350px){
+ .eras{table-layout:fixed;font-size:13px;overflow-wrap:anywhere}
+ .eras th,.eras td{padding:9px 5px}
+ .eras thead th{letter-spacing:0;font-size:11px}
+ .eras .chip{font-size:12px;white-space:normal;padding:3px}
+ .eras .chip svg{flex-shrink:0}
+}
+@media(max-width:760px){
+ .policy>div{grid-template-columns:1fr;gap:8px}
+ .capacity{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}
+ .capacity>div{padding:10px;font-size:14px}
+ .capacity b{font-size:clamp(30px,9vw,40px)}
+ .nav ol{gap:0}
+ .nav button i{width:18px;height:18px}
+}
+.slide.journey{grid-template-rows:auto 1fr;gap:clamp(20px,4vh,44px)}
+.progression{width:min(100%,1280px);margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;list-style:none;color:var(--muted);font:600 clamp(13px,1.2vw,18px) var(--sans)}
+.progression li{display:flex;align-items:center;gap:12px;border-top:3px solid #314955;padding-top:12px}
+.progression b{font:500 16px var(--mono)}
+.progression .past{border-color:#438576}
+.progression [aria-current]{border-color:var(--mint);color:var(--mint)}
+.dialogue{display:grid;gap:16px}
+.dialogue p{border:1px solid #5f493b;background:#261e19;border-radius:16px 16px 16px 2px;padding:14px 20px;width:87%;font-size:clamp(16px,1.6vw,23px)}
+.dialogue b{display:block;color:var(--amber);font:600 14px var(--mono);margin-bottom:6px}
+.dialogue p:nth-child(even){justify-self:end;border-color:#285f55;background:#102f2b;border-radius:16px 16px 2px 16px}
+.dialogue p:nth-child(even) b{color:var(--mint)}
+@media(max-width:700px){
+ .progression li{display:block;font-size:12px;padding-top:6px}
+ .progression b{display:block;font-size:11px;margin-bottom:3px}
+ .dialogue{gap:9px}
+ .dialogue p{padding:10px 12px}
+ .dialogue b{font-size:12px}
+ .nav .brand{display:none}
+}
+@media(max-width:380px){.nav button{padding-inline:0}.nav .step{padding-inline:3px}}
+@media(max-width:1550px){.nav button span{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+ <defs>
+  <clipPath id="mc"><circle r="100"/></clipPath>
+  <symbol id="engineer" viewBox="-106 -106 212 212">
+   <circle r="100" fill="#152832"/>
+   <g clip-path="url(#mc)"><g transform="translate(0,68) scale(.84)">
+    <circle cy="-136" r="23" fill="#9a5136"/><circle cy="-76" r="55" fill="#9a5136"/>
+    <rect x="-13" y="-36" width="26" height="32" fill="#f0bb97"/>
+    <path d="M-80,112 Q-86,-6 -30,-14 L30,-14 Q86,-6 80,112Z" fill="#ffab67"/>
+    <path d="M-21,-15 Q0,10 21,-15Z" fill="#f0bb97"/><circle cy="-70" r="46" fill="#f0bb97"/>
+    <path d="M-47,-64 Q-52,-121 0,-121 Q52,-121 47,-64 Q30,-99 0,-101 Q-28,-101 -47,-64Z" fill="#9a5136"/>
+    <ellipse cx="-16" cy="-63" rx="4.8" ry="5.6" fill="#18222c"/><ellipse cx="16" cy="-63" rx="4.8" ry="5.6" fill="#18222c"/>
+    <path d="M-11,-44 Q0,-34 11,-44" fill="none" stroke="#7a3b2a" stroke-width="3.6" stroke-linecap="round"/>
+    <circle cx="-47" cy="-56" r="4.5" fill="#7af2d0"/><circle cx="47" cy="-56" r="4.5" fill="#7af2d0"/>
+   </g></g>
+   <circle r="100" fill="none" stroke="#ffab67" stroke-width="6"/>
+  </symbol>
+  <symbol id="bot" viewBox="-80 -90 160 200">
+   <g fill="#10222b" stroke="#7af2d0" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M0,-48 V-70"/><circle cy="-76" r="8" fill="#7af2d0" stroke="none"/>
+    <rect x="-72" y="-22" width="16" height="36" rx="6" fill="#7af2d0" stroke="none"/><rect x="56" y="-22" width="16" height="36" rx="6" fill="#7af2d0" stroke="none"/>
+    <path d="M-40,50 h80 l16,52 h-112z"/><rect x="-56" y="-48" width="112" height="94" rx="26"/>
+    <rect x="-30" y="-15" width="16" height="22" rx="7" fill="#7af2d0" stroke="none"/><rect x="14" y="-15" width="16" height="22" rx="7" fill="#7af2d0" stroke="none"/>
+    <path d="M-14,74 L-4,84 L16,64" fill="none"/>
+   </g>
+  </symbol>
+  <symbol id="gear" viewBox="-50 -50 100 100">
+   <g fill="none" stroke="#94caff" stroke-linecap="round"><path stroke-width="9" d="M0,-34V-46M0,34V46M-34,0H-46M34,0H46M24,-24l8,-8M-24,24l-8,8M24,24l8,8M-24,-24l-8,-8"/><circle r="28" stroke-width="6" fill="#10263a"/><circle r="9" fill="#94caff" stroke="none"/></g>
+  </symbol>
+  <symbol id="i-h" viewBox="0 0 20 20"><circle cx="10" cy="6" r="3.5"/><path d="M3 18v-1a7 5 0 0 1 14 0v1"/></symbol>
+  <symbol id="i-a" viewBox="0 0 20 20"><rect x="3" y="5" width="14" height="12" rx="3"/><path d="M10 2v3M7 10v2m6-2v2M1 10v2m18-2v2"/></symbol>
+  <symbol id="i-s" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="2"/><path d="M10 1v3m0 12v3M1 10h3m12 0h3M4 4l2 2m8 8 2 2M4 16l2-2m8-8 2-2"/></symbol>
+ </defs>
+</svg>
+
+<main class="deck" id="deck">
+
+
+<section class="slide" aria-label="Title">
+ <div class="wrap">
+  <div>
+   <p class="kick">Mainworks · for engineers</p>
+   <h1>Give every engineer <span class="mint">a software factory.</span></h1>
+   <ul class="points">
+    <li>See how engineering evolved in four stages</li>
+    <li>Watch who decides what happens next</li>
+    </ul>
+   <a class="cta" href="#11"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>Watch film</a><a class="download" href="Mainworks.pptx" download>Download PowerPoint</a>
+   <span class="hint">Use the arrows to move between slides</span>
+  </div>
+  <svg class="art" viewBox="0 0 720 490" role="img" aria-label="The engineer sets the goal. AI agents build, review and test the change. A failed test goes back for repair. The factory checks the release in the live app.">
+   <defs>
+    <linearGradient id="window" x2="0" y2="1"><stop stop-color="#173337"/><stop offset="1" stop-color="#0d1c25"/></linearGradient>
+    <marker id="flow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7Z" fill="#7af2d0"/></marker>
+    <marker id="fix" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7Z" fill="#ffab67"/></marker>
+   </defs>
+   <g fill="url(#window)" stroke="#41706e" stroke-width="2">
+    <path d="M22 363V90l154 65V90l155 65V90l155 65V46h64v317Z" stroke-linejoin="round"/>
+    <rect x="570" y="163" width="141" height="200" rx="22"/>
+   </g>
+   <use href="#engineer" x="24" y="6" width="81" height="81"/>
+   <g font-family="ui-monospace,monospace" font-size="18" font-weight="600" fill="#7af2d0" letter-spacing="2">
+    <text x="115" y="60" font-size="15" letter-spacing="0.8">THE ENGINEER SETS THE GOAL</text>
+    <text x="49" y="193">AI AGENTS</text>
+   </g>
+   <use href="#gear" x="385" y="6" width="60" height="60"/>
+   <use href="#gear" x="445" y="55" width="33" height="33"/>
+   <g fill="none" stroke="#7af2d0" stroke-width="3" marker-end="url(#flow)">
+    <path d="M156 252H211"/><path d="M322 252H377"/><path d="M488 252H587"/>
+   </g>
+   <g fill="none" stroke="#ffab67" stroke-width="3" stroke-linejoin="round">
+    <path d="M435 339V397Q435 410 422 410H117Q104 410 104 397V339" marker-end="url(#fix)"/>
+   </g>
+   <use href="#bot" x="62" y="200" width="84" height="105"/>
+   <use href="#bot" x="228" y="200" width="84" height="105"/>
+   <use href="#bot" x="394" y="200" width="84" height="105"/>
+   <circle cx="640" cy="252" r="38" fill="#7af2d0"/>
+   <path d="M622 252l13 13 24-28" stroke="#10302d" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+   <g font-family="system-ui,sans-serif" font-size="24" text-anchor="middle" font-weight="600" fill="#eff6f7">
+    <text x="104" y="326">Build</text><text x="270" y="326">Review</text><text x="436" y="326">Test</text>
+    <text x="640" y="326" fill="#7af2d0">Live</text>
+    <text x="270" y="451" fill="#ffab67" font-size="22">Failed check? Fix and retest.</text>
+   </g>
+  </svg>
+ </div>
+</section>
+
+<section class="slide" aria-label="Traditional development">
+ <div class="wrap">
+  <div>
+   <p class="kick">The team owns every step</p>
+   <h2>People managed <span class="amber">every handoff.</span></h2>
+   <ul class="points">
+    <li>An engineer built the download button</li>
+    <li>QA tested it. Maintainers merged it.</li>
+    <li>People tracked work across tickets, Git and memory.</li>
+   </ul>
+  </div>
+  <img class="art" src="manual.jpg" alt="Work spread across a ticket, Git and team memory.">
+ </div>
+</section>
+
+<section class="slide" aria-label="Pairing with an AI agent">
+ <div class="wrap">
+  <div>
+   <p class="kick">The engineer delegates a step</p>
+   <h2>The agent acts. <span class="amber">Then it waits.</span></h2>
+   <ul class="points">
+    <li>One prompt starts one task</li>
+    <li>The engineer checks the result and gives the next instruction</li>
+   </ul>
+  </div>
+  <div class="dialogue">
+   <p><b>Engineer</b>Add the invoice download button.</p>
+   <p><b>AI agent</b>Done. What’s next?</p>
+   <p><b>Engineer</b>Run the download test.</p>
+   <p><b>AI agent</b>It failed. What’s next?</p>
+  </div>
+ </div>
+</section>
+
+<section class="slide" aria-label="The engineer starts a loop">
+ <div class="wrap one"><div>
+  <p class="kick">The engineer starts a loop</p>
+  <h2>The agent can <span class="amber">build, test and retry.</span></h2>
+  <div class="triggers">
+   <svg class="wire" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true" stroke-dasharray="6 6"><path d="M360 50 L500 150 L640 50 M360 150 H640 M360 250 L500 150 L640 250"/></svg>
+   <div class="actor"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#engineer" width="100" height="100"/></svg>Engineer</div>
+   <article><small>Invoices</small>Build finished</article><article>Run tests?</article>
+   <article><small>Receipts</small>Test failed</article><article>Fix and retest?</article>
+   <article><small>Settings</small>Release deployed</article><article>Check live app?</article>
+  </div>
+  <ul class="points"><li>“Fix the download until the test passes.” The engineer still starts the next loop.</li></ul>
+ </div></div>
+</section>
+
+<section class="slide" aria-label="Software factory">
+ <div class="wrap one"><div>
+  <p class="kick">The Coordinator starts the next loop</p>
+  <h2>Each result <span class="mint">triggers the next loop.</span></h2>
+  <div class="triggers auto">
+   <svg class="wire" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true" stroke-dasharray="none"><path d="M360 50 L500 150 L640 50 M360 150 H640 M360 250 L500 150 L640 250"/></svg>
+   <div class="actor"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#gear" width="100" height="100"/></svg>Coordinator</div>
+   <article><small>Invoices</small>Build finished</article><article>Run tests ↻</article>
+   <article><small>Receipts</small>Test failed</article><article>Fix and retest ↻</article>
+   <article><small>Settings</small>Release deployed</article><article>Check live app ↻</article>
+  </div>
+  <ul class="points"><li>The Coordinator applies the team’s rules to each change. All three can move at once.</li></ul>
+ </div></div>
+</section>
+
+<section class="slide" aria-label="Who does what">
+ <div class="wrap">
+  <div>
+   <p class="kick">Who does what</p>
+   <h2>Who decides <span class="mint">what happens next?</span></h2>
+   <ul class="points">
+    <li>People set goals and rules</li>
+    <li>The Coordinator applies them across many loops</li>
+    <li>People handle exceptions</li>
+   </ul>
+  </div>
+  <table class="eras">
+   <thead><tr><th scope="col">Stage</th><th scope="col">Who fixes a failed test?</th><th scope="col">Who starts the next task?</th></tr></thead>
+   <tbody>
+    <tr><th scope="row">01 · People</th><td><span class="chip h"><svg><use href="#i-h"/></svg>Engineer</span></td><td>Engineer</td></tr>
+    <tr><th scope="row">02 · Pairing</th><td><span class="chip a"><svg><use href="#i-a"/></svg>Agent</span><small>After a prompt</small></td><td>Engineer</td></tr>
+    <tr><th scope="row">03 · Loops</th><td><span class="chip a"><svg><use href="#i-a"/></svg>Agent</span><small>Automatic retry</small></td><td>Engineer</td></tr>
+    <tr><th scope="row">04 · Factory</th><td><span class="chip a"><svg><use href="#i-a"/></svg>Agent</span><small>Automatic retry</small></td><td class="f"><span class="chip s"><svg><use href="#i-s"/></svg>Coordinator</span><small>Triggered by results</small></td></tr>
+   </tbody>
+  </table>
+ </div>
+</section>
+
+<section class="slide" aria-label="A saved state machine">
+ <div class="wrap one">
+  <div>
+   <p class="kick">How the Coordinator knows what comes next</p>
+   <h2>The factory is a <span class="mint">state machine.</span></h2>
+   <ul class="points">
+    <li>Tests pass, but a button is off-screen on mobile</li>
+    <li>Failed QA triggers a fix with the screenshot attached</li>
+    <li>The new commit triggers another round of checks</li>
+   </ul>
+   <div class="states" role="img" aria-label="Building, Testing, Review, Validation, Merged, Released, Live. A failed validation returns the change to Building.">
+    <span>Building</span><span>Testing</span><span>Review</span><span>Validation</span><span>Merged</span><span>Released</span><span>Live</span>
+    <strong>Rework after failed QA</strong>
+   </div>
+   <div class="ledger">
+    <div><b>Saved per change</b>State, commit, owner and evidence.</div>
+    <div><b>Who moves it</b>The Coordinator assigns the next step.</div>
+    <div><b>After a restart</b>Resume from the saved step.</div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="slide" aria-label="Potential throughput">
+ <div class="wrap one"><div>
+ <p class="kick">The upside · From individual prompts to a factory</p>
+ <h2>Could one engineer reach <span class="mint">20,000 merges a month?</span></h2>
+ <p class="lede">Monthly merges into main per engineer</p>
+ <div class="capacity">
+ <div>People<b>10</b></div>
+ <div>Pairing<b>20</b></div>
+ <div>Loops<b style="font-size:clamp(22px,3vw,46px);line-height:2">Measure</b></div>
+ <div>Factory target<b class="mint">20,000</b></div>
+ </div>
+ <ul class="points">
+    <li>How many loops can one engineer start and track?</li>
+    <li>Measure that limit before automating the handoffs</li>
+   </ul>
+ <p class="assume">Illustrative figures for small changes. The loop rate depends on the team.</p>
+ </div></div>
+</section>
+
+<section class="slide" aria-label="Enterprise process redesign">
+ <div class="wrap one"><div>
+ <p class="kick">What has to change at that scale?</p>
+ <h2>Teams set the rules. <span class="mint">The factory enforces them.</span></h2>
+ <ul class="points">
+    <li>Give the factory authority to ship routine changes</li>
+    <li>Limit each worker’s access to its task</li>
+    <li>Keep high-risk decisions with people</li>
+   </ul>
+ <div class="policy">
+ <div><b>Environment ticket</b><span>Create isolated environments on demand</span></div>
+ <div><b>QA sign-off</b><span>Run checks and save evidence per commit</span></div>
+ <div><b>Manual merge</b><span>Merge only the tested, approved revision</span></div>
+ <div><b>Release ticket</b><span>Deploy, verify live and stop on failure</span></div>
+ </div>
+
+ </div></div>
+</section>
+
+<section class="slide" aria-label="A concrete first step">
+ <div class="wrap">
+  <div>
+   <p class="kick">From loops to a factory</p>
+   <h2>Prove it on <span class="mint">one workflow.</span></h2>
+   <ol class="steps">
+    <li style="--c:var(--amber)"><div>Find a loop that already works</div></li>
+    <li style="--c:var(--amber)"><div>Choose its trigger, checks and stop conditions</div></li>
+    <li style="--c:var(--blue)"><div>Compare ten releases before and after<small>Time to ship · Human handoffs · Defects</small></div></li>
+   </ol>
+   <p class="note"><a href="#11">Watch the film</a> · <a href="#1">Back to start</a></p>
+  </div>
+  <svg class="art" viewBox="0 0 720 500" role="img" aria-label="An engineer hands one small change with two success criteria to the factory">
+   <use href="#engineer" x="30" y="180" width="150" height="150"/>
+   <g transform="translate(250,160) rotate(-4)">
+    <rect width="190" height="200" rx="14" fill="#eaf3f2"/>
+    <text x="20" y="38" font-family="ui-monospace,monospace" font-size="13" letter-spacing="3" fill="#0e5d50" font-weight="700">ONE CHANGE</text>
+    <rect x="20" y="56" width="120" height="10" rx="5" fill="#7fc9b8"/><rect x="20" y="76" width="150" height="10" rx="5" fill="#7fc9b8"/>
+    <path d="M20,108 H170" stroke="#b9cdcb" stroke-width="2"/>
+    <circle cx="32" cy="134" r="10" fill="none" stroke="#0e7d68" stroke-width="3"/><circle cx="32" cy="134" r="4" fill="#0e7d68"/><rect x="52" y="129" width="110" height="10" rx="5" fill="#7d9895"/>
+    <circle cx="32" cy="168" r="10" fill="none" stroke="#0e7d68" stroke-width="3"/><circle cx="32" cy="168" r="4" fill="#0e7d68"/><rect x="52" y="163" width="90" height="10" rx="5" fill="#7d9895"/>
+   </g>
+   <path d="M186,255 H236 M452,255 H494" stroke="#ffab67" stroke-width="4" stroke-linecap="round" stroke-dasharray="3 10"/>
+   <g transform="translate(600,290)">
+    <path d="M-100,80 V-46 l56,30 V-46 l56,30 V-46 l56,30 V-100 h36 V80Z" fill="#0f222c" stroke="#7af2d0" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-78,44 H82" stroke="#22394a" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="-56" cy="44" r="8" fill="#94caff"/><circle cx="0" cy="44" r="8" fill="#94caff"/><circle cx="56" cy="44" r="8" fill="#94caff"/>
+    <path d="M56,20 C56,-10 -56,-10 -56,20" fill="none" stroke="#94caff" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>
+    <use href="#gear" x="62" y="-88" width="48" height="48"/>
+   </g>
+  </svg>
+ </div>
+</section>
+
+<section class="slide" aria-label="Film">
+ <div class="film">
+  <header>
+   <div><p class="kick">The film</p><h2>From engineering teams to software factories</h2></div>
+  </header>
+  <video id="film" controls playsinline preload="metadata" poster="poster.jpg">
+   <source src="story.mp4" type="video/mp4">
+   <track kind="captions" src="story.vtt" srclang="en" label="English">
+  </video>
+  <p>3 min 10 sec · Illustrated example · AI narration · English captions</p>
+ </div>
+</section>
+</main>
+
+<div class="bar" id="bar"></div>
+<nav class="nav" aria-label="Slides">
+ <div class="brand"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27V7l10 7V7l10 7V5h5v22Z" fill="none" stroke="#7af2d0" stroke-width="2"/><path d="M8 22h4m3 0h4m3 0h3" stroke="#ffab67" stroke-width="3"/></svg><span>Mainworks</span></div>
+ <button class="step" id="prev" type="button" aria-label="Previous slide">←</button>
+ <ol id="dots"></ol>
+ <button class="step" id="next" type="button" aria-label="Next slide">→</button>
+</nav>
+
+<script>
+(function(){
+ var labels=['Title','People','Pairing','Loops','Factory','Roles','State','Scale','Controls','Pilot','Film'];
+ var slides=[].slice.call(document.querySelectorAll('.slide'));
+ var dots=document.getElementById('dots'),bar=document.getElementById('bar');
+ var prev=document.getElementById('prev'),next=document.getElementById('next'),film=document.getElementById('film');
+ var cur=0,btns=[];
+ slides.forEach(function(s,i){
+  s.id='slide-'+(i+1);
+  if(i>=1 && i<=4){
+   s.classList.add('journey')
+   const rail=document.createElement('ol')
+   rail.className='progression'
+   rail.setAttribute('aria-label','Four stages of software delivery')
+   for(let step=1;step<=4;step++){
+    const item=document.createElement('li')
+    item.innerHTML='<b>0'+step+'</b>'+labels[step]
+    if(step===i)item.setAttribute('aria-current','step')
+    if(step<i)item.className='past'
+    rail.appendChild(item)
+   }
+   s.prepend(rail)
+  }
+  var li=document.createElement('li'),b=document.createElement('button');
+  b.type='button';b.title=(i+1)+'. '+labels[i];b.setAttribute('aria-label','Slide '+(i+1)+': '+labels[i]);
+  b.innerHTML='<i>'+(i+1)+'</i><span>'+labels[i]+'</span>';
+  b.onclick=function(){go(i+1,true)};
+  li.appendChild(b);dots.appendChild(li);btns.push(b);
+ });
+ function fromHash(){var n=parseInt((location.hash||'').replace('#',''),10);return n>=1&&n<=slides.length?n:1}
+ function go(n,setHash){
+  n=Math.max(1,Math.min(slides.length,n));cur=n;
+  slides.forEach(function(s,i){var on=i===n-1;s.classList.toggle('on',on);s.setAttribute('aria-hidden',on?'false':'true');if('inert' in s)s.inert=!on;if(on)s.scrollTop=0});
+  btns.forEach(function(b,i){b.setAttribute('aria-current',i===n-1?'true':'false')});
+  prev.disabled=n===1;next.disabled=n===slides.length;
+  bar.style.width=(n/slides.length*100)+'%';
+  if(film&&n!==slides.length&&!film.paused)film.pause();
+  document.title='Mainworks · '+n+'/'+slides.length+' '+labels[n-1];
+  if(setHash&&location.hash!=='#'+n)location.hash=n;
+ }
+ prev.onclick=function(){go(cur-1,true)};
+ next.onclick=function(){go(cur+1,true)};
+ window.addEventListener('hashchange',function(){go(fromHash(),false)});
+ document.addEventListener('keydown',function(e){
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  var t=e.target&&e.target.tagName;
+  if(t==='VIDEO'||t==='INPUT'||t==='TEXTAREA')return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(cur+1,true)}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur-1,true)}
+  else if(e.key==='Home'){e.preventDefault();go(1,true)}
+  else if(e.key==='End'){e.preventDefault();go(slides.length,true)}
+ });
+ var sx=null,sy=null;
+ document.addEventListener('touchstart',function(e){if(e.target.closest('video,.nav')){sx=null;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ document.addEventListener('touchend',function(e){if(sx===null)return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8)go(cur+(dx<0?1:-1),true)},{passive:true});
+ go(fromHash(),false);
+})();
+</script>
+</body>
+</html>

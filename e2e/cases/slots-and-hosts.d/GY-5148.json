@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a verified deploy does not wait for a Builder trial check on a test machine, and still waits for a product review's local build or a check on this machine (GY-5148)",
+  "run": "test ! -e tests/deploy-skips-test-machine-checks.test.ts || node --import tsx tests/helpers/run-tests.ts tests/deploy-skips-test-machine-checks.test.ts",
+  "timeoutSeconds": 180
+}

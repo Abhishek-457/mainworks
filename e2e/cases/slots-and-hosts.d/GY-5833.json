@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "shard faults leave Builder sessions available; paused and full machines take no attempt (GY-5833)",
+  "run": "test ! -e tests/shard-faults-and-no-room-sessions.test.ts || node --import tsx tests/helpers/run-tests.ts tests/shard-faults-and-no-room-sessions.test.ts",
+  "timeoutSeconds": 300
+}

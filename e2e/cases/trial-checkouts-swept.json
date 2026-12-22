@@ -1,0 +1,13 @@
+{
+  "id": "trial-checkouts-swept",
+  "title": "Trial checkouts under the trials folder go when their trial ends, and kept ones a day unused are swept on the next loop pass",
+  "description": "Runs real trials (the trial stand-in over the real runTrial) that pass, fail and are stopped by the loop: none leaves a checkout under its trials folder and each run's result.json and log stay readable. Then real merge trials build kept trees under a trials folder; the loop's real close step removes the kept checkout older than 24 hours that no running trial holds, keeps one a running trial holds and a newer one, and master status's caretaker line reports the day's sweep count and bytes (GY-5750).",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Sweep trial checkouts",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/trial-checkouts-swept.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

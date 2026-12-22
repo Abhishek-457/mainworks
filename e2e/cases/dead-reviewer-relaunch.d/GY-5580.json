@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a headless reviewer whose runtime exits without a verdict is ended with its exit reason on the next tick, its serve and Postgres stop, and the head is reviewed on the next account (GY-5580)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/dead-headless-review-relaunched.test.ts",
+  "timeoutSeconds": 600
+}

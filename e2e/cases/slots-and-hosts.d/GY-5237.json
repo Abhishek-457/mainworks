@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "the Overview says a benched test machine is benched until its return time with its reason, and an unreachable one has not answered (GY-5237)",
+  "run": "test ! -e tests/benched-host-overview.test.ts || node --import tsx tests/helpers/run-tests.ts tests/benched-host-overview.test.ts",
+  "timeoutSeconds": 180
+}

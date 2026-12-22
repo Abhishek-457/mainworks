@@ -1,0 +1,1 @@
+{"pin":"tests/agents-settings-late-load-pinned.test.ts","why":"Keep the delayed Settings regression in smoke without putting two cold browser runs under the Work batch's 120-second deadline (GY-5044)."}

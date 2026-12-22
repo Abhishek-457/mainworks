@@ -1,0 +1,11 @@
+{
+  "name": "codex-primary",
+  "principal": "codex-1",
+  "agentName": "engineering-codex-1",
+  "mode": "launch",
+  "kind": "codex",
+  "credentialFile": "/home/operator/.config/mainworks/workers/codex-1.token",
+  "agentArgs": [],
+  "approvals": "auto",
+  "environment": {}
+}

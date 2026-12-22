@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "session and trial launches exclude reserved host CPUs (GY-4006)",
+  "run": "test ! -e tests/reserved-cpus-excluded.test.ts || node --import tsx --test --test-name-pattern=\"launch properties\" tests/reserved-cpus-excluded.test.ts",
+  "timeoutSeconds": 60
+}

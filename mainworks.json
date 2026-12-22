@@ -1,0 +1,226 @@
+{
+  "risk": {
+    "sensitive": [
+      {
+        "rule": "persistence layer",
+        "glob": "src/store/"
+      },
+      {
+        "rule": "server auth, principals, API assembler, bootstrap or routes",
+        "glob": "src/server/auth**"
+      },
+      {
+        "rule": "server auth, principals, API assembler, bootstrap or routes",
+        "glob": "src/server/principals**"
+      },
+      {
+        "rule": "server auth, principals, API assembler, bootstrap or routes",
+        "glob": "src/server/index**"
+      },
+      {
+        "rule": "server auth, principals, API assembler, bootstrap or routes",
+        "glob": "src/server/main**"
+      },
+      {
+        "rule": "server auth, principals, API assembler, bootstrap or routes",
+        "glob": "src/server/routes**"
+      },
+      {
+        "rule": "operator agent",
+        "glob": "src/operator-agent.ts"
+      },
+      {
+        "rule": "installation",
+        "glob": "src/install/"
+      },
+      {
+        "rule": "deployment",
+        "glob": "deploy/"
+      },
+      {
+        "rule": "Dockerfile",
+        "glob": "Dockerfile**"
+      },
+      {
+        "rule": "compose file",
+        "glob": "compose.yaml"
+      },
+      {
+        "rule": "CI configuration",
+        "glob": ".github/"
+      },
+      {
+        "rule": "dependencies",
+        "glob": "package.json"
+      },
+      {
+        "rule": "dependencies",
+        "glob": "package-lock.json"
+      },
+      {
+        "rule": "merge path",
+        "glob": "src/merger-mode.ts"
+      },
+      {
+        "rule": "merge path",
+        "glob": "src/regression-guard.ts"
+      },
+      {
+        "rule": "merge writer",
+        "glob": "src/merge-writer/"
+      }
+    ]
+  },
+  "e2e": {
+    "pendingOutcomes": "non-blocking",
+    "serve": {
+      "command": "node --import tsx scripts/e2e-serve.mjs",
+      "url": "http://127.0.0.1:{port}/healthz?ready",
+      "readySeconds": 120
+    }
+  },
+  "gate": {
+    "core": [
+      "work-item-intake",
+      "slots-and-hosts",
+      "planner",
+      "release-gate",
+      "reviews",
+      "accounts",
+      "loop-and-status",
+      "sre-and-faults",
+      "install-and-deploy",
+      "worktrees",
+      "knowledge-and-guides",
+      "ui",
+      "trial-and-e2e",
+      "smoke",
+      "upgrade-from-live-release"
+    ]
+  },
+  "product": {
+    "ui": [
+      "web/"
+    ]
+  },
+  "delivery": {
+    "mode": "local",
+    "mergeGate": {
+      "preMerge": [
+        {
+          "check": "browser-tests/",
+          "command": "npm run test:browser",
+          "source": "script",
+          "reason": "Dashboard changes run the browser suite",
+          "paths": [
+            "web/",
+            "browser-tests/",
+            "src/server/routes/",
+            "src/server/routes.ts",
+            "src/model/board.ts",
+            "scripts/dashboard-fixture.mjs",
+            "playwright.config.ts",
+            "vite.config.ts"
+          ]
+        },
+        {
+          "check": "test",
+          "command": "node --import tsx tests/helpers/run-tests.ts",
+          "source": "script",
+          "reason": "Run affected pre-merge tests in bounded shards",
+          "selection": {
+            "command": "node scripts/ci-tests.mjs affected",
+            "pattern": "^tests/[\\w./-]+\\.test\\.ts$",
+            "durations": "tests/helpers/timing-baseline.json"
+          }
+        }
+      ],
+      "perCandidate": []
+    },
+    "candidateSchedule": null,
+    "deploy": {
+      "adapter": "command",
+      "project": null,
+      "uat": null,
+      "production": null
+    },
+    "applications": [
+      {
+        "id": "fixture-site",
+        "kind": "static",
+        "directory": "fixtures/static-site",
+        "build": null
+      },
+      {
+        "id": "fixture-app",
+        "kind": "compose",
+        "file": "fixtures/compose-app/compose.yml",
+        "service": "web",
+        "port": 8080
+      }
+    ],
+    "cases": {
+      "fixture-static-home": "fixture-site",
+      "fixture-compose-app": "fixture-app"
+    }
+  },
+  "featureMap": [
+    {
+      "name": "Dashboard",
+      "url": "/",
+      "traps": [
+        "Sign in to see project work."
+      ]
+    },
+    {
+      "name": "Work",
+      "url": "/api/board",
+      "traps": [
+        "Requires a signed-in principal. The dashboard opens it at /#work."
+      ]
+    },
+    {
+      "name": "Master",
+      "url": "/api/status",
+      "traps": [
+        "Runtime observations require the master loop. The dashboard opens it at /#master."
+      ]
+    },
+    {
+      "name": "Tests",
+      "url": "/api/tests",
+      "traps": [
+        "A fresh project may have no recorded runs. The dashboard opens it at /#tests."
+      ]
+    },
+    {
+      "name": "Replay",
+      "url": "/api/work-replay",
+      "traps": [
+        "An empty project has no history to replay. The dashboard opens it at /#replay."
+      ]
+    },
+    {
+      "name": "Costs",
+      "url": "/api/costs",
+      "traps": [
+        "Costs are unknown until runtime usage is reported. The dashboard opens it at /#costs."
+      ]
+    },
+    {
+      "name": "Ready control plane",
+      "url": "/healthz?ready",
+      "traps": [
+        "Startup migrations must finish before readiness succeeds."
+      ]
+    }
+  ],
+  "architecture": {
+    "components": [
+      {
+        "name": "control-plane server",
+        "service": "server"
+      }
+    ]
+  }
+}

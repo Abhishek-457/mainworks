@@ -1,0 +1,102 @@
+#!/bin/bash
+# Install outside the candidate with an operator-owned wrapper. See docs/operations.md.
+set -euo pipefail
+
+get() {
+    local code
+    code=$(curl -q -sS --max-time 10 --max-filesize "$2" -o "$response" -w '%{http_code}' "$1") || return 75
+    [[ $code != 5?? && $code != 429 && $code != 408 ]] || return 75
+    [[ $code == 200 ]] || { echo "Unexpected HTTP status $code" >&2; return 1; }
+}
+
+revision() {
+    get "$1/api/version" 4096 || return $?
+    jq -es --arg sha "$2" 'length==1 and .[0].revision==$sha' "$response" >/dev/null ||
+        { echo 'Unexpected dashboard revision' >&2; return 1; }
+}
+
+probe() (
+    local response
+    response=$(mktemp) || return 75
+    trap 'rm -f "$response"' EXIT
+    revision "$1" "$2" || return $?
+    get "$1/api/state" 16777216 || return $?
+    jq -es 'length==1 and (.[0] | (.paused|type=="boolean") and
+        (has("work") and (.work == null or (.work|type=="array"))) and
+        (has("events") and (.events == null or (.events|type=="array"))))' "$response" >/dev/null || return 1
+    get "$1/factory" 2097152 || return $?
+    grep -F '<title>Mainworks · Factory</title>' "$response" >/dev/null || return 1
+    revision "$1" "$2" || return $?
+    jq -r .revision "$response"
+)
+
+if [[ $1 == --observe ]]; then
+    # Private loopback. Only this observer can return a revision to the host.
+    binary=()
+    if [[ -f /dashboard-mw ]]; then binary=(--ro-bind /dashboard-mw /dashboard-mw); fi
+    bwrap "${binary[@]}" --unshare-all --unshare-user --share-net --disable-userns --die-with-parent --new-session \
+        --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
+        --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group \
+        --ro-bind /src /src --ro-bind /go /go --ro-bind /modules /modules --ro-bind /pg /pg \
+        --proc /proc --dev /dev --size 1610612736 --tmpfs /tmp --remount-ro / \
+        --chdir /src --clearenv --setenv PATH /go/bin:/usr/bin:/bin --setenv HOME /tmp \
+        --setenv GOMODCACHE /modules --setenv GOPROXY off --setenv GOTOOLCHAIN local \
+        --setenv CGO_ENABLED 0 --setenv GOMAXPROCS 4 -- /bin/bash -ec '
+            if [[ -f v3/go.mod ]]; then cd v3; fi
+            mw=/dashboard-mw
+            if [[ ! -f $mw ]]; then
+                mw=/tmp/mw
+                go build -mod=readonly -buildvcs=true -o "$mw" ./cmd/mw
+            fi
+            git init -q -b main --bare /tmp/empty.git
+            /pg/bin/initdb -D /tmp/data -A trust --locale=C -E UTF8 >/dev/null
+            /pg/bin/pg_ctl -D /tmp/data -o "-k /tmp -h 127.0.0.1" -l /tmp/pg.log -w start
+            export MW_DATABASE_URL=postgres://$(id -un)@127.0.0.1/postgres?sslmode=disable
+            export MW_PROJECT=/tmp/project.json
+            cat > "$MW_PROJECT" <<JSON
+{"Repo":"/tmp/empty.git","Seconds":30,"Builder":"false","TestRunner":"false","Review":"false","Validate":"false","Deploy":"false","Live":"false"}
+JSON
+            exec "$mw" serve -port 18080
+        ' </dev/null >&2 &
+    child=$!
+    trap 'kill "$child" 2>/dev/null || true' EXIT
+    for ((i=0;i<600;i++)); do
+        kill -0 "$child" 2>/dev/null || exit 75
+        if curl -sf --max-time 1 http://127.0.0.1:18080/api/version >/dev/null; then
+            # Reserve 42 for assertions inside a successfully started sandbox.
+            probe http://127.0.0.1:18080 "$2" || { [[ $? == 1 ]] && exit 42; exit 75; }
+            exit
+        fi
+        sleep .2
+    done
+    exit 75
+fi
+
+[[ $# -ge 4 && $# -le 6 && $MW_REVISION =~ ^[0-9a-f]{40}$ ]] || exit 75
+jq -es '. == [["dashboard-http"]]' <<< "$MW_PROOFS" >/dev/null || exit 75
+case "$MW_ENVIRONMENT" in
+    candidate)
+        exec 9>>"/run/user/$(id -u)/mw-test.lock"
+        flock -n 9 || exit 75
+        awk '/^some / {sub(/^avg10=/,"",$2); ok=($2 ~ /^[0-9]+([.][0-9]+)?$/ && $2+0<=20)} END {exit !ok}' /proc/pressure/io || exit 75
+        binary=()
+        if [[ $# -ge 5 ]]; then
+            artifact=$("$(dirname "$0")/dashboard-build" "$5" "$MW_SCENARIO_TREE" "$MW_REVISION" "$1" "$2" "${@:6}" 9>&-) || exit 75
+            binary=(--ro-bind "$artifact" /dashboard-mw)
+        fi
+        actual=$(bwrap "${binary[@]}" --unshare-all --new-session --die-with-parent --clearenv \
+            --ro-bind /usr/bin /usr/bin --ro-bind /usr/lib /usr/lib --ro-bind /usr/share /usr/share --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
+            --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group --dev /dev --proc /proc --tmpfs /tmp \
+            --ro-bind "$MW_SCENARIO_TREE" /src --ro-bind "$1" /go --ro-bind "$2" /modules \
+            --ro-bind "$3" /pg --ro-bind "$0" /observer --setenv PATH /usr/bin:/bin \
+            -- /observer --observe "$MW_REVISION" 9>&-) || { [[ $? == 42 ]] && exit 1; exit 75; }
+        ;;
+    live)
+        actual=$(TMPDIR="$HOME" probe "$4" "$MW_REVISION")
+        printf '%s\n' "$actual" > "$MW_OBSERVED_REVISION"
+        ;;
+    *) exit 75 ;;
+esac
+[[ $actual == "$MW_REVISION" ]] || exit 1
+jq -n --arg rev "$actual" --arg env "$MW_ENVIRONMENT" \
+    '{revision:$rev, environment:$env, passed:{"dashboard-http":"Revision matched, state JSON and Factory page loaded"}}' > "$MW_EVIDENCE"

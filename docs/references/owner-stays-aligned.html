@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grill me reference design</title>
+<style>
+/* GY-161: one design system. These tokens and the two IBM Plex families are the only colour and
+   font definitions in the dashboard; every rule below reads them through var(), and a tint is a
+   color-mix of a token, never a new colour. tests/ui-dashboard.test.ts keeps it that way.
+   GY-3272: the default tokens are Night Yard, the neo-noir look — near-black blue, neon status
+   colours — and Daylight, the light theme the theme menu and the palette offer,
+   overrides the same token names on <html data-theme='daylight'>, so every rule below reads one
+   set of names in either look. Both sets hold WCAG AA for text (e2e:night-yard-theme audits it).
+   GY-5352: the top bar, its status pill, the command palette, the shortcut sheet and the version label are styled in
+   web/components/top-bar.css, which web/main.tsx imports right after this sheet, so the cascade order is unchanged. */
+:root{
+  --bg:#070b14;--surface:#0a101c;--raised:#0d1524;--border:#1d2a47;--text:#e8edf6;--text-2:#b3c0d9;
+  --needs-you:#ff85d0;--blocked:#ffb056;--warn:var(--blocked);--danger:#ff6b6b;--moving:#6fd3ff;--up-next:#c5e69b;--backlog:var(--text-2);--shipped:#5ede8c;
+  --text-3:color-mix(in srgb,var(--text-2) 70%,var(--bg));--accent:var(--up-next);--on-accent:var(--bg);
+  --font-sans:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--radius:8px;--radius-lg:12px;
+  --type-title:28px;--type-sentence:18px;--type-item:15px;--type-body:14px;--type-small:13px;--type-tiny:12px;
+  font-family:var(--font-sans);color:var(--text);background:var(--bg);font-synthesis:none;font-size:var(--type-body)}
+/* Daylight: the same names, read by the same rules, on paper-white. Nothing noir keys in below. */
+html[data-theme='daylight']{
+  --bg:#f3f4ef;--surface:#fbfcf9;--raised:#e9ebe2;--border:#d3d9ca;--text:#20261e;--text-2:#4c574a;
+  --needs-you:#8f0f66;--blocked:#74450a;--warn:var(--blocked);--danger:#a3121f;--moving:#075a7e;--up-next:#3a5c0d;--shipped:#155f30;
+  --text-3:#5c675a;--on-accent:#ffffff}*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button,a,input,textarea,select{outline-offset:4px}button{cursor:pointer;border:1px solid var(--up-next);background:var(--up-next);color:var(--raised);border-radius:7px;padding:11px 16px;font-weight:600}button:disabled{opacity:.5;cursor:not-allowed}button[aria-busy=true]{cursor:wait}a{color:var(--up-next);text-decoration:none}p{line-height:1.65;color:var(--text-2)}h1,h2,h3{font-weight:550}h1{font-size:34px;letter-spacing:-1.1px;margin:10px 0}h2{font-size:18px}h3{font-size:14px}small{color:var(--text-2)}.shell{display:flex;min-height:100vh}.brand{display:flex;align-items:center;gap:11px;font-size:23px;font-weight:650;letter-spacing:-.8px}.mark{border:1px solid color-mix(in srgb,var(--shipped) 70%,var(--bg));border-radius:8px;width:31px;height:33px;color:var(--up-next);text-align:center;font-family:var(--font-sans);font-size:29px;line-height:28px}.text-button{background:none;border:0;color:var(--text-2);padding:5px 0;font-size:12px}.main{flex:1;min-width:0;padding:0 38px}header{height:78px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;color:var(--text-2);font-size:12px}.live{font-size:11px}.green{background:var(--shipped)}.page-heading{display:flex;justify-content:space-between;align-items:center;margin:39px 0 28px}.page-heading p{margin-bottom:0;font-size:13px}.notice{padding:14px 17px;border:1px solid color-mix(in srgb,var(--needs-you) 50%,var(--bg));background:var(--border);border-radius:6px;margin:14px 0;font-size:12px;line-height:1.6;color:var(--text-2)}.notice a{margin-left:8px}.notice code{display:inline;padding:1px 5px;margin:0;border-radius:4px}.danger{border-color:color-mix(in srgb,var(--danger) 51%,var(--bg));color:var(--danger);background:var(--border)}.amber{color:var(--needs-you)}.graph{display:flex;align-items:center;overflow:auto;padding:13px 0 10px}.node{flex:1;min-width:94px;text-align:left;background:var(--raised);border:1px solid var(--border);color:var(--text);padding:15px 12px}.node:hover,.node.selected{border-color:var(--up-next);background:color-mix(in srgb,var(--shipped) 25%,var(--bg))}.node.waiting{border-top:2px solid var(--needs-you)}.node>span{display:block;text-transform:uppercase;font-size:9px;letter-spacing:1.2px;color:var(--text-2)}.node strong{display:block;font-weight:450;font-size:29px;margin:15px 0}.node small{display:block;font-size:9px;line-height:1.8;overflow-wrap:anywhere}.count{font-size:11px;background:var(--border);color:var(--text-2);padding:3px 7px;border-radius:5px;margin-left:7px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.card{display:block;text-align:left;background:var(--raised);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:17px;width:100%;font-weight:400}.card:hover{border-color:var(--text-2);background:var(--border)}.card-top{display:flex;justify-content:space-between;color:var(--text-2);font-size:10px}.card h3{line-height:1.5;margin:15px 0 20px;min-height:21px}.push{margin-left:auto}.reason{font-size:11px;border-top:1px solid var(--border);padding-top:12px;margin-bottom:0;color:var(--needs-you);overflow-wrap:anywhere}.violation{border-color:color-mix(in srgb,var(--blocked) 76%,var(--bg))}.column{min-width:260px;width:260px}.column>h3{text-transform:capitalize;font-size:12px;color:var(--text-2);padding:8px 0}.column .card{margin-bottom:12px}footer{display:flex;justify-content:space-between;margin:42px 0 24px;padding-top:18px;border-top:1px solid var(--border);font-size:10px;color:var(--text-3)}.overlay{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 60%,transparent);display:flex;justify-content:flex-end;z-index:10}.modal{background:var(--raised);overflow:auto;padding:42px 32px;position:relative;border-left:1px solid var(--border);max-width:100vw}.modal>h2{font-size:25px;line-height:1.4}.close{position:absolute;right:18px;top:12px;border:0;background:none;color:var(--text-2);font-size:26px;padding:4px 9px}.tags{display:flex;gap:8px;margin:19px 0}.tags span{background:var(--border);color:var(--text);border-radius:5px;padding:6px 9px;font-size:10px}.gate,.criterion{border-bottom:1px solid var(--border);padding:12px 0;font-size:12px}.gate p,.criterion p{margin:6px 0;font-size:11px}.green-text{color:var(--text-2)}.gate strong{text-transform:capitalize}code{display:block;font-size:11px;line-height:1.9;background:var(--bg);padding:8px;overflow-wrap:anywhere;margin:8px 0;color:var(--text-2)}.timeline>div{border-left:1px solid var(--text-3);padding:10px 15px;display:flex;gap:13px;font-size:10px}.timeline span{color:var(--text-2)}.timeline strong{font-weight:450}.modal{width:520px;margin:auto;max-height:94vh;border:1px solid var(--border);border-radius:10px;padding:32px}.modal form{display:grid;gap:14px}label{display:grid;gap:7px;font-size:12px;color:var(--text-2)}input,textarea,select{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:11px}textarea{resize:vertical}.muted{font-size:11px;margin:0}@media(min-width:1600px){.main{padding:0 64px}.node{padding:20px}}@media(max-width:1000px){.main{padding:0 22px}.page-heading{gap:15px}.page-heading h1{font-size:28px}}@media(max-width:650px){.shell{display:block}.main{margin:0;padding:0 17px}header{height:60px}.live{display:none}.page-heading{margin-top:27px;align-items:flex-start}.page-heading button{font-size:11px;padding:10px}.page-heading p{font-size:11px}footer span{max-width:180px;text-align:right}.timeline>div{flex-wrap:wrap}.modal{margin:12px}}
+/* Connection recovery must remain accessible on small screens. */
+
+.history-scroll{max-height:320px;overflow:auto;overscroll-behavior:contain;margin:12px 0}.history-scroll:focus-visible{outline:2px solid var(--up-next);outline-offset:3px}.history-option{display:flex;align-items:center;gap:8px;margin:12px 0}.history-option input{width:auto}.history-scroll .timeline>div{flex-wrap:wrap;overflow-wrap:anywhere}
+.assignment-details{overflow-wrap:anywhere}.card{cursor:pointer}.card-open{display:block;width:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}.card-open:focus-visible{outline:2px solid var(--up-next);outline-offset:3px;border-radius:3px}.candidate-link{color:var(--up-next);-webkit-user-select:text;user-select:text}.candidate-link:hover{text-decoration:underline}.candidate-link:focus-visible{outline:2px solid var(--up-next);outline-offset:3px;border-radius:3px}.candidate-details{font-size:12px;overflow-wrap:anywhere}.candidate-details code{display:inline;margin:0;padding:2px 5px}.candidate-details a code{color:inherit;background:var(--border)}
+img.mark{display:block;width:32px;height:36px;border:0;border-radius:0;object-fit:contain;flex-shrink:0}
+
+.identity{display:inline-block;border-radius:999px;padding:2px 7px;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.identity.ai{color:var(--moving);background:color-mix(in srgb,var(--moving) 25%,var(--bg));border:1px solid color-mix(in srgb,var(--moving) 48%,var(--bg))}.identity.human{color:var(--needs-you);background:color-mix(in srgb,var(--needs-you) 29%,var(--bg));border:1px solid color-mix(in srgb,var(--needs-you) 54%,var(--bg))}.identity.undeclared,.identity.none{color:var(--text);background:var(--border);border:1px solid var(--text-3)}.session{display:inline-flex;align-items:center;gap:5px;margin-right:14px;white-space:nowrap}
+.slice-card{display:block;text-align:left;background:var(--raised);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:17px;width:100%}.slice-card h3{line-height:1.5;margin:15px 0 20px}
+.artifacts{display:grid;gap:8px;margin-top:10px}.artifact{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--surface)}.artifact small{display:block;margin-top:4px;overflow-wrap:anywhere}.artifact-actions{display:flex;align-items:start;gap:7px;flex-wrap:wrap;justify-content:flex-end}.artifact-actions button,.artifact-actions a{font-size:11px;padding:7px 9px}.artifact-actions a{border:1px solid var(--text-3);border-radius:5px}.artifact-preview{grid-column:1/-1;max-width:100%;max-height:360px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}.artifact-empty{padding:8px;border:1px dashed var(--text-3);border-radius:5px}.evidence-row>strong{overflow-wrap:anywhere}@media(max-width:650px){.artifact{grid-template-columns:1fr}.artifact-actions{justify-content:flex-start}.artifact-preview{grid-column:1}}
+.post-deploy-state{font-size:12px}
+.grant-form{display:grid;grid-template-columns:1fr 1.4fr 1.6fr auto;gap:12px;align-items:end;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border)}.grant-form input{font-size:12px;padding:9px 10px}.grant-form button{font-size:12px;padding:10px 14px}@media(max-width:1000px){.grant-form{grid-template-columns:1fr}}
+.pulse-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bars{height:170px;display:grid;grid-template-columns:repeat(12,1fr);align-items:end;gap:8px;border-bottom:1px solid var(--border)}.bar{width:100%;min-height:2px;background:var(--shipped);border-radius:3px 3px 0 0}.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:650px){.bars{height:130px;gap:4px}.pulse .page-heading{display:flex}.pulse-actions{margin-top:8px}}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}.tab{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--text-2);padding:10px 12px;font-weight:500;font-size:13px}.tab.active{color:var(--shipped);border-bottom-color:var(--up-next)}
+.page-heading h1{margin:0}
+.stage-strip{margin-bottom:26px}.stage-strip .graph{gap:6px;padding:0 0 6px}.stage-strip .node{padding:11px 10px}.stage-strip .node strong{margin:8px 0 0;font-size:24px}.stage-strip .node>span{text-transform:none;letter-spacing:0;font-size:11px}.stage-strip .node small{margin-top:6px;text-transform:none}
+.list-tools{display:flex;align-items:center;gap:14px;justify-content:flex-end;margin:0 0 8px}.list-tools input{width:220px;font-size:12px;padding:9px 11px}
+.card h3{margin:10px 0 8px}.card .status-line{margin:0;font-size:12px;line-height:1.5;color:var(--text)}
+.tone-stuck{border-color:color-mix(in srgb,var(--blocked) 59%,var(--bg))}.card.tone-stuck .status-line,.status-sentence.tone-stuck{color:var(--blocked)}.tone-working .status-line{color:var(--up-next)}
+.shipped-list{list-style:none;padding:0;margin:0 0 10px}.shipped-list li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}.shipped-list .text-button{font-size:13px;color:var(--text);text-align:left}
+.status-sentence{font-size:16px;line-height:1.5;color:var(--text);margin:0 0 16px}.status-sentence.tone-working{color:var(--up-next)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0 0 14px;font-size:12px}.facts>div{display:contents}.facts dt{color:var(--text-2)}.facts dd{margin:0;min-width:0}
+.blocking-now{border-left:3px solid var(--needs-you);padding:8px 12px;background:var(--raised);color:var(--needs-you);font-size:13px}
+.steps{list-style:none;padding:0;margin:8px 0;font-size:12px}.steps>li{padding:6px 0;color:var(--text-2)}.steps>li.done{color:var(--text-2)}.steps>li.current{color:var(--needs-you);font-weight:600}.steps li ul{font-weight:400;margin:6px 0 0;padding-left:20px;color:var(--text-2)}.steps li p{font-weight:400;margin:4px 0 0 18px;font-size:12px}
+.more-details,.edit-menu{margin:14px 0;font-size:12px}.more-details summary,.edit-menu summary{cursor:pointer;color:var(--up-next);font-weight:600;padding:6px 0}
+.edit-menu{border:1px solid var(--border);border-radius:7px;padding:4px 14px 12px}.edit-menu button{margin:8px 8px 0 0;font-size:12px;padding:9px 13px}
+.criterion-text{color:var(--text)}.proof-markers{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px}.marker-pass{color:var(--text-2)}.marker-fail{color:var(--danger)}.marker-pending{color:var(--needs-you)}
+abbr.term{text-decoration:underline dotted var(--text-2);text-underline-offset:3px;cursor:help}
+/* GY-1979: the top bar lays the release line and the section's tabs out inside itself — a column
+   that grows with its content (min-height, never a fixed height), so a sectioned page's line and
+   tabs never spill onto the page heading. The line reads as text, one row, no paragraph margins. */
+.page-header{display:flex;flex-direction:column;gap:var(--space-1)}.page-header:empty{display:none}.project-name{margin:0;color:var(--text);font-size:var(--type-sentence);font-weight:600;overflow-wrap:anywhere}
+/* GY-3273: the project's emblem beside the project name — the master's drawing or the default mark. */
+.project-emblem{width:20px;height:20px;margin-right:9px;border-radius:5px;vertical-align:-4px}
+.host-update-line{margin:0;font-size:var(--type-small);overflow-wrap:anywhere}
+.release-line,.week-line{margin:0;font-size:var(--type-small);color:var(--text-2);overflow-wrap:anywhere}.main>.page-heading,.main .page-heading{margin:18px 0 14px}.main .page-heading h1{font-size:28px}
+.stage-strip{margin-bottom:10px}.stage-strip .node{padding:8px 10px}.stage-strip .node strong{font-size:20px;margin:4px 0 0}
+.list-tools{margin:0 0 4px}
+.card{padding:12px 14px}.card h3{margin:6px 0 6px;min-height:0}.cards{gap:10px}
+@media(max-width:650px){.facts{grid-template-columns:1fr;gap:2px}.facts dd{margin-bottom:8px}.list-tools{justify-content:flex-start;flex-wrap:wrap}.list-tools input{width:160px}}
+.status-age{white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--text-2)}
+.status-age.overdue{color:var(--blocked);font-weight:650}
+.overdue-mark{font-size:9px;vertical-align:1px}
+.card.overdue{border-color:color-mix(in srgb,var(--blocked) 57%,var(--bg))}.card.overdue:hover{border-color:color-mix(in srgb,var(--blocked) 83%,var(--bg))}
+
+/* ---------------------------------------------------------------------------------------------
+   GY-161 design system: the approved design in design/dashboard/*.dc.html (Main, Item, Workers,
+   Phone, Insights, System). Groups carry their colour as --group, set once per group class, so a
+   dot, a tile, a badge and a section border all read the same token.
+   --------------------------------------------------------------------------------------------- */
+body{background:var(--bg);color:var(--text);font-family:var(--font-sans)}
+.mono,code{font-family:var(--font-mono)}
+button{border-radius:var(--radius);border-color:var(--accent);background:var(--accent);color:var(--on-accent);min-height:40px;padding:0 var(--space-4);font-weight:600;font-size:var(--type-body)}
+button.text-button,.text-button{min-height:0;padding:var(--space-1) 0;background:none;border:0;color:var(--text-2);font-weight:500}
+a{color:var(--accent)}p{color:var(--text-2)}
+.group-needs-you{--group:var(--needs-you)}.group-blocked{--group:var(--blocked)}.group-moving{--group:var(--moving)}.group-up-next{--group:var(--up-next)}.group-backlog{--group:var(--backlog)}.group-shipped{--group:var(--shipped)}
+
+/* The one status badge (web/components/status-badge.tsx). */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:var(--type-tiny);font-weight:500;white-space:nowrap;background:color-mix(in srgb,var(--group) 16%,var(--bg));color:color-mix(in srgb,var(--group) 80%,var(--text))}
+.badge-needs-you{--group:var(--needs-you)}.badge-blocked{--group:var(--blocked)}.badge-moving{--group:var(--moving)}.badge-up-next{--group:var(--up-next)}.badge-backlog{--group:var(--backlog)}.badge-shipped{--group:var(--shipped)}
+.badge-dot{width:7px;height:7px;border-radius:50%;background:var(--group)}.badge-backlog .badge-dot{background:transparent;border:1.5px dashed var(--group)}
+.brand{font-size:20px;font-weight:600;letter-spacing:-.4px;gap:10px;padding:0 var(--space-3)}
+img.mark{width:26px;height:26px}
+
+.signed-in{font-size:var(--type-tiny);color:var(--text-3)}
+
+.main{padding:var(--space-6) 40px;display:flex;flex-direction:column;gap:var(--space-5);min-width:0}
+.tabs{display:flex;gap:var(--space-1);flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.tab,.tabs .tab{min-height:0;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--text-2);padding:10px var(--space-3);font-weight:500;font-size:var(--type-small)}
+.tab.active{color:var(--text);border-bottom-color:var(--accent)}
+/* Page heading and the summary sentence. */
+.main .page-heading,.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-4);margin:0}
+.main .page-heading h1,.page-heading h1{margin:0;font-size:var(--type-title);font-weight:600;letter-spacing:-.5px}
+.summary{margin:var(--space-1) 0 0;font-size:var(--type-body);color:var(--text-2)}
+.page-heading .page-fact{margin:var(--space-2) 0 0;font-size:var(--type-sentence);font-weight:500;line-height:1.5;color:var(--text)}
+.speed{margin:18px 0 0}
+.page-actions{display:flex;align-items:center;gap:var(--space-3);flex-shrink:0}.page-actions button,.page-actions a{white-space:nowrap}
+.search input{width:280px;height:40px;padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius);background:var(--raised);color:var(--text);font-size:var(--type-body)}
+.count{font-size:var(--type-small);background:none;color:var(--text-2);padding:0;margin-left:var(--space-2);font-weight:400}
+/* Summary tiles: each one filters the page to exactly its group's rows. */
+.tiles{display:flex;gap:var(--space-3)}
+.tile{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;min-height:0;padding:14px var(--space-4);background:var(--raised);border:1px solid var(--border);border-radius:10px;color:var(--text);text-align:left;font-weight:400}
+.tile:hover{border-color:color-mix(in srgb,var(--group) 40%,var(--border))}.tile.selected{border-color:var(--group);background:color-mix(in srgb,var(--group) 8%,var(--raised))}
+
+.tile-label{display:flex;align-items:center;gap:var(--space-2);font-size:var(--type-small);font-weight:500;color:var(--group)}.tile.group-backlog .tile-label{color:var(--text-2)}
+.tile strong{font-size:26px;font-weight:600}.tile small{font-size:var(--type-tiny);color:var(--text-2)}
+
+.decide{background:var(--needs-you);border-color:var(--needs-you);color:var(--on-accent)}
+
+.status-age{color:var(--text-2)}.status-age.overdue{color:var(--blocked)}
+/* The four item states (GY-1979). */
+.steps-bar{display:flex;flex-direction:column;gap:6px;min-width:0}
+.steps-track{display:flex;gap:3px}.step-seg{flex:1;height:6px;border-radius:3px;background:var(--border)}
+.step-seg.done{background:var(--shipped)}.step-seg.current{background:var(--moving);animation:gy-pulse 1.6s ease-in-out infinite}
+.group-blocked .step-seg.current{background:var(--blocked)}
+.steps-label{font-size:var(--type-small);color:color-mix(in srgb,var(--moving) 75%,var(--text))}.group-blocked .steps-label{color:color-mix(in srgb,var(--blocked) 75%,var(--text))}
+@keyframes gy-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.panel{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4) 18px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.panel h2,.panel>summary{display:flex;align-items:baseline;gap:10px;margin:0;font-size:var(--type-item);font-weight:600;color:var(--text)}.panel h2 small{font-size:var(--type-small);font-weight:400;color:var(--text-2)}
+/* The shared empty state (GY-3322): a card saying what fills the page, and at most one action. */
+.panel.empty{align-items:flex-start}.panel.empty p{margin:0;font-size:var(--type-body);color:var(--text-2)}
+.panel>summary{cursor:pointer}
+.main>.more-details,.panel>.more-details{margin:0}
+.more-details h3{margin:var(--space-5) 0 var(--space-2)}
+/* Insights: headline numbers, the Flow panel, the charts, one Show details toggle (GY-168). */
+
+.kpi{display:flex;flex-direction:column;gap:6px;padding:var(--space-4) 18px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);font-size:var(--type-small);color:var(--text-2)}.kpi strong{font-size:var(--type-title);font-weight:600;color:var(--text)}.kpi small{font-size:var(--type-tiny);color:var(--text-3)}.kpi.stale strong{color:var(--text-3)}
+
+@keyframes gy-halo{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--group) 55%,transparent)}100%{box-shadow:0 0 0 8px color-mix(in srgb,var(--group) 0%,transparent)}}
+/* GY-705: the Now lane stays compact — each column wraps its dots to the available width and shows twelve before a '+N more' control; an expanded column scrolls inside the capped lane. */
+
+/* Below the width two labelled pills fit a column, a dot is its halo alone; its key stays in its title and label. */
+
+/* Every animation respects the viewer's reduced-motion setting. */
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.step-seg.current{animation:none;transition:none}}
+
+@media(max-width:1000px){.main{padding:var(--space-5)}}
+/* Phone: tiles become chips, rows become cards. */
+@media(max-width:650px){
+  .shell{display:block}
+
+
+
+
+  .main{padding:20px var(--space-4);gap:var(--space-4)}
+  .main .page-heading,.page-heading{flex-direction:column;align-items:stretch}.main .page-heading h1{font-size:24px}
+  .page-actions{flex-wrap:wrap}.search,.search input{width:100%}
+  .tiles{flex-wrap:wrap;gap:var(--space-2)}.tile{flex:0 0 auto;flex-direction:row;align-items:center;gap:var(--space-2);min-height:36px;padding:0 14px;border-radius:999px}.tile small{display:none}.tile strong{font-size:var(--type-small);font-weight:600}
+  .steps-track .step-seg{height:4px}
+
+}
+.panel>h2 .push{margin-left:auto;font-size:var(--type-small);font-weight:500;color:var(--accent)}
+@media(max-width:650px){.panel>h2 .push{font-size:var(--type-tiny)}}
+.candidate-details code{font-size:var(--type-tiny)}
+/* Workers: one table of agent sessions (design/dashboard/Workers.dc.html); on a phone each row is a card, so no column is cut off. */
+.sessions-table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--border);border-radius:var(--radius-lg);font-size:var(--type-body);color:var(--text)}
+.sessions-table th[scope=col]{font-size:var(--type-small);font-weight:500;color:var(--text-3);text-align:left;padding:12px var(--space-4)}
+.sessions-table td,.sessions-table th[scope=row]{padding:14px var(--space-4);border-top:1px solid var(--border);vertical-align:top;text-align:left;font-weight:400;overflow-wrap:anywhere}
+/* Dense account and session lists keep the shared table styling with shorter desktop rows. */
+@media(min-width:651px){.sessions-table.compact-table th[scope=col],.sessions-table.compact-table th[scope=row],.sessions-table.compact-table td{padding:6px var(--space-3)}}
+.sessions-table th[scope=row] .mono{display:block}.sessions-table .attach{display:flex;gap:0 var(--space-3);flex-wrap:wrap}.sessions-table .attach .text-button{padding:2px 0}.sessions-table .copy{font-size:var(--type-tiny);white-space:nowrap}
+.sessions-table th[scope=row][data-label=Agent],.sessions-table td[data-label=Role]{overflow-wrap:normal;word-break:keep-all}.sessions-table .agent-name,.sessions-table td[data-label=Role]{white-space:nowrap}
+.sessions-table td[data-label=Since]{color:var(--text-2)}.sessions-table .spent{white-space:nowrap}
+.sessions-table .text-button{font-size:var(--type-body);color:var(--up-next);text-align:left}
+.health,.health.live{display:inline-flex;align-items:center;gap:6px;color:var(--text-2);font-size:var(--type-small)}.health-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--text-2);flex-shrink:0}
+.health.live{color:var(--shipped)}.health.live .health-dot{background:var(--shipped);border-color:var(--shipped)}
+.health.stale{color:var(--needs-you)}.health.stale .health-dot{border-color:var(--needs-you)}
+.live-run-state{margin:0 0 var(--space-2);font-size:var(--type-small)}
+@media(max-width:650px){.sessions-table:not(.figures),.sessions-table:not(.figures) tbody,.sessions-table:not(.figures) tr,.sessions-table:not(.figures) th[scope=row],.sessions-table:not(.figures) td{display:block;width:100%}.sessions-table:not(.figures) thead{display:none}.sessions-table:not(.figures) tr{border-top:1px solid var(--border);padding:var(--space-2) 0}.sessions-table:not(.figures) td,.sessions-table:not(.figures) th[scope=row]{border:0;padding:6px var(--space-4)}.sessions-table:not(.figures) td::before{content:attr(data-label);display:block;font-size:var(--type-tiny);color:var(--text-3)}}
+/* A commit shows eight characters; the whole SHA stays in the text so a selection copies it. */
+code.sha{display:inline-block;max-width:8ch;overflow:hidden;white-space:nowrap;vertical-align:bottom;font-family:var(--font-mono)}
+.chip{background:var(--raised);border:1px solid var(--border);border-radius:999px;padding:4px 12px;color:var(--text-2);font-weight:400}
+.chip.active{color:var(--text);border-color:var(--text-2)}
+.connect-button{flex-shrink:0}.check-label{display:flex;align-items:center;gap:8px}.check-label input{width:auto;margin:0}
+details.advanced{margin:26px 0}
+details.advanced>summary{cursor:pointer;color:var(--up-next);font-weight:600;padding:6px 0}
+details.advanced[open]>summary{margin-bottom:14px}
+.project-memory{margin-top:var(--space-4)}.project-memory .memory-content{display:grid;gap:var(--space-3);margin-top:var(--space-2)}.project-memory .memory-block h3{font-size:var(--type-small);color:var(--text-2);margin:0 0 var(--space-1)}.project-memory .memory-list{list-style:none;padding:0;margin:0;display:grid;gap:4px;font-size:var(--type-small)}
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.live-terminal{display:flex;flex-direction:column;min-width:0;min-height:0;gap:8px;height:60dvh}
+.terminal-info{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--text-2);flex-shrink:0;overflow-wrap:anywhere}
+.terminal-session{color:var(--text)}
+.terminal-host{flex:1;min-height:0;min-width:0;overflow:hidden;background:#000}
+.terminal-host .xterm{height:100%}
+/* GY-3479: xterm parks its input textarea at left:-9999em; focusing it there panned a phone's view sideways, cutting the sidebar. It stays invisible inside the terminal instead. */
+.terminal-host .xterm .xterm-helper-textarea{left:0}
+.terminal-keys{display:none;flex-shrink:0;gap:3px}
+@media(max-width:650px){.terminal-keys{display:flex}.terminal-keys button{flex:1;min-width:0;padding:12px 2px;font-size:11px}.terminal-info{font-size:11px}}
+
+/* A compact priority picker beside the item title, sized independently of form fields. */
+.priority-control{display:inline-flex;align-self:flex-start}
+.priority-control select{width:auto;min-height:32px;padding:4px 8px;font-size:var(--type-tiny)}
+.build-line{display:block;background:none;border:0;min-height:0;padding:0;margin:var(--space-1) 0 0;color:var(--shipped);font-weight:450;font-style:italic;text-align:left;font-size:var(--type-body)}.toast{position:fixed;right:24px;bottom:24px;z-index:30;max-width:420px;padding:14px 18px;border:1px solid var(--shipped);border-radius:var(--radius);background:var(--raised);color:var(--text);cursor:pointer;box-shadow:0 8px 24px rgb(0 0 0/.35)}.confetti{position:fixed;inset:0;pointer-events:none;z-index:29;overflow:hidden}.confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:confetti-fall 1.8s ease-in forwards}@keyframes confetti-fall{to{transform:translate(var(--drift),105vh) rotate(720deg);opacity:.6}}
+
+/* GY-3272 Night Yard keeps its colours, a soft glow on what is chosen, the trial streak and the merge toast's pulse;
+   GY-5363 removed the rain, grain, flicker, glitch, terminal scanlines and boot screen. Every rule keys off
+   html:not([data-theme='daylight']), and the reduced-motion rule above stops every animation. */
+.tile strong,.kpi strong,.activity-strip .mono,.shipped-strip .mono{font-variant-numeric:tabular-nums}
+/* An item in trial carries a light streak running along its row: one band sweeping on a transform, clipped to the row. */
+html:not([data-theme='daylight']) .task-row{position:relative}
+html:not([data-theme='daylight']) .task-row.trial{overflow:clip}
+html:not([data-theme='daylight']) .task-row.trial::after{content:'';position:absolute;top:0;bottom:0;left:-45%;width:35%;pointer-events:none;
+  background:linear-gradient(105deg,transparent,color-mix(in srgb,var(--moving) 26%,transparent),transparent);
+  animation:gy-streak 2.8s linear infinite}
+@keyframes gy-streak{to{transform:translateX(420%)}}
+/* The Work page's line types itself out: the whole text stays in the page while a clip-path wipes it open. */
+html:not([data-theme='daylight']) .build-line .typed{display:inline-block;animation:gy-type .6s steps(var(--chars),end) both}
+@keyframes gy-type{from{clip-path:inset(0 100% 0 0)}}
+/* The chosen tab, the chosen tile and a hovered row glow softly. */
+html:not([data-theme='daylight']) .tab.active,html:not([data-theme='daylight']) .tile.selected,html:not([data-theme='daylight']) .task-row:hover{box-shadow:0 0 16px color-mix(in srgb,var(--accent) 20%,transparent)}
+/* A ship pulses neon while its toast is up. */
+@keyframes gy-neon{0%,100%{box-shadow:0 0 10px color-mix(in srgb,var(--shipped) 35%,transparent)}50%{box-shadow:0 0 26px color-mix(in srgb,var(--shipped) 80%,transparent)}}
+.toast.pulse{animation:gy-neon 1.6s ease-in-out infinite}
+/* The beacons: every live agent session breathes (the top bar's own beacon is in web/components/top-bar.css). */
+.health.live .health-dot{--group:var(--shipped);animation:gy-halo 2s ease-out infinite}
+
+.where-it-runs .facts{margin:0}.where-it-runs .facts dd{overflow-wrap:anywhere}
+/* The row the keyboard cursor is on (GY-3272). */
+[data-row].kb-cursor{outline:2px solid var(--accent);outline-offset:-2px;background:var(--raised);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 20%,transparent)}
+
+/* Figure tables (GY-3315, GY-3322): the shared table for numbers, right-aligned under their headers in tabular figures;
+   it stays a table on a phone, where the detail columns fold away. Inside a card the table drops its own border. */
+.table-scroll{overflow-x:auto;max-width:100%}.panel .sessions-table{border:0}
+.sessions-table.figures{font-variant-numeric:tabular-nums}.sessions-table.figures .num{text-align:right;overflow-wrap:normal}
+.sessions-table.figures th:first-child,.sessions-table.figures td:first-child{padding-left:0}.sessions-table.figures th:last-child,.sessions-table.figures td:last-child{padding-right:0}
+@media(max-width:650px){.sessions-table.figures .detail{display:none}.sessions-table.figures th,.sessions-table.figures td{padding-left:var(--space-2);padding-right:var(--space-2)}}
+.task-key{display:inline-flex;align-items:center;flex-shrink:0;white-space:nowrap;min-height:0;padding:1px 6px;border:1px solid var(--border);border-radius:4px;background:var(--raised);color:var(--text-2);font-size:var(--type-tiny);line-height:1.4;cursor:pointer;vertical-align:baseline}
+.task-key:hover{border-color:var(--accent);color:var(--text)}.task-key.copied{border-color:var(--shipped);color:var(--shipped)}
+/* GY-3598: Redesign 1 — the shell's column under the top bar, the places' links, main's padding and the page header's tabs. The top bar's own rules (the bar, the Caretaker pill, Pause team, the account menu) live in web/components/top-bar.css (GY-5352). */
+.shell{display:flex;flex-direction:column;min-height:100vh;background:var(--bg)}
+.main-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.nav-link{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;color:var(--text-2);font-weight:500;text-decoration:none;white-space:nowrap}
+.nav-link:hover{color:var(--text);background:var(--raised)}
+.nav-link.active{background:var(--raised);color:var(--text);font-weight:600}
+.nav-badge{padding:1px 7px;border-radius:999px;background:var(--blocked);color:var(--on-accent);font-size:12px;font-weight:600}
+.main{width:100%;margin:0 auto;padding:var(--space-5) 32px var(--space-6);display:flex;flex-direction:column;gap:var(--space-5);min-width:0}
+@media(max-width:650px){.main{padding:var(--space-4) 14px 80px}}
+.page-header .tabs{margin:0}
+
+/* GY-4953 + GY-4978: seven destinations — a left sidebar on desktop, a fixed bottom bar under 575 px. */
+.shell-body{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:168px minmax(0,1fr)}
+.shell-body>.main-nav{position:sticky;top:0;align-self:start;height:calc(100vh - 48px);display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:2px;padding:12px 8px;border-right:1px solid var(--border)}
+.shell-body .nav-link{padding:9px 12px}
+.delegate-goal{min-height:32px;padding:0 12px;font-size:var(--type-small);flex-shrink:0;white-space:nowrap}
+@media(max-width:575px){
+  .shell-body{display:block}
+  .shell-body>.main-nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:30;height:auto;display:flex;flex-direction:row;flex-wrap:nowrap;justify-content:space-around;gap:0;padding:0;border-right:0;border-top:1px solid var(--border);background:var(--bg)}
+  .shell-body .nav-link{min-height:52px;padding:0 4px;justify-content:center;border-radius:0;font-size:11px}
+  .shell-body .nav-badge{padding:0 4px;font-size:10px}
+  /* GY-5168: on every page the content ends, and anything the browser scrolls to stops, above the fixed bar, with room to spare. */
+  .main{padding-bottom:76px}
+  html{scroll-padding-bottom:76px}
+}
+
+/* GY-5352: the top bar (web/components/top-bar.tsx) with its status pill, the command palette and the shortcut sheet
+   (web/keyboard.tsx) and the version label — the rules parallel UI items change most, kept apart from web/style.css
+   so those items stop conflicting there. web/main.tsx imports this sheet right after the shared one: the cascade
+   position these rules held inside it. Every selector and declaration is as it was; colours and fonts stay tokens. */
+
+.activity-strip .beacon{--group:var(--moving);display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--group);animation:gy-halo 1.8s ease-out infinite}
+/* The top bar's live strip and the palette affordance share the repository's own row (GY-3272),
+   so the strip adds its news without adding the page a new line of height. */
+.trust-strip,.activity-strip,.shipped-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;font-size:var(--type-small);color:var(--text-2);white-space:nowrap}
+.trust-strip .mono,.activity-strip .mono{color:var(--text)}
+.palette-button{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:2px 10px;font-size:var(--type-small);font-weight:500;background:var(--raised);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-2)}
+.open-app{display:inline-flex;align-items:center;min-height:30px;padding:2px 12px;font-size:var(--type-small);font-weight:600;background:var(--accent);color:var(--on-accent);border-radius:var(--radius);text-decoration:none}
+.palette-button:hover{color:var(--text);border-color:var(--accent)}
+kbd{font-family:var(--font-mono);font-size:11px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:1px 5px}
+/* The command palette and the shortcut sheet (GY-3272): the modal's shape, sized for their content. */
+.palette{width:560px;max-width:94vw;padding:0}
+.palette input{border:0;border-bottom:1px solid var(--border);border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:transparent;padding:16px 18px;font-size:16px}
+.palette ul{list-style:none;margin:0;padding:var(--space-2);max-height:50vh;overflow:auto;display:grid;gap:2px}
+.palette-choice{display:flex;align-items:baseline;gap:10px;padding:10px 12px;border-radius:var(--radius);cursor:pointer;color:var(--text);font-size:var(--type-body)}
+.palette-choice.on{background:var(--raised);box-shadow:inset 2px 0 0 var(--accent)}
+.palette-choice .palette-key{min-width:52px;color:var(--accent)}
+.palette-choice small{margin-left:auto;color:var(--text-2)}
+.palette-hint{margin:0;padding:var(--space-2) var(--space-4);font-size:var(--type-small);color:var(--text-2)}
+.palette .muted{padding:var(--space-4)}
+.shortcuts{width:430px;max-width:94vw}
+.shortcuts ul{list-style:none;margin:var(--space-3) 0 0;padding:0}
+.shortcuts li{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);padding:8px 0;border-bottom:1px solid var(--border);font-size:var(--type-body);color:var(--text)}
+.shortcuts li:last-child{border-bottom:0}
+.shortcuts kbd{white-space:nowrap}
+
+/* GY-5202: readable — 12 px in the secondary text colour; a deploy this page saw lights it up.
+   GY-5362: it closes the account menu, in the menu's own flow, never pinned over the page. */.version-label{display:flex;flex-wrap:wrap;column-gap:4px;padding:3px 0;font-size:12px;line-height:16px;color:var(--text-2);cursor:default}.version-label.fresh{color:var(--on-accent);background:var(--accent);font-weight:600;padding:3px 6px;border-radius:4px}
+
+header.main-top-bar{height:auto;min-height:60px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:12px 32px;border-bottom:1px solid var(--border);background:var(--bg);color:var(--text);font-size:var(--type-body)}
+.brand-link{display:inline-flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;flex-shrink:0}
+.brand-mark{display:block;width:30px;height:30px;flex-shrink:0}
+.brand-name{font-size:20px;font-weight:600;letter-spacing:-.4px;color:var(--text)}
+
+.caretaker-pill{position:relative;margin-left:auto;min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;border:1px solid var(--border);font-size:var(--type-small);text-decoration:none;white-space:nowrap;max-width:100%}
+.caretaker-pill.ok{color:var(--text-2);background:transparent}
+.caretaker-pill.faults{color:var(--blocked);border-color:color-mix(in srgb,var(--blocked) 55%,var(--border));background:color-mix(in srgb,var(--blocked) 12%,var(--bg));font-weight:600}
+.caretaker-dot{width:8px;height:8px;border-radius:50%;background:var(--blocked);flex-shrink:0}
+.pause-team-btn{min-height:40px;padding:0 16px;border-radius:10px;border:1px solid color-mix(in srgb,var(--blocked) 55%,var(--border));background:transparent;color:var(--blocked);font-weight:600;font-size:var(--type-body);white-space:nowrap}
+.pause-team-btn.paused{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+
+@media(max-width:650px){
+  header.main-top-bar{padding:10px 14px;gap:8px 10px}
+  .brand-name{font-size:18px}
+  .caretaker-pill{margin-left:0;font-size:12px;padding:0 10px;min-height:32px}
+  .pause-team-btn{margin-left:auto;min-height:36px;padding:0 12px;font-size:13px}
+}
+
+/* GY-4762: one compact 48px top bar — brand, repository pill with the live commit, one status pill, Pause team, ⌘K and a menu. */
+header.main-top-bar{height:48px;min-height:0;flex-wrap:nowrap;gap:12px;padding:0 24px}
+header.main-top-bar .brand-mark{width:26px;height:26px}
+header.main-top-bar .brand-name{font-size:18px}
+/* GY-5541: the pill holds the whole repository name wherever the bar has room; it alone trims, first, when the bar is full. */
+.repo-pill{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:0 1000 auto;height:30px;padding:0 10px;border:1px solid var(--border);border-radius:999px;background:var(--raised);font-size:var(--type-small)}
+.repo-pill .project-name{font-size:var(--type-small);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;min-width:0}
+.repo-pill .project-emblem{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
+.repo-sha{color:var(--text-2);flex-shrink:0}
+header.main-top-bar .open-app{min-height:30px;flex-shrink:0;white-space:nowrap}
+/* The status pill is the one item that gives way: it trims to an ellipsis so the bar keeps one row. */
+header.main-top-bar .caretaker-pill{flex:0 1 auto;min-width:0;height:30px;min-height:0;line-height:28px}
+header.main-top-bar .caretaker-dot{display:inline-block;margin-right:8px;vertical-align:1px}
+header.main-top-bar .pill-sep{margin:0 6px}
+/* GY-5426: goal velocity leads the pill and is the part that trims first; its fold holds agents, checks and today's merges.
+   Until the flow's first read answers, the snapshot's figures stand in its place and trim the same way. */
+.caretaker-pill>.activity-strip{display:inline;flex-shrink:1000;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:inherit;color:inherit}
+.caretaker-pill .goal-pace{display:block;flex-shrink:1000;min-width:0;overflow:hidden;text-overflow:ellipsis;color:inherit}
+.goal-pace>summary{display:block;overflow:hidden;text-overflow:ellipsis;list-style:none;cursor:pointer}
+.goal-pace>summary::-webkit-details-marker{display:none}
+.goal-pace-panel{position:absolute;top:calc(100% + 6px);left:0;z-index:40;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--raised);color:var(--text-2);font-weight:400}
+.caretaker-pill .activity-strip .beacon{margin-right:6px}
+.goal-pace-panel .activity-strip{display:inline;font-size:inherit}
+/* GY-5223: the Caretaker count is the pill's link. It opens the list of the faults it counts, each leading to its page, hanging under the pill. Where the bar is narrow the activity figures give way first;
+   GY-5263: then the count trims to an ellipsis inside the pill, so its text never paints over Pause team or ⌘K. */
+.caretaker-faults{min-width:0}
+.caretaker-faults>summary{display:block;overflow:hidden;text-overflow:ellipsis;list-style:none;cursor:pointer}
+.caretaker-faults>summary::-webkit-details-marker{display:none}
+.caretaker-count{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
+.caretaker-count:hover,.caretaker-count:focus-visible{text-decoration-color:currentColor}
+.caretaker-faults-panel{position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:min(320px,calc(100vw - 28px));z-index:40;max-height:min(60vh,420px);overflow:auto;padding:8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--raised);color:var(--text);font-weight:400;line-height:1.5;white-space:normal;text-align:left}
+.caretaker-faults-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:var(--type-small)}
+.caretaker-faults-panel a{display:block;padding:6px 8px;border-radius:6px;color:var(--text);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--text-3) 70%,transparent);text-underline-offset:3px;overflow-wrap:anywhere}
+.caretaker-faults-panel a:hover,.caretaker-faults-panel a:focus-visible{background:var(--bg)}
+.caretaker-faults-panel .fault-place{display:inline-block;white-space:nowrap;color:var(--text-3)}
+.caretaker-faults-panel .text-button{padding:6px 8px}
+/* GY-5436: above the faults still open, the faults the Caretaker filed to Mainworks in the last 24 h — each row the fault and where it went, a link
+   where this install can open the item — its words wrap inside the panel. */
+.caretaker-faults-panel .caretaker-filings{margin:0 0 6px}
+.caretaker-filings>li>span{display:block;padding:6px 8px;border-radius:6px;overflow-wrap:anywhere}
+.caretaker-filings .filing-place{color:var(--text-3);overflow-wrap:anywhere}
+/* GY-5436: each part of the open list — the faults filed to Mainworks in 24 h, the faults open here — under its own plain heading; and the list's
+   one quiet line: none filed in 24 h, or the faults not read yet. */
+.caretaker-panel-heading{margin:6px 8px 2px;font-size:var(--type-small);line-height:20px;font-weight:600;color:var(--text-2)}
+.caretaker-panel-heading:first-child{margin-top:0}
+.caretaker-panel-line{margin:0;padding:6px 8px;font-size:var(--type-small);color:var(--text-3)}
+header.main-top-bar .pause-team-btn{min-height:32px;padding:0 12px;font-size:var(--type-small);flex-shrink:0}
+header.main-top-bar .palette-button{flex-shrink:0}
+header.main-top-bar .connection{white-space:nowrap;font-size:var(--type-small);color:var(--needs-you);flex-shrink:0}
+.account-menu{position:relative;flex-shrink:0}
+.account-menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--border);border-radius:var(--radius);color:var(--text-2)}
+.account-menu>summary::-webkit-details-marker{display:none}
+.account-menu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:180px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--raised)}
+.account-menu-panel .signed-in{font-size:var(--type-small);color:var(--text-2)}
+
+/* GY-5369: from 651 to 1439 px (phones keep their own wrapped bar below) the bar tightens so the status pill keeps its whole text — three-digit counts and the Caretaker line — on one row;
+   the repository name trims first (its pill's title holds it whole). */
+@media(min-width:651px) and (max-width:1439px){
+  /* GY-5541: 6 px gaps leave a full day's bar (Delegate milestone included) room for the whole repository name at 1280 px. */
+  header.main-top-bar{gap:6px;padding:0 16px}
+  header.main-top-bar .repo-pill{min-width:120px}
+  header.main-top-bar .caretaker-pill,header.main-top-bar .open-app,header.main-top-bar .pause-team-btn,header.main-top-bar .delegate-goal{padding:0 10px}
+  header.main-top-bar .palette-button{padding:2px 6px}
+  /* GY-5541: the button reads '＋ Delegate' (its name and the form it opens keep 'milestone'), so the repository name keeps its room. */
+  header.main-top-bar .delegate-what{display:none}
+}
+/* Flex shrinks every shrinkable item at once, so even a subpixel share clips the pill's figures to an ellipsis ('137 merg…'):
+   where the bar has room the pill holds its width and only the repository name gives way. */
+@media(min-width:1181px) and (max-width:1439px){
+  header.main-top-bar .repo-pill{min-width:0}
+  header.main-top-bar .caretaker-pill{flex-shrink:0}
+}
+@media(max-width:1180px){header.main-top-bar .brand-name{display:none}}
+@media(max-width:650px){
+  header.main-top-bar{height:auto;min-height:48px;flex-wrap:wrap;padding:8px 10px;gap:8px}
+  /* GY-5376: the pill hugs its one line of text — no min-height around it — and tightens its spacing and the activity figures' size,
+     so the whole fault status ('Caretaker:', the count and the age's 'ago') fits the phone's row. */
+  header.main-top-bar .caretaker-pill{margin-left:0;flex-shrink:1;min-width:0;height:auto;min-height:0;line-height:18px;padding:3px 4px}
+  header.main-top-bar .account-menu{margin-left:auto}
+  header.main-top-bar .pill-sep{margin:0 2px}
+  /* GY-5426: goal velocity, the share of fixes and the whole fault status share the phone's one line, all at 11 px; even a stalled
+     day ('Caretaker: 120 faults · 1200 min ago') leaves room for both figures. Only a failed read's age trims, never a subpixel share of the fault status. */
+  header.main-top-bar .caretaker-pill .goal-pace,header.main-top-bar .caretaker-pill>.activity-strip,header.main-top-bar .caretaker-faults{font-size:11px}
+  header.main-top-bar .caretaker-faults{flex-shrink:0}
+  /* On a phone the pill's lists hang under the whole header, inside its padding, so a pill that starts mid-row never pushes them off screen. */
+  header.main-top-bar{position:relative}
+  header.main-top-bar .caretaker-pill{position:static}
+  header.main-top-bar .caretaker-faults-panel,header.main-top-bar .goal-pace-panel{top:calc(100% - 2px);left:10px;right:10px;min-width:0}
+  .repo-pill{flex:1 1 calc(100% - 48px);max-width:none}
+  /* GY-5335: the account menu stands at the end of the brand's row, so the actions row ('＋ Delegate milestone' included) never wraps
+     onto a fifth row that pushes every page, the Map's line board included, 40 px down. */
+  header.main-top-bar>*{order:1}
+  header.main-top-bar .brand-link,header.main-top-bar .repo-pill,header.main-top-bar .account-menu{order:0}
+  header.main-top-bar .repo-pill{flex-basis:calc(100% - 88px)}
+  /* GY-5737: ☰ stays at the end of the brand's row and its menu unfolds on a row of its own in the header's flow, so an
+     open menu covers no control or text of the page (it hung over the Settings tabs). With ☰ out of the brand's row the row
+     keeps its height, and the repository pill neither grows nor slides under ☰. */
+  header.main-top-bar .brand-link{min-height:32px}
+  header.main-top-bar .account-menu{position:static}
+  header.main-top-bar .account-menu[open]{flex-basis:100%}
+  header.main-top-bar .account-menu[open]>summary{position:absolute;right:10px;top:8px}
+  header.main-top-bar .account-menu-panel{position:static;min-width:0}
+  header.main-top-bar:has(.account-menu[open]){justify-content:flex-start}
+  header.main-top-bar:has(.account-menu[open]) .repo-pill{flex-grow:0}
+  header.main-top-bar .caretaker-pill{flex:1 1 auto}
+  /* GY-5437: a phone keeps the whole fault status, 'Caretaker:' included, on one line; a wider day trims goal velocity with an ellipsis rather than wrapping. */
+  header.main-top-bar .caretaker-dot{margin-right:3px}
+}
+
+/* GY-5362: the account menu lists the places a phone's bottom bar leaves out; wider screens show them in the sidebar. The place in view reads as an active nav link. */
+.menu-places{display:none;flex-direction:column;gap:6px}
+.menu-places a[aria-current="page"]{color:var(--text);font-weight:600}
+@media(max-width:575px){
+  .shell-body .nav-link.nav-phone-menu{display:none}
+  .menu-places{display:flex}
+}
+
+/* GY-5758: Grill me — one card per shipped change, its screenshot, and Keep / Change / Remove. */
+.grill{min-width:0}
+.grill-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+.grill-card{min-width:0;overflow-wrap:anywhere}
+.grill-card h2{margin:var(--space-2) 0;font-size:var(--type-body)}
+.grill-feature{margin:0;color:var(--text-2);font-size:var(--type-small)}
+.grill-shot{display:block;max-width:100%;max-height:240px;border:1px solid var(--border);border-radius:var(--radius)}
+.grill-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.grill-card textarea{display:block;width:100%;min-height:72px;margin-bottom:var(--space-2);box-sizing:border-box}
+.grill .panel .grill-list li{overflow-wrap:anywhere}
+.grill-list li.picked{outline:1px solid var(--text-2);border-radius:var(--radius);padding:4px}
+.grill>.panel{margin-top:var(--space-4)}
+.grill-section>.text-button{margin-top:var(--space-2)}
+
+
+/* The banner above the dashboard names the design and nothing else: its state and the owner's decisions are the Goals page's, which
+   reads them from the ledger. The state gallery sits under the page. */
+.reference-banner{padding:9px max(2vw,14px);background:var(--raised);border-bottom:1px solid var(--border);font-size:var(--type-body);color:var(--text-2)}
+.reference-states{display:flex;flex-direction:column;gap:var(--space-3)}
+.reference-states>h2{margin:0;font-size:var(--type-item)}
+.states{display:grid;gap:var(--space-3);grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.state-card{gap:var(--space-2)}
+.state-card h3{margin:0;font-size:var(--type-item);font-weight:600;color:var(--text)}
+.state-card p{margin:0;font-size:var(--type-small);color:var(--text-2)}
+.state-card .state-kind{font-size:var(--type-tiny);text-transform:uppercase;letter-spacing:.08em;color:var(--text-3)}
+.state-card textarea{margin-top:var(--space-1)}
+.state-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.state-nav{display:flex;gap:4px;flex-wrap:wrap;padding-top:var(--space-2);border-top:1px solid var(--border)}
+.state-nav .nav-link{padding:6px 10px;font-size:var(--type-small)}
+.grill-source{margin:0;font-size:var(--type-small);color:var(--text-2)}
+.grill-recommended{margin:0;padding:var(--space-2) var(--space-3);border:1px solid color-mix(in srgb,var(--shipped) 45%,var(--border));border-radius:var(--radius);background:color-mix(in srgb,var(--shipped) 8%,var(--surface));color:var(--text);font-size:var(--type-small)}
+.grill-recommended strong{color:var(--shipped)}
+@media(max-width:575px){.nav-optional{display:none}}
+
+</style></head><body>
+<div class="reference-banner">Reference design for the Grill me page (GY-5756), drawn on the real install's data.</div>
+<div class="shell">
+  <header class="main-top-bar">
+    <a class="brand-link" href="#overview"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--raised)" stroke="var(--shipped)"/><path d="M8 23V9l8 8 8-8v14" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand-name">mainworks</span></a>
+    <span class="repo-pill"><span class="project-name">cryptob1/mainworks</span><span class="repo-sha mono">da18505a</span></span>
+    <a class="caretaker-pill faults" href="#lead"><span class="activity-strip" aria-label="Activity"><span class="beacon" aria-hidden="true"></span>3 agents · 1 check · 18 merged</span><span class="pill-sep" aria-hidden="true">·</span><span class="caretaker-faults"><span class="caretaker-dot" aria-hidden="true"></span>Caretaker: 7 faults · 0 min ago</span></a>
+    <button type="button" class="pause-team-btn">Pause team</button>
+    <button type="button" class="palette-button" aria-label="Command palette">⌘ <kbd>K</kbd></button>
+    <a class="open-app" href="#milestones">+ Delegate milestone</a>
+    <details class="account-menu"><summary aria-label="Account menu">☰</summary><div class="account-menu-panel"><span class="signed-in">Signed in as the owner</span><a href="#settings">Settings</a></div></details>
+  </header>
+  <div class="shell-body">
+    <nav class="main-nav" aria-label="Main">
+      <a class="nav-link" href="#overview">Overview</a>
+      <a class="nav-link" href="#work">Work</a>
+      <a class="nav-link" href="#milestones">Milestones</a>
+      <a class="nav-link nav-optional" href="#delivery">Delivery</a>
+      <a class="nav-link" href="#map">Map</a>
+      <a class="nav-link active" href="#grill" aria-current="page">Grill me <span class="nav-badge" data-grill-count>3</span></a>
+      <a class="nav-link nav-optional" href="#lead">Lead</a>
+      <a class="nav-link nav-optional" href="#settings">Settings</a>
+    </nav>
+    <main class="main">
+      <div class="page-heading">
+        <div><h1>Grill me</h1><p class="page-fact">3 questions about what shipped</p></div>
+      </div>
+
+      <section class="grill-section" aria-label="Questions">
+        <ul class="grill-list">
+          <li class="panel grill-card" data-grill-question="GY-5640" data-reference-state="question" data-feature="Cut rework at the source" data-item="GY-5640">
+            <p class="grill-feature"><a href="#milestones">Cut rework at the source</a> · 47 min ago · question 1 of 3</p>
+            <h2><a href="#GY-5640">Goal review: On the Lead page the Latest update card cuts off its newest line</a></h2>
+            <a href="#GY-5640"><img class="grill-shot" data-screenshot="GY-5640" src="data:image/jpeg;base64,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Rt7j+B0NJRUFVTxxUc7qmnc+kikkhkcRmLXuaXAHKLi9it7fKZtUydtQzFAyVj4pGubTxgtMcZibbm+jJYR0tsDey4EEYawPIBceF+gLdvH9p3etRiluuzykbURtnbFiTYt/UR1Uhjp42uc9jmuZqG3yhzGkN4acFHw3bnH8Hkr5KCtjgdiEhmnAp4i3eEPbma0tIYbSPHNto4hQN4/tu703j+27vV1LWXFvKxtDXVolpJYqKlbEIRSbmKRjhuY4nGS7P4hIjbq65Fhbgo7/ACq7YSZi7F7l0/Kc3J4riTfCYEHLpaQBwHQb9BXC3j+27vTeP7bu9NS0zEts8cxbCm4TWVrZKFkhlZEImNDCXOdlaQLhuZziGjQX4LiqdvH9t3em8f23d6apaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCinbx/bd3pvH9t3empaCilyMErTcc4C4KiLMxSxIiIooiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICm4Zi9VhHKjSlrXVMO5c/XMwZ2vu030ILBqoYBcbDitgpz0uHcrET8CyYd5R8bw10bmcnlexrRnlD8zy18j7vIcC65lfcHQ6aXAKj7QbW/atFHQUtHDS0wipWyuDP4sr4Ysgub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" alt="Screenshot of the Lead page with its Latest update card"></a>
+            <p class="grill-ask">Is this what you want?</p>
+            <p class="grill-recommended" data-reference-state="recommended"><strong>Recommended: Keep</strong> — the card reads whole at both widths now.</p>
+            <div class="grill-actions">
+              <button type="button" class="decide">Keep</button>
+              <button type="button">Change</button>
+              <button type="button">Remove</button>
+              <button type="button" class="text-button">Skip</button>
+            </div>
+            <p class="grill-source">Merged and verified live · <a href="#GY-5640">GY-5640</a> · Skip moves to the next question and leaves this one queued.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel" aria-label="Your answers" data-reference-state="answered">
+        <h2>Your answers</h2>
+        <ul class="grill-list">
+          <li data-grill-answer="keep"><span><strong>Kept</strong></span><span class="muted"> · Checks proven by outcomes · <a href="#GY-5662">GY-5662</a></span></li>
+          <li data-grill-answer="change"><span><strong>Change filed</strong></span><span class="muted"> · Fast dashboard · <a href="#GY-5617">GY-5617</a> · “Show the newest first after a reload.”</span></li>
+          <li data-grill-answer="remove"><span><strong>Removal filed</strong></span><span class="muted"> · Map · <a href="#GY-5390">GY-5390</a> · “Nobody uses it.”</span></li>
+        </ul>
+      </section>
+
+      <section class="reference-states" aria-label="Every state">
+        <h2>Every state</h2>
+        <div class="states">
+          <article class="panel state-card" data-reference-state="change">
+            <span class="state-kind">Change</span>
+            <h3>Change · in the owner's words</h3>
+            <p><a href="#milestones">Cut rework at the source</a> · <a href="#GY-5640">GY-5640</a></p>
+            <textarea aria-label="What should change" placeholder="What should change?">Keep the newest update first, and show the whole line at 390.</textarea>
+            <p class="grill-source">Paste a screenshot with ⌘V or the + button.</p>
+            <div class="state-actions"><button type="button">File the change</button><button type="button" class="text-button">Cancel</button></div>
+          </article>
+          <article class="panel empty state-card" data-reference-state="empty">
+            <span class="state-kind">Queue empty</span>
+            <h3>Nothing to ask</h3>
+            <p>Each change that ships appears here once.</p>
+            <div class="state-nav" aria-label="Menu with no count">
+              <a class="nav-link" href="#overview">Overview</a>
+              <a class="nav-link" href="#map">Map</a>
+              <a class="nav-link active" href="#grill" aria-current="page">Grill me</a>
+            </div>
+            <p class="grill-source" data-grill-count-hidden>With nothing queued, the menu leaves out the count.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</body></html>

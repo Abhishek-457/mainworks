@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import pg from 'pg';
+import { freePort } from '../src/cli/test-isolation.js';
+import { cliChangesOf, installDatabaseUrl, liveEffects, renderPlan, runUpgrade, upgradePlan, type UpgradeInputs } from '../src/cli/upgrade.js';
+import { localPaths } from '../src/install/local-runtime.js';
+import { Store } from '../src/store.js';
+import { checkoutRelease } from '../src/release.js';
+import { startPostgres } from './helpers/postgres.js';
+import { git as gitIn } from './helpers/git-repo.js';
+import { cliCheckout as sharedCliCheckout, localRecord, repositoryRoot, checkoutServer } from './helpers/cli-checkout.js';
+import { temporaryDirectory } from './helpers/temp-dirs.js';
+import { withEnv } from './helpers/env.js';
+
+// GY-3524: `mainworks upgrade` backs up the install's own database, read from its recorded deploy
+// settings, so an agent identity that cannot read DATABASE_URL can still run it.
+
+/** A local install's directory whose recorded cluster is a real running Postgres. */
+async function localInstall() {
+  const cluster = await startPostgres();
+  const { port, password } = (url => ({ port: url.port, password: decodeURIComponent(url.password) }))(new URL(cluster.url));
+  const admin = new pg.Client({ connectionString: cluster.url });
+  await admin.connect();
+  try { await admin.query('CREATE DATABASE mainworks'); } finally { await admin.end(); }
+  const migrated = new URL(cluster.url); migrated.pathname = '/mainworks';
+  const store = new Store(migrated.href);
+  try { await store.init(); } finally { await store.close(); }
+  const directory = await temporaryDirectory('upgrade-own-database'), paths = localPaths(directory);
+  await mkdir(paths.postgres, { recursive: true });
+  await writeFile(paths.passwordFile, `${password}\n`, { mode: 0o600 });
+  await writeFile(paths.portFile, `${port}\n`);
+  await writeFile(paths.environment, JSON.stringify({ HOST: '127.0.0.1', PORT: '4999' }), { mode: 0o600 });
+  return { directory, password, cluster };
+}
+
+const withoutDatabaseUrl = <T>(body: () => Promise<T>) => withEnv({ DATABASE_URL: undefined }, body);
+
+const inputsFor = (overrides: Partial<UpgradeInputs>): UpgradeInputs => ({ cliRoot: new URL('..', import.meta.url).pathname, repoRoot: '/work/app', current: { version: '2026.10.16', revision: 'a'.repeat(40), released: true },
+  target: { version: '2026.10.17', revision: 'b'.repeat(40), schema: 4 }, databaseSchema: 4, install: localRecord, url: 'http://127.0.0.1:4999', backupFile: '/unused', cliChanges: [], databaseUrl: null, ...overrides });
+
+test('integration:upgrade-finds-own-database — with no DATABASE_URL, upgrade backs up the recorded install\'s own database without printing its credential, and stops as before when none is recorded', async () => {
+  const { directory, password, cluster } = await localInstall();
+  try {
+    await withoutDatabaseUrl(async () => {
+      const databaseUrl = await installDatabaseUrl(directory, localRecord);
+      assert.ok(databaseUrl, 'the recorded install names its own database');
+      const backupFile = join(directory, 'backups', 'before.json'), recordFile = join(directory, 'upgrade.json');
+      const inputs = inputsFor({ backupFile, databaseUrl });
+      const plan = upgradePlan(inputs);
+      const printed: string[] = [];
+      const log = console.log, error = console.error;
+      console.log = (...args: unknown[]) => { printed.push(args.join(' ')); }; console.error = console.log;
+      try {
+        const live = liveEffects(inputs, recordFile);
+        const result = await runUpgrade(plan, { record: live.record, run: step => step.id === 'backup' ? live.run(step) : Promise.resolve() });
+        assert.deepEqual(result, { ok: true, steps: plan.steps.map(step => step.id) }, 'the backup ran against the install\'s own database and the upgrade proceeded');
+      } finally { console.log = log; console.error = error; }
+      const backup = await readFile(backupFile, 'utf8');
+      assert.ok(JSON.parse(backup), 'the backup was taken');
+      for (const [what, text] of [['the plan', renderPlan(plan)], ['the record', await readFile(recordFile, 'utf8')], ['the output', printed.join('\n')], ['the backup', backup]] as const)
+        assert.ok(!text.includes(password), `${what} never carries the database credential`);
+
+      // No install recorded and no DATABASE_URL: the same refusal as before, before any change.
+      assert.equal(await installDatabaseUrl(null, null), null);
+      assert.equal(await installDatabaseUrl(directory, null), null);
+      const bare = inputsFor({ install: null, backupFile: join(directory, 'backups', 'never.json'), databaseUrl: null });
+      await assert.rejects(liveEffects(bare, recordFile).run(upgradePlan(bare).steps.find(step => step.id === 'backup')!), /^Error: Set DATABASE_URL to the Mainworks database so the upgrade can back it up before the server migrates it$/);
+      assert.ok(!existsSync(bare.backupFile));
+    });
+    // An explicit DATABASE_URL still wins over the record.
+    await withEnv({ DATABASE_URL: 'postgres://explicit@example.invalid/db' }, async () => { assert.equal(await installDatabaseUrl(directory, localRecord), 'postgres://explicit@example.invalid/db'); });
+  } finally { await cluster.stop(); }
+});
+
+/** A clean install's CLI checkout of this repository's code, with a newer commit to upgrade to. */
+async function cliCheckout() {
+  const { root, git } = await sharedCliCheckout(gitIn(repositoryRoot, 'rev-parse', 'HEAD'), 'upgrade-own-database-cli');
+  const previous = git('rev-parse', 'HEAD');
+  git('commit', '--quiet', '--allow-empty', '-m', 'newer');
+  const newer = git('rev-parse', 'HEAD');
+  git('checkout', '--quiet', '--detach', previous);
+  return { root, previous, newer };
+}
+
+test('e2e:upgrade-finds-own-database — a clean install upgrades to a newer commit with no DATABASE_URL in the environment and /healthz reports the new commit', async () => {
+  const { directory, cluster } = await localInstall();
+  const { root: cliRoot, previous, newer } = await cliCheckout();
+  const port = await freePort(), url = `http://127.0.0.1:${port}`;
+  const { serve, stop } = checkoutServer(port);
+  try {
+    await withoutDatabaseUrl(async () => {
+      const databaseUrl = await installDatabaseUrl(directory, localRecord);
+      assert.ok(databaseUrl, 'the install names its own database');
+      await serve(cliRoot, previous, databaseUrl);
+      const target = { version: `unreleased ${newer.slice(0, 12)}`, revision: newer, schema: null };
+      const inputs: UpgradeInputs = { cliRoot, repoRoot: cliRoot, current: checkoutRelease(cliRoot), target, databaseSchema: 0, install: localRecord, url,
+        backupFile: join(directory, 'backups', 'before-newer.json'), cliChanges: cliChangesOf(cliRoot), databaseUrl };
+      const plan = upgradePlan(inputs);
+      const live = liveEffects(inputs, join(directory, 'upgrade.json'));
+      // checkout, the backup and the strict /healthz check run as mainworks upgrade runs them; the
+      // redeploy restarts the install's server on the checked-out code. npm ci, the loop restart and
+      // the generated-file refresh need a network or a host supervisor and change nothing /healthz serves.
+      const result = await runUpgrade(plan, { record: live.record, async run(step) {
+        if (step.id === 'checkout' || step.id === 'backup') return live.run(step);
+        if (step.id === 'redeploy') return serve(cliRoot, newer, databaseUrl!);
+        if (step.id === 'health') {
+          const body = await (await fetch(`${url}/healthz`)).json() as { commit?: string };
+          assert.equal(body.commit, newer, '/healthz reports the new commit');
+        }
+      } });
+      assert.deepEqual(result, { ok: true, steps: plan.steps.map(step => step.id) });
+      assert.ok(existsSync(inputs.backupFile), 'the pre-upgrade backup was taken from the install\'s own database');
+      assert.equal(checkoutRelease(cliRoot).revision, newer);
+    });
+  } finally {
+    await stop();
+    await cluster.stop();
+  }
+});

@@ -1,0 +1,1 @@
+{"pin":"tests/smoke-browser-batches-pinned.test.ts","why":"Keep the complete Settings regression and Work browser workload under separate smoke deadlines (GY-5044)."}

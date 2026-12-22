@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a goal review names the open item a finding repeats and files a draft only for a new finding (GY-5209)",
+  "run": "test ! -e tests/goal-review-names-open-item.test.ts || node --import tsx tests/helpers/run-tests.ts tests/goal-review-names-open-item.test.ts",
+  "timeoutSeconds": 180
+}

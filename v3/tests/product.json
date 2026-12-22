@@ -1,0 +1,21 @@
+{
+  "browserSuites":[{"name":"Search","description":"Find a message"},{"name":"Compose","description":"Write a message"}],
+  "publicRouteValues":["all","grid"],
+  "productSpecURL":"/spec",
+  "styleGuideURL":"/style",
+  "featureMap": [
+    {"name":"Inbox","url":"/search?tab=all","workIDs":[42,999],"archiveKeys":["GY-8","GY-9"],"caseIDs":["read"],"demoURL":"/mail","screenshotURL":"javascript:alert(1)","flows":[{"name":"Send a receipt","steps":["Select a message","Choose Send receipt","Confirm the dialog"],"expected":"A <b>receipt</b> confirmation appears","proofs":["receipt","receipt-email"],"caseIDs":["download-mail"],"tests":[{"level":"e2e","path":"e2e/receipt.spec.ts","scenario":"A receipt appears after confirming"},{"level":"unit","path":"internal/mail/receipt_test.go","scenario":"Renders the receipt text"}]},{"name":"Archive a message","steps":["Select a message","Choose Archive"],"expected":"The message moves to Archive","proofs":["archive"],"caseIDs":["download-mail"]}]},
+    {"name":"Install","url":"/docs#install","flows":[{"name":"Read install steps","steps":["Open the docs"],"expected":"Install steps are listed","proofs":["docs"]}]},
+    {"name":"API"},
+    {"name":"Anchor","url":"#install"},
+    {"name":"Browse","url":"/search?view=grid"},
+    {"name":"Tokens","url":"/billing?token=private&private&view=private"},
+    {"name":"Private","url":"https://user:private@example.org/"},
+    {"name":"Health","kind":"operational","url":"/api/version","demoURL":"/status","traps":["Readiness only, not a user journey"]}
+  ],
+  "productArchitecture":[
+    {"name":"Web","dependsOn":["Mail API","Search"]},
+    {"name":"Mail API","workIDs":[42,43,43]},
+    {"name":"Desktop","dependsOn":["Web"]}
+  ]
+}

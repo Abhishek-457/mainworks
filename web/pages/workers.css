@@ -1,0 +1,35 @@
+.availability{list-style:none;margin:0;padding:0;font-size:12px}.availability li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:var(--space-2) 0;border-bottom:1px solid var(--border);color:var(--text-2)}.availability li[data-state=held]{color:var(--needs-you)}.availability li[data-state=broken]{color:var(--blocked)}
+/* GY-3314: the Workers table is one compact line per agent — the name, the item with its title
+   truncated in place, a state of at most three words, the age — never taller than 44 px, with
+   nothing clipped at the right edge. A row unfolds its session's live view in the row below. */
+.sessions-table.workers{table-layout:fixed}
+.sessions-table.workers tr[data-session] th[scope=row],.sessions-table.workers tr[data-session] td{height:44px;padding:0 var(--space-3);vertical-align:middle;white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+.sessions-table.workers tr[data-session] th[scope=row]{padding-left:var(--space-4)}
+.sessions-table.workers .col-age{width:128px}
+.sessions-table.workers .col-state{width:132px}
+.sessions-table.workers .col-agent{width:21%}
+.sessions-table.workers tr[data-session]{cursor:pointer}
+.sessions-table.workers .agent-line{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;vertical-align:middle}
+.sessions-table.workers .agent-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sessions-table.workers .agent-name .agent{overflow:hidden;text-overflow:ellipsis}
+.sessions-table.workers tr[data-session] td[data-label='Working on']{overflow:hidden;padding:0}
+.sessions-table.workers .row-open{display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:0 var(--space-3);text-align:left;color:var(--text)}
+.sessions-table.workers .row-open:hover .row-title{text-decoration:underline}
+.sessions-table.workers .row-open .row-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sessions-table.workers tr[data-session] td[data-label=State]{color:var(--text-2)}
+.sessions-table.workers tr[data-session] td[data-label=Age]{color:var(--text-2);font-variant-numeric:tabular-nums}
+.session-view>td{padding:var(--space-3) var(--space-4) var(--space-4);white-space:normal;background:var(--surface);overflow-wrap:anywhere}
+.session-view .session-head{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:0 0 var(--space-2)}
+.session-view .session-item{color:var(--up-next);max-width:100%}
+/* GY-3314: on a phone each agent is one compact card — name, item and title, state and age — and
+   the unfolded session view is part of the same card rather than a row of its own. */
+@media(max-width:650px){
+  .sessions-table.workers tr[data-session]{display:block;height:auto;border:1px solid var(--border);border-radius:var(--radius-lg);margin:var(--space-2) 0;padding:var(--space-2) var(--space-3);background:var(--surface)}
+  .sessions-table.workers tr[data-session] th[scope=row],.sessions-table.workers tr[data-session] td{display:block;height:auto;padding:2px 0;border:0}
+  .sessions-table.workers tr[data-session] td::before{content:none}
+  .sessions-table.workers .row-open{height:auto;padding:0}
+  .sessions-table.workers tr[data-session] td[data-label=State],.sessions-table.workers tr[data-session] td[data-label=Age]{display:inline-block}
+  .sessions-table.workers tr[data-session] td[data-label=State]::after{content:' ·';color:var(--text-3)}
+  .sessions-table.workers tr.session-view{display:block;border:1px solid var(--border);border-radius:var(--radius-lg);margin:calc(-1 * var(--space-2)) 0 var(--space-2);padding:var(--space-3)}
+  .sessions-table.workers tr.session-view>td{display:block;padding:0}
+}

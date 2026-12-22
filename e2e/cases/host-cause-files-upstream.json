@@ -1,0 +1,14 @@
+{
+  "id": "host-cause-files-upstream",
+  "title": "A host cause the batch gate or its diagnostics hits on another repository's install reaches Mainworks, never that repository's backlog",
+  "description": "Run the real gate step over a fixture install of a non-Mainworks repository whose three cases need docker, with its control plane on a temporary Postgres and a stub upstream install: with upstream configured, exactly one 'Host cause: missing tool docker' item reaches the stub and none is created in the managed install, however many gate runs hit it; without upstream, nothing is filed anywhere and lead status shows one attention line naming the cause and its fix until the Lead clears it. On Mainworks's own install the item is still filed locally.",
+  "tags": ["deployment", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "File a host cause upstream, raise it as attention without an upstream, or file it on Mainworks's own install",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/host-cause-files-upstream.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "accounts",
+  "title": "Accounts, logins and sessions hold, lend and relaunch as recorded",
+  "description": "A signed-out or quick-exit builder cools its account or moves to the Lead, an expired OAuth session stays ineligible, a login home lends its token without going stale, a quota notice holds until its reset, account session caps apply, and the master role runs on agy.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the master role runs on agy and fails over on its limit notice (GY-4966), and a Lead launch on the folder-trust prompt that would load .claude/settings.local.json is never trusted, is not relaunched while the file is unchanged, and status names the file once (GY-5246)",
+      "run": "test ! -e tests/master-role-runs-on-agy.test.ts || node --import tsx tests/helpers/run-tests.ts tests/master-role-runs-on-agy.test.ts tests/lead-settings-trust-held.test.ts",
+      "timeoutSeconds": 480
+    }
+  ]
+}

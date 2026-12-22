@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { useTestStore } from './helpers/test-store.js';
+import { gitRepo } from './helpers/git-repo.js';
+import { loopConfigWithToken } from './helpers/loop-fixture.js';
+import { Store } from '../src/store.js';
+import { forgetFlow } from '../src/server/flow.js';
+import { herdrSubcommand, isHerdrCommand } from '../src/master/herdr.js';
+import { masterStatusReport } from '../src/cli/master-status.js';
+import type { Principal } from '../src/model.js';
+import { apiOk, measuredFlow } from './helpers/api.js';
+
+// GY-3699: master status reads the flow numbers from GET /api/flow with the master's coordinator
+// credential; a failed flow read names its reason and the rest of the report still answers.
+const admin: Principal = { id: 'operator', role: 'admin' };
+const adminToken = `operator-${'t'.repeat(32)}`;
+const coordinatorToken = `coordinator-${'c'.repeat(32)}`;
+let store: Store, url: string;
+
+useTestStore('master-status-shows-flow', { repository: 'owner/game', credentials: [{ ...admin, token: adminToken }, { id: 'master', role: 'coordinator', token: coordinatorToken }] }, ctx => { ({ store, url } = ctx); });
+
+const call = (token: string, path: string, body?: unknown) => apiOk(url, token, path, { body, signal: AbortSignal.timeout(30_000) });
+// The master's own read: its coordinator credential and the 30 s timeout every status read uses (src/cli/master/session.ts).
+// GY-5456: the first flow read starts the computation and does not wait for it; this one has its report.
+const masterApi = (path: string) => path === 'flow' ? measuredFlow(url, coordinatorToken) : call(coordinatorToken, path);
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+async function mergedItem() {
+  const item = await call(adminToken, 'work', { title: 'Merged change', why: 'Flow is visible.', simplest: 'One line.', type: 'feature', criteria: [{ id: 'AC-1', text: 'It works', proofs: ['e2e:fixture'] }] });
+  await call(adminToken, `work/${item.id}/ready`, { reason: 'Seeded' });
+  await store.pool.query('UPDATE work_items SET document = document || $2::jsonb WHERE id=$1', [item.id, JSON.stringify({
+    stage: 'done', stageEnteredAt: ago(30), delivery: { mergedAt: ago(30), mergeSha: 'a'.repeat(40), authorizationRevision: 1 }, nextAction: null, queue: null, lease: null, actionQueue: { actions: [] }, sessions: [],
+    pipeline: { attempts: [{ epoch: 1, owner: 'worker', claimedAt: ago(90), endedAt: ago(60), end: 'submitted' }], submittedAt: null, resubmittedAt: null, reworkRounds: 0, interventions: { blocked: 0, requirements: 0 } } })]);
+  return item;
+}
+
+async function report(read: (path: string) => Promise<any> = masterApi) {
+  const { config } = await loopConfigWithToken('master-status-shows-flow', { url, repository: 'owner/game', cliPath: '/bin/mainworks', hostId: 'test-host', masterAgentName: 'master', run: { masterHeartbeatMinutes: 240 } });
+  const { root } = await gitRepo({ label: 'master-status-shows-flow-root' });
+  return masterStatusReport(root, config, read, async (command, args) => isHerdrCommand(command) ? (herdrSubcommand(args)[1] === 'list' ? JSON.stringify({ agents: [] }) : '') : `${'b'.repeat(40)}\n`);
+}
+
+test('e2e:master-status-shows-flow — after a merge, master status shows the flow numbers with the attempt counted', async () => {
+  await mergedItem();
+  assert.equal('flow' in await masterApi('status'), false, '/api/status carries no flow');
+  const status = await report();
+  assert.ok(status.flow, `flow is shown (${status.flowError})`);
+  assert.equal(status.flowError, null);
+  const day = status.flow['24h'];
+  assert.ok(day.attempts >= 1, 'at least one attempt is counted');
+  assert.ok(day.merges >= 1);
+  for (const field of ['attemptsPerHour', 'firstPassYield', 'rework', 'stations', 'flakyRate', 'reverts'] as const) assert.ok(field in day, `24h carries ${field}`);
+});
+
+test('integration:master-status-shows-flow — the master reads /api/flow for its numbers; a failed read names its reason and the rest still answers', async () => {
+  const status = await report();
+  assert.ok(status.flow, `flow is shown (${status.flowError})`);
+  assert.deepEqual(Object.keys(status.flow).sort(), ['24h', '6h', '7d', 'costPerMerge', 'onboarding']);
+  assert.equal(typeof status.flow['24h'].attemptsPerHour, 'number');
+
+  // The flow read fails as production's did: its query ran past the statement timeout. GY-5456: a read never waits on the computation,
+  // so with nothing stored it answers that the numbers are not measured yet, and master status names that.
+  const fleet = store.fleet.bind(store);
+  store.fleet = () => Promise.reject(new Error('canceling statement due to statement timeout'));
+  forgetFlow(store);
+  try {
+    const unmeasured = await report(path => call(coordinatorToken, path));
+    assert.equal(unmeasured.flow, null);
+    assert.match(unmeasured.flowError ?? '', /^The flow numbers are not measured yet: /);
+    assert.ok(Array.isArray(unmeasured.items) && unmeasured.controlPlane, 'the rest of master status still answers');
+  } finally {
+    store.fleet = fleet;
+  }
+
+  // A read that itself fails names its reason, and the rest still answers.
+  const failed = await report((path: string) => path === 'flow' ? Promise.reject(new Error('canceling statement due to statement timeout')) : masterApi(path));
+  assert.equal(failed.flow, null);
+  assert.match(failed.flowError ?? '', /^The flow numbers could not be read: canceling statement due to statement timeout/);
+  assert.ok(Array.isArray(failed.items) && failed.controlPlane, 'the rest of master status still answers');
+});

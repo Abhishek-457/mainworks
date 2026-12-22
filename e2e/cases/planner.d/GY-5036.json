@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "planner drafts preserve a dependency chain through filing and merge (GY-5036)",
+  "run": "test ! -e tests/planner-draft-dependencies.test.ts || node --import tsx tests/helpers/run-tests.ts tests/planner-draft-dependencies.test.ts",
+  "timeoutSeconds": 180
+}

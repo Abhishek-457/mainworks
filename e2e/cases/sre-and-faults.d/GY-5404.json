@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a caretaker fault on Mainworks' own install with no upstream becomes one work item, filed with the operator-agent identity, not refused 403 (GY-5404)",
+  "run": "test ! -e tests/caretaker.test.ts || node --import tsx tests/helpers/run-tests.ts tests/caretaker.test.ts",
+  "timeoutSeconds": 600
+}

@@ -1,0 +1,22 @@
+{
+  "id": "milestone-review-files-defects-only",
+  "title": "A milestone review files only defects a person meets on a captured page, titled 'Milestone review:'",
+  "description": "The judge is told a shortfall is a defect on a captured page (unreadable, cut off, cramped, sideways scroll, wrong or contradictory data, a broken control) and that a page without a screenshot, a failing outcome metric, the milestone's own Target or outcome text, or a page without evidence is none. A review run through the loop's own step over a real control plane files each finding titled 'Milestone review: …', recognises open 'Goal review: …' findings as already filed, and writes no 'goal review' text.",
+  "tags": ["goal-review", "milestone-review"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the judge prompt names only page defects as shortfalls, and a run files 'Milestone review:' titles and recognises open 'Goal review:' findings",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/goal-review.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "over a real control plane, the loop's review files 'Milestone review:' items and notes a repeat on the open finding instead of filing it again",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/goal-review-skips-covered-finding.test.ts tests/goal-review-names-open-item.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

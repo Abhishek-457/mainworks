@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+// GY-4467: the merge-writer cycle tests build their config, test-stage items and ledger through
+// tests/helpers/merge-writer-cycle.ts; none keeps a copy.
+const files = ['loop-hand-offs-happen-in-the-same-cycle', 'clean-base-move-goes-to-trial', 'control-plane-switches', 'merge-refusal-typed-cause', 'temporary-trial-limits',
+  'merge-push-failure-stderr', 'timed-out-step-reentry', 'heat-limit-laptop', 'heat-guard-ignores-spikes', 'hot-host-budget', 'trial-lanes-share-cores',
+  'trial-overload-timeout-retrial', 'github-calls-counted-and-bounded', 'pipeline-gate-known-flaky-pinned', 'hard-math-process', 'serve-revert'];
+
+test('merge-writer cycle tests build config, test-stage items and ledgers through the shared helper', () => {
+  const copies = /\b(masterConfigSchema\.parse\(\{|foldMergeLedger|mergeRecordKinds|workFixture\(\{ id: `w|class Run\b|state: '(intent|refused|pushed|reconciled)', head)/;
+  const offenders = files.filter(name => {
+    const text = readFileSync(join(resolve(import.meta.dirname), `${name}.test.ts`), 'utf8');
+    return !text.includes("from './helpers/merge-writer-cycle.js'") || copies.test(text);
+  });
+  assert.deepEqual(offenders, []);
+});

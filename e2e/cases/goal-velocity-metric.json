@@ -1,0 +1,11 @@
+{
+  "id": "goal-velocity-metric",
+  "title": "Lead status flow and Overview's strip: live speed (merges an hour over 6 hours) beside planned progress (goal-linked, non-reactive merges a day), its change on the week and goal-chain lead time",
+  "description": "A real control plane on a temporary Postgres records five merges through the merge writer's ledger in the last day: three of items with a goal (one depending on another filed 5 hours earlier, one filed and merged at once), one fault repair with a goal and one with no goal. Lead status flow lists goalMergesPerDay 3 and goalChainLeadMinutes 180 first in each window, before merges an hour, and its 6-hour mergesPerHour is 5/6. A real browser on the built dashboard at 390, 1140, 1280 and 1440 px opens Overview on the strip: while the flow loads it says 'Reading goal merges…'; before any milestone merge the strip shows '0.3 merges/hr' over the last 6 hours (the two merges that do not count) alone and the header pill reads 'No milestone merges yet · 50% fixes', also after seven milestone merges two days earlier; then the first thing in the main area and the largest type on the page: '0.8 merges/hr' (five merges in 6 hours) beside 'Milestone merges ↑ 1.6 a day above the 7-day average of 1.4' and 'Milestone chains take 3 h', while the day's figure shows once, in the header pill: 'Milestones 3/day · 20% fixes' (GY-5426), never 'planned/day' in the strip. From 1140 px the two figures sit side by side, at 390 px planned progress stacks under live speed; at every width neither overlaps the other or leaves the strip, the strip stays on screen above the stations and above merges an hour, with no sideways scroll; fourteen more goal merges two days earlier turn the arrow level, then down. A failed flow read with no report ever read says 'Milestone merges not measured yet', never the bare error, and the page reads again by itself (GY-5456); clicking the strip opens Goals.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "lead status flow and Overview lead with live speed beside goal velocity, from real merges", "run": "npm run test:browser -- browser-tests/goal-velocity-metric.spec.ts", "timeoutSeconds": 420 }
+  ]
+}

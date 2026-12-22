@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mergeWriterStep } from '../src/daemon/cycle-merge-writer.js';
+import { emptyDaemonState } from '../src/daemon/state.js';
+import { mergeCandidateHoldCause,mergeOne,reconcileIntents,type MergeRecordEvent } from '../src/merge-writer/executor.js';
+import { awaitsMerge,mergeQueue,conflictRefusalHeld } from '../src/model/merge-queue.js';
+import { trialFailedGround } from '../src/model/rework-ground.js';
+import type { Cycle } from '../src/daemon/cycle.js';
+import type { Work } from '../src/model/work.js';
+import './helpers/temp-dirs.js';
+import { cycleConfig,iso,ledgerOf,mergePortsFixture,refusedLedger,sha,testStageItem } from './helpers/merge-writer-cycle.js';
+
+const start = Date.parse('2030-06-01T00:00:00Z');
+const config = cycleConfig({ run: { mergeWriter: { deployKeyFile: '/keys/deploy' } } });
+
+const item = (id: string, key: string, head: string, base: string, extra: Partial<Work> = {}): Work =>
+  ({ ...testStageItem(key, 1, start, { createdAt: start - 60_000, head, baseTip: base }), id, stage: 'test', ...extra });
+
+test('integration:merge-refusal-typed-cause host-fault refusal starting like a trial failure stays queued with no rework and lands, and differently-worded conflict still returns for sync', async () => {
+  const base = sha('base-tip'), hostFaultHead = sha('host-fault-head'), conflictHead = sha('conflict-head');
+  const hostFaultLedger = refusedLedger('GY-1', hostFaultHead, base, 'trial failed: docker daemon restarted mid-run', 'host-fault');
+  const conflictLedger = refusedLedger('GY-2', conflictHead, base, 'merge collided in src/app.ts', 'conflict');
+  assert.equal(hostFaultLedger.state, 'refused');
+  assert.equal(hostFaultLedger.refusal?.cause, 'host-fault');
+  assert.equal(conflictLedger.state, 'refused');
+  assert.equal(conflictLedger.refusal?.cause, 'conflict');
+
+  const hostFaultWork = item('w1', 'GY-1', hostFaultHead, base, { mergeLedger: hostFaultLedger });
+  const conflictWork = item('w2', 'GY-2', conflictHead, base, { mergeLedger: conflictLedger });
+
+  // Host-fault refusal whose sentence starts with "trial failed" is NOT a trial failure: head stays queued, no rework ground.
+  assert.equal(conflictRefusalHeld(hostFaultWork.candidate, hostFaultWork.mergeLedger), null, 'host-fault refusal is not held as a trial failure');
+  assert.equal(trialFailedGround(hostFaultWork), null, 'host-fault refusal grounds no rework');
+  assert.equal(awaitsMerge(hostFaultWork, { 'GY-1': hostFaultLedger }), true, 'host-fault head stays queued');
+
+  // Differently-worded conflict refusal IS held for rework and dropped from the queue.
+  assert.ok(conflictRefusalHeld(conflictWork.candidate, conflictWork.mergeLedger), 'conflict refusal is held for rework');
+  assert.equal(awaitsMerge(conflictWork, { 'GY-2': conflictLedger }), false, 'conflict head leaves the queue for sync');
+
+  const queue = mergeQueue([hostFaultWork, conflictWork], { 'GY-1': hostFaultLedger, 'GY-2': conflictLedger }, start);
+  assert.deepEqual(queue.due.map(entry => entry.key), ['GY-1'], 'only the host-fault head stays queued');
+
+  // Run a mergeWriterStep: GY-1 lands with no rework, GY-2 is re-checked for conflict and returned for sync.
+  const state = emptyDaemonState(config);
+  const reworked: { key: string; reason: string }[] = [];
+  const performed: any[] = [];
+  const reads = { ...mergePortsFixture({ now: () => start, fetch: async () => base, merge: async head => head === conflictHead ? { conflict: ['src/app.ts'] } : { mergeSha: sha('merge-1'), files: ['src/app.ts'] } }) };
+
+  await mergeWriterStep({
+    state,
+    effects: {
+      mergeWriter: reads,
+      persist: async () => {},
+      rework: async (target: Work, reason: string) => { reworked.push({ key: target.key, reason }); },
+    },
+    now: () => start,
+    snapshot: { work: [hostFaultWork, conflictWork] },
+    performed,
+  } as unknown as Cycle);
+
+  assert.deepEqual(reworked.map(entry => entry.key), ['GY-2'], 'only the conflict head is returned for rework; host-fault gets no rework');
+  assert.match(reworked[0]!.reason, /The base moved: run sync GY-2/, 'differently-worded conflict still returns for sync');
+  assert.equal(state.mergeWriter.reworks.length, 0, 'no pending rework remains');
+  assert.ok(Object.values(state.actions).some(action => /^Merged GY-1 head/.test(action.detail)), 'the host-fault head lands');
+});
+
+test('integration:merge-refusal-typed-cause merge writer sets typed cause on every refusal and cycle-merge-writer uses no refusal text prefixes', async () => {
+  const base = sha('base-tip'), head = sha('head-1'), mergeSha = sha('merge-1');
+  const work = item('w1', 'GY-1', head, base);
+
+  // 1. Conflict refusal carries cause: 'conflict'
+  const conflictEvents: MergeRecordEvent[] = [];
+  const conflictOutcome = await mergeOne(mergePortsFixture({
+    now: () => start, fetch: async () => base, merge: async () => ({ conflict: ['src/a.ts'] }),
+    trial: async () => { throw new Error('unused'); }, record: async (_item, event) => { conflictEvents.push(event); },
+  }), work);
+  assert.equal(conflictOutcome.outcome, 'refused');
+  assert.equal((conflictOutcome as { cause?: string }).cause, 'conflict');
+  assert.equal((conflictEvents.at(-1) as { cause?: string }).cause, 'conflict');
+
+  // 4. Ahead-of-review hold carries cause: 'ahead-of-review'
+  const unreviewed = item('w1', 'GY-1', head, base, { gates: ['ready', 'build'].map(name => ({ name, passed: true, reasons: [] })) });
+  const aheadEvents: MergeRecordEvent[] = [];
+  const aheadOutcome = await mergeOne(mergePortsFixture({
+    now: () => start, fetch: async () => base, merge: async () => ({ mergeSha, files: ['src/a.ts'] }),
+    trial: async () => ({ build: 'pass', tests: { passed: 1, failed: [], files: 1 }, durationMs: 1, logTail: '', files: ['tests/a.test.ts'], proofs: { 'unit:item-works': { executed: 1, failed: 0 } } }),
+    hold: async selected => mergeCandidateHoldCause(unreviewed, selected),
+    record: async (_item, event) => { aheadEvents.push(event); },
+  }), unreviewed);
+  assert.equal(aheadOutcome.outcome, 'requeued');
+  assert.equal(aheadOutcome.cause, 'ahead-of-review');
+  assert.equal((aheadEvents.at(-1) as { cause?: string }).cause, 'ahead-of-review');
+
+  // 5. Unmoved-tip push rejection carries cause: 'stale'
+  const unmovedEvents: MergeRecordEvent[] = [];
+  const unmovedOutcome = await mergeOne(mergePortsFixture({
+    now: () => start, fetch: async () => base, merge: async () => ({ mergeSha, files: ['src/a.ts'] }),
+    trial: async () => ({ build: 'pass', tests: { passed: 1, failed: [], files: 1 }, durationMs: 1, logTail: '', files: ['tests/a.test.ts'], proofs: { 'unit:item-works': { executed: 1, failed: 0 } } }),
+    push: async () => 'rejected', record: async (_item, event) => { unmovedEvents.push(event); },
+  }), work);
+  assert.equal(unmovedOutcome.outcome, 'requeued');
+  assert.equal((unmovedOutcome as { cause?: string }).cause, 'stale');
+  assert.equal((unmovedEvents.at(-1) as { cause?: string }).cause, 'stale');
+
+  // 5. Reconcile unpushed intent carries cause: 'stale'
+  const staleEvents: MergeRecordEvent[] = [];
+  const openLedger = ledgerOf('GY-1', [{ kind: 'intent', head, baseTip: base, mergeSha, risk: 'normal', at: iso(start) }]);
+  await reconcileIntents(mergePortsFixture({
+    now: () => start, fetch: async () => base, merge: async () => ({ mergeSha, files: [] }),
+    trial: async () => { throw new Error('unused'); }, record: async (_item, event) => { staleEvents.push(event); },
+  }), [work], { 'GY-1': openLedger });
+  assert.equal((staleEvents.at(-1) as { cause?: string }).cause, 'stale');
+
+  // 6. cycle-merge-writer.ts has no prefix constants and no startsWith/includes on refusal text
+  const source = readFileSync('src/daemon/cycle-merge-writer.ts', 'utf8');
+  for (const name of ['conflictRefusalPrefix', 'trialFailurePrefix', 'baseFailurePrefix', 'trialAheadOfReviewPrefix']) {
+    assert.ok(!source.includes(name), `src/daemon/cycle-merge-writer.ts must not reference ${name}`);
+  }
+  assert.doesNotMatch(source, /\.(?:reason)\.(?:startsWith|includes)\(/, 'src/daemon/cycle-merge-writer.ts must not match refusal text with startsWith/includes');
+  assert.doesNotMatch(source, /\breason\.(?:startsWith|includes)\(/, 'src/daemon/cycle-merge-writer.ts must not match refusal text with startsWith/includes');
+});

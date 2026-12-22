@@ -1,0 +1,15 @@
+{
+  "id": "batch-gate-touch-blame",
+  "title": "The release check reverts the last landing that touched a failing case's test files before bisecting",
+  "description": "Runs the real batch gate over its production ports and a scratch Git remote whose case runs real test files. A case failing the same way twice while an innocent landing and the landing that changed a file its test imports are both in the batch reverts that landing first, with no bisect, and the innocent landing stays on main (GY-5646 AC-1). A suspect whose own revert still fails the case hands over to the bisection, which ends as it does without the first guess (AC-2).",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the touched-file suspect is reverted first without a bisect; a wrong suspect falls back to the bisection",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:batch-gate-touch-blame tests/batch-gate-touch-blame.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "dispatch-builder-check-backpressure",
+  "title": "Fresh Builders wait while checks fill the test queue",
+  "description": "Run dispatch against a temporary control plane with queued and running checks, overlapping merge heads, repairs and rework. Free capacity and check the next cycle.",
+  "tags": ["dispatch"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Dispatch gives finishing work room before starting fresh Builders",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/release-follows-the-test-queue.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

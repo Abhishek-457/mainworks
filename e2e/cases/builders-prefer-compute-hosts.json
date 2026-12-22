@@ -1,0 +1,16 @@
+{
+  "id": "builders-prefer-compute-hosts",
+  "title": "Builders run on the compute hosts first; the lead host takes builders and reviews only when every compute host is full or away, and at most run.leadSessions",
+  "description": "Ten builder launches with two ready compute hosts, one at twice its cores and one with no shard room, all start on the compute hosts. With none free the lead host takes builders and reviews up to run.leadSessions (default 2); the next launch waits unclaimed as a load wait and starts once one ends. A session whose host preparation fails runs on the lead host only under the cap. The lead host's load hold stops only launches there. E2e lanes go to ready compute hosts whatever the lead's load. lead status counts the lead host against its cap and each compute host's builders and room.",
+  "tags": ["dispatch"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "builders, reviews and test lanes prefer compute hosts and the lead host keeps its cap",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/builders-prefer-compute-hosts.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

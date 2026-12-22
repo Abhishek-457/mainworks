@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "idle host slots admit waiting trials before remote startup completes and the stall alarm names holders (GY-4983, GY-5023)",
+  "run": "test ! -e tests/idle-host-slots-reclaimed.test.ts || node --import tsx tests/helpers/run-tests.ts tests/idle-host-slots-reclaimed.test.ts tests/e2e-create-work-item-admission-pinned.test.ts",
+  "timeoutSeconds": 300
+}

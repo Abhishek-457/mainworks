@@ -1,0 +1,18 @@
+{
+  "id": "smoke-steps-run-in-parallel",
+  "title": "Smoke's command steps run side by side; steps that share state keep their order",
+  "description": "Runs a fixture case serially and on two lanes: every step runs once with its own command and timeout, independent command steps overlap on this machine and the build machine's lane, saved-variable, http and serial steps keep their order, and a failure names the same step, number and output in both runs.",
+  "tags": [
+    "api"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "smoke steps run in parallel with every step and assertion kept",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/smoke-steps-run-in-parallel.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

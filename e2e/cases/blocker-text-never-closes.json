@@ -1,0 +1,14 @@
+{
+  "id": "blocker-text-never-closes",
+  "title": "The loop never closes an item from its Builder's blocker text",
+  "description": "GY-5832: two ready items are blocked by their Builders, one 'Once tests/x.test.ts is fixed on main, sync and complete' naming another open item, one 'Already fixed on main by GY-N' naming a delivered item. After two cycles of the real loop against a real control plane both are still open with their blockers, the loop log has no 'closed as superseded' line, and lead status lists both blockers under attention.",
+  "tags": ["api", "loop", "attention"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "two loop cycles leave both blocked items open, and lead status lists both blockers",
+    "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:blocker-text-never-closes tests/blocker-text-never-closes.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

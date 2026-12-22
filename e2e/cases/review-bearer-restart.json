@@ -1,0 +1,15 @@
+{
+  "id": "review-bearer-restart",
+  "title": "Review bearers survive a server restart",
+  "description": "Starts real HTTP servers in separate OS processes over one temporary real Postgres database. Original unused launch tokens post exactly one bound ordinary and delivered-item verdict after restart. Spent, expired, replaced, revoked and mismatched tokens fail; independence, head and requirements binding remain enforced, and unusable sessions release without approval.",
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Restart server and submit original launch tokens",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/review-bearer-restart.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{ "kind": "command", "name": "trial shard timeout and abort close inherited output pipes (GY-4724)", "run": "node --import tsx tests/helpers/run-tests.ts tests/trial-shard-grandchild-cannot-hang.test.ts", "timeoutSeconds": 60 }

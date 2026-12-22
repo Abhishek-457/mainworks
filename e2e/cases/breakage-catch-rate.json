@@ -1,0 +1,13 @@
+{
+  "id": "breakage-catch-rate",
+  "title": "Every main breakage is recorded with its culprit and failing case, and lead status shows how many the culprit's own Builder check would have caught",
+  "description": "Run the real loop against a real temporary Postgres control plane and a scratch bare Git remote: the release check reverts a landing whose change a core case's test imports (caught) and one that breaks smoke through no test (missed); the first culprit re-lands fixed and its record stays through two later breakages of the same case; a hotfix naming the real culprit, already on main when the release check reverts the wiring, replaces that mistaken record at the first verification after it, while a 'Main red' item naming one after main verified is recorded beside it until the wiring's own change lands again unchanged and main verifies, which forgets its record, and a hotfix naming a recorded culprit adds none; lead status shows the 30-day catch rate and the misses. A scratch repository shows a culprit is proven innocent only by its own unchanged change landing again in a run that passes its case. Then judge the 12-10 breakages (GY-5608 with e2e:pipeline-gate-known-red, GY-5025's rename with sre-report-fault) over this repository's own history.",
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Record and judge main breakages through the real loop and this repository's history",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/breakage-catch-rate.test.ts tests/breakage-catch-rate-history.test.ts",
+    "timeoutSeconds": 660
+  }]
+}

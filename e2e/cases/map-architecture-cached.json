@@ -1,0 +1,25 @@
+{
+  "id": "map-architecture-cached",
+  "title": "The Map's architecture read is cached per revision and served with an ETag, so an open Map downloads it once",
+  "description": "Over a real control plane serving this repository's own tree plus a workspace with one inferred table queue: a second GET /api/architecture with nothing new answers in under 100 ms with the same body and ETag, If-None-Match gets 304, and GET /api/architecture/overlays answers from the same cache in under 100 ms, also over the realistic seed (5,000 closed items) with a Builder at work, while a moved overlay or a newly claimed item shows on the next read; a ruling, a brief and a new served graph revision, each written through the real routes, change the body and ETag on the next read. Then a real browser keeps the Map open for 60 s with no new revision: it downloads the architecture document once and every later read is a 304; a revision served afterwards shows on the next poll.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "repeat reads answer from the cache with the same ETag and 304; a ruling, brief and new revision change it",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/map-architecture-cached.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "the Map open 60 s in a real browser downloads the architecture once",
+      "run": "npm run test:browser -- browser-tests/map-architecture-cached.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

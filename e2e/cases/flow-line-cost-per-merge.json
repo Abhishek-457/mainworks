@@ -1,0 +1,16 @@
+{
+  "id": "flow-line-cost-per-merge",
+  "title": "The planner's flow line and lead status show cost per merged item today and over 7 days",
+  "description": "Starts a real temporary Postgres control plane, delivers one item through the merge writer and reads lead status before any cost is recorded (it says 'cost per merge not measured'); then applies a price sheet, reports a Builder's and a reviewer's session usage on the delivered item and one on an unshipped item through POST /api/usage, runs a planner cycle on the empty board, and asserts the 6-hour flow line ends with 'cost per merge $6.00 today, $6.00 7 d' and lead status's flow carries the same text, both read from the Costs summary's per-shipped figure.",
+  "tags": ["master", "api"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "planner flow line and lead status show cost per merge from the Costs summary",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/flow-line-cost-per-merge-e2e.test.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

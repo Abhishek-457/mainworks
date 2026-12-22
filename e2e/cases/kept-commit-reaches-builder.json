@@ -1,0 +1,14 @@
+{
+  "id": "kept-commit-reaches-builder",
+  "title": "A resumed Builder on a build machine receives the commit its brief names as the previous attempt's kept work",
+  "description": "In a real temporary Git repository an attempt's uncommitted work is kept as a commit by the loop's own preservation step, then the attempt branch is reset to its registered rework head, so the kept commit is on no branch tip. The real dispatcher hands that commit, beside the item's explicit source ref, through its host session --source words; the real mainworks host session on a stub compute host (the real mainworks-host-shim) bundles both, and the session's checkout starts on the rework head, reads the kept commit with git show and cherry-picks it, which comes back to the coordinator's worktree. A discarded record hands no kept source, and a kept commit the coordinator lacks refuses before the claim.",
+  "tags": ["hosts", "sessions", "dispatch"],
+  "target": "any",
+  "required": true,
+  "steps": [{
+    "kind": "command",
+    "name": "Dispatch a resumed item to a build machine and check its session holds the kept commit",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/kept-commit-reaches-builder.test.ts",
+    "timeoutSeconds": 600
+  }]
+}

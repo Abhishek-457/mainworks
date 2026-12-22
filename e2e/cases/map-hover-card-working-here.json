@@ -1,0 +1,19 @@
+{
+  "id": "map-hover-card-working-here",
+  "title": "Hovering a building while a Builder holds a lease whose worktree touches it names the Builder and item",
+  "description": "With a real control plane, Postgres, a real git repository and a live attempt worktree touching src/merge-writer under a Builder's lease: one loop cycle posts both the architecture graph and the live worktree overlays. In a real browser on Map (without opening the panel), hovering src/merge-writer shows the Builder's display name and the item key/title, while hovering an untouched component shows no active worker; releasing the lease clears the worker from the hover card on the next poll.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "hovering a component touched by a Builder's live worktree names the Builder and item, and clears when the lease ends",
+      "run": "npm run test:browser -- browser-tests/map-hover-card-working-here.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

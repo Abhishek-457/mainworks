@@ -1,0 +1,50 @@
+/* GY-5393: the Feature Map — pillar columns of one-line cards, a Directory of rows, a right-hand inspector that sits under every dialog (the New work item form above it). */
+.feature-map{min-width:0}
+.feature-map .page-heading{margin:0 0 var(--space-4)}
+.fm-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);margin-bottom:var(--space-4)}
+.fm-toolbar input{width:220px;max-width:100%;padding:8px 11px}
+.fm-toggle,.fm-chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.feature-map .chip{padding:5px 12px;font-size:var(--type-small)}
+.feature-map .chip[aria-pressed="true"]{color:var(--text);border-color:var(--text-2);background:var(--border)}
+.fm-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:var(--space-4);overflow-x:auto;padding-bottom:var(--space-3)}
+.fm-pillar{min-width:0}
+.fm-pillar h2{margin:0 0 var(--space-3);font-size:var(--type-body);color:var(--text-2)}
+.fm-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.fm-list>li{min-width:0}
+.fm-card{display:flex;align-items:center;min-width:0;background:var(--raised);border:1px solid var(--border);border-radius:var(--radius)}
+.fm-card:hover,.fm-card.picked{border-color:var(--text-2)}
+.fm-card button{background:none;border:0;color:var(--text);font-weight:450;padding:8px 10px}
+.fm-card-open{flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-2);text-align:left}
+.fm-card-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-card-pillar,.fm-card-status{flex-shrink:0;color:var(--text-2);font-size:var(--type-small);white-space:nowrap}
+.fm-card-pillar{width:150px}.fm-card-status{width:70px}
+.fm-card-more{flex-shrink:0;color:var(--text-2)!important;font-size:var(--type-small)}
+.fm-dot{flex-shrink:0;width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--backlog)}
+.fm-dot.live{background:var(--shipped)}.fm-dot.building{background:var(--moving)}
+.fm-capabilities{list-style:none;margin:4px 0 4px 18px;padding:0 0 0 10px;border-left:1px solid var(--border);display:grid;gap:2px;font-size:var(--type-small);color:var(--text-2)}
+.fm-capabilities li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-inspector{position:fixed;top:0;right:0;bottom:0;z-index:9;width:min(380px,100vw);overflow-y:auto;background:var(--raised);border-left:1px solid var(--border);padding:44px var(--space-5) var(--space-5);box-shadow:-8px 0 24px color-mix(in srgb,var(--bg) 60%,transparent)}
+.fm-inspector h2{margin:0 0 var(--space-2);font-size:20px;overflow-wrap:anywhere}
+.fm-inspector h3{margin:var(--space-5) 0 var(--space-2);color:var(--text-2)}
+.fm-inspector p{overflow-wrap:anywhere}
+.fm-meta{display:flex;align-items:center;gap:var(--space-2);font-size:var(--type-small);margin:0}
+.fm-rows{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.fm-rows li{display:grid;gap:2px;overflow-wrap:anywhere}
+.fm-rows .text-button{text-align:left;font-size:var(--type-small);color:var(--text)}
+@media (max-width:650px){.fm-inspector{padding-bottom:96px}.fm-board{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);overflow-x:visible}.fm-card-pillar{display:none}.fm-toolbar input{width:100%}}
+.fm-more{margin-top:var(--space-2);font-size:var(--type-small)}
+/* GY-5394: the Graph — a framed left-to-right tree that pans and zooms inside its box, never widening the page. */
+.fm-graph{position:relative;height:max(320px,calc(100vh - 320px));overflow:clip;border:1px solid var(--border);border-radius:var(--radius);touch-action:none;cursor:grab;user-select:none}
+.fm-graph-canvas{position:absolute;left:0;top:0;transform-origin:0 0}
+.fm-graph svg{position:absolute;left:0;top:0;overflow:visible}
+.fm-graph path{fill:none;stroke:var(--text-2);stroke-opacity:.5;stroke-width:1.5}
+.fm-node{position:absolute;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 4px 0 10px;background:var(--raised);border:1px solid var(--border);border-radius:var(--radius);font-size:var(--type-small);cursor:default}
+.fm-node.product,.fm-node.pillar{font-weight:600}.fm-node.capability{color:var(--text-2);background:none}
+.fm-node.picked,.fm-node:hover{border-color:var(--text-2)}
+.fm-node button{background:none;border:0;color:var(--text);padding:0}
+.fm-node-open{flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-2);text-align:left;font-weight:450}
+.fm-node-more{color:var(--text-2)!important;font-weight:400}
+.fm-node-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm-node .count{flex-shrink:0;color:var(--text-2);font-weight:400}
+.fm-node-fold{flex-shrink:0;width:24px;height:24px;border-radius:50%!important;color:var(--text-2)!important;font-size:16px;line-height:1}
+.fm-graph-controls{position:absolute;right:var(--space-3);bottom:var(--space-3);display:flex;gap:var(--space-2)}
+.fm-graph-controls button{min-width:34px;padding:5px 10px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:var(--radius)}

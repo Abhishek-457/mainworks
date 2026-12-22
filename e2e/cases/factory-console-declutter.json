@@ -1,0 +1,18 @@
+{
+  "id": "factory-console-declutter",
+  "title": "Home, Work and Lead views render as an engineer-first factory console",
+  "description": "A real browser on the built dashboard over a production-sized control-plane workload at 1440x900 and 390x844. Home displays a compact inline Needs You strip when owner asks exist (absent when none), 4 scannable KPI tiles (Throughput, First-Pass Yield, Release check, Fleet/Compute), and Active/Bottlenecks lists above the fold grouping blocked items by shared root cause while preserving the full original cause (including runner-2) and showing active titles only once, without full-width lime CTA bars or LOC vanity prose. Work omits the empty PR column in control-plane mode and keeps it for pull-request items even where the visible rows have opened none yet, renders Bets as compact tags/filters rather than 1-item wrapper cards, and shows at least 6 work rows above the fold at 1440x900. Lead displays the conversation unclipped with full usable vertical height beside a collapsible status rail holding Not moving and Held items. At 1280x800 over 40 held and 500 shipped items, Home shows no First time here card (Help brings it back until Got it, which stays dismissed), no code or test line counts and no This week reverts line; its status sentence is one line of at most 12 words, and Needs you and Since you last looked fit without scrolling.",
+  "tags": [
+    "dashboard"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Home, Work and Lead declutter holds at 1440x900 and 390x844",
+      "run": "npm run test:browser -- browser-tests/factory-console-declutter.spec.ts",
+      "timeoutSeconds": 420
+    }
+  ]
+}

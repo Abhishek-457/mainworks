@@ -1,0 +1,34 @@
+{
+  "id": "capacity-limit-redispatch",
+  "title": "Mid-attempt provider limit exhaustion redispatches without losing work",
+  "description": "Asserts the shipped capacity-limit-redispatch scenario revision is listed and runs the mid-attempt redispatch proofs (hold, a repeat Z.AI 1302 held 5 hours, failover on silent exhaustion, truthful role bounds) without creating backlog items.",
+  "tags": ["capacity"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "http",
+      "name": "shipped scenario revision is listed",
+      "method": "GET",
+      "path": "/api/scenarios",
+      "status": 200,
+      "expect": [
+        {
+          "path": "",
+          "includes": {
+            "id": "capacity-limit-redispatch",
+            "revision": 1,
+            "runner": "mainworks-e2e",
+            "testPath": "e2e/cases/capacity-limit-redispatch.json"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "command",
+      "name": "mid-attempt capacity redispatch proofs",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/capacity-hold-respects-machine-bounds.test.ts tests/capacity-silent-exhaustion.test.ts tests/outside-sigterm-relaunch-once.test.ts tests/zai-repeat-limit-long-hold.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

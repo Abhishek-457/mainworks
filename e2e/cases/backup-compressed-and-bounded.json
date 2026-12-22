@@ -1,0 +1,14 @@
+{
+  "id": "backup-compressed-and-bounded",
+  "title": "Upgrade backups are compressed, at most two are kept, and a backup the disk cannot hold is refused",
+  "description": "On a real Postgres holding the realistic seed, mainworks upgrade's backup step writes before-*.json.gz at most a quarter the size of the plain JSON of the same ledger, which verifies and restores to an identical ledger, as an older plain .json backup still does; a second and third backup leave only the newest two before-* backups of either extension; and with a disk whose free space after the estimated backup would be under 10%, the upgrade stops at the backup before writing anything, naming the free space, the estimate and the backups folder, with the running release untouched.",
+  "tags": ["deployment", "regression"],
+  "target": "any",
+  "required": false,
+  "steps": [{
+    "kind": "command",
+    "name": "Back up a seeded ledger three times through the upgrade, then on a nearly full disk",
+    "run": "node --import tsx tests/helpers/run-tests.ts tests/backup-compressed-and-bounded.test.ts",
+    "timeoutSeconds": 300
+  }]
+}

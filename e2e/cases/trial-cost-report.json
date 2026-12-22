@@ -1,0 +1,22 @@
+{
+  "id": "trial-cost-report",
+  "title": "Each trial's result.json lists each case with why it was selected, whether it ran and its seconds, and lead status sums trial compute per merged item",
+  "description": "Launches real detached trial runs on a repository with no checks. Each result.json lists every case the run selected with the reason it was selected for, whether the run ran it or reused an earlier result, and its seconds, beside the cores it was bound to and the wall time it spent: a case the head does not hold is listed under the catalog sweep's reason and the rerun's, a trial that selected no case lists none, and a run that reaches no verdict still records its cores and time. A case that runs — served and judged on this machine as the daily served run judges its cases — carries its own seconds. Lead status then shows the last 24 h of that compute: core-hours per merged item, cases per trial at the median and p90, and the five costliest cases with how many trials selected each and why, in one line; a day later none of it is in the window.",
+  "tags": ["trials", "cost", "lead-status"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "every trial's result.json lists its cases, and lead status sums the last 24 h of trial compute",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:trial-cost-report tests/trial-cost-report-e2e.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "trialCostSummary caps costliest at five, separates median and p90, and batchGatePorts passes distinct selection reasons",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=unit:trial-cost tests/trial-cost.test.ts",
+      "timeoutSeconds": 300
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+/* GY-3603: First-run four-step onboarding page matching the Start prototype. */
+.first-run{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start}
+.first-run-steps{flex:1 1 240px;max-width:280px;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.first-run-step{padding:12px 14px;border-radius:10px;color:var(--text-2);overflow-wrap:anywhere}
+.first-run-step.step-current{background:var(--surface);color:var(--text);font-weight:600}
+.first-run-tick{color:var(--shipped)}
+.first-run-step-detail{font-size:var(--type-small);color:var(--text-3);margin-top:2px;font-weight:400;overflow-wrap:anywhere}
+.first-run-body{flex:3 1 480px;min-width:0;display:flex;flex-direction:column;gap:var(--space-4)}
+.first-run-lead{margin:0;font-size:var(--type-sentence);color:var(--text-2);overflow-wrap:anywhere}
+.first-run-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.first-run-cta{min-height:48px;padding:0 22px;border-radius:12px;font-weight:600}
+.first-run-secondary{min-height:48px;padding:0 18px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-weight:500}
+.first-run-terminal{padding:12px 14px;border-radius:10px;background:var(--surface);font-size:var(--type-small);color:var(--text-2);overflow-wrap:anywhere}
+.first-run-builder-card .facts{margin:0 0 var(--space-3)}
+.first-run-issues{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.first-run-issues li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:10px;background:var(--surface);overflow-wrap:anywhere}
+.first-run-issues li>span{min-width:0}.first-run-issues button{flex:none;min-height:40px}
+.first-run-typed{display:flex;flex-direction:column;gap:10px;align-items:flex-start}.first-run-typed label{width:100%}.first-run-typed textarea{width:100%;box-sizing:border-box}
+@media(max-width:650px){.first-run{gap:var(--space-4)}.first-run-steps{max-width:none;flex-basis:100%}.first-run-body{flex-basis:100%}}

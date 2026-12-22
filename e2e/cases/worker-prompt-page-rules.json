@@ -1,0 +1,11 @@
+{
+  "id": "worker-prompt-page-rules",
+  "title": "A Builder on a web/ change reads the product review's page rules in its request",
+  "description": "Against a real control plane and isolated Postgres, the loop dispatches a Builder on an item planning a web/ file and one on a src/-only item. The first request of the web/ Builder carries the page rules verbatim from the constant the product reviewer's request quotes, and the command that captures its own page at 1280 and 390 px before complete (GY-5598); the src/ Builder's carries neither.",
+  "tags": ["dispatch", "review"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "the dispatched web/ Builder reads the page rules and its self-capture line and the src/ Builder neither", "run": "node --import tsx tests/helpers/run-tests.ts tests/worker-prompt-page-rules.test.ts", "timeoutSeconds": 240 }
+  ]
+}

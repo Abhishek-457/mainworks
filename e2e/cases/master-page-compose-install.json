@@ -1,0 +1,19 @@
+{
+  "id": "master-page-compose-install",
+  "title": "The Lead page streams the master's pane on a compose install through the host supervisor",
+  "description": "A real browser against a control plane with no herdr (as in a compose container), with the host loop's bridge connected to a stub herdr: the operator opens the Lead page, sees the pane's screen, and a typed line reaches the pane.",
+  "tags": [
+    "dashboard",
+    "master"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Drive the Lead page in a browser against the real server",
+      "run": "npm run test:browser -- browser-tests/master-page-compose-install.spec.ts",
+      "timeoutSeconds": 240
+    }
+  ]
+}

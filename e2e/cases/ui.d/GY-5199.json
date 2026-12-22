@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "at 390 px a goal item row shows a long title in two lines above its stage label and Open in Work, none overlapping (GY-5199)",
+  "run": "test ! -e browser-tests/goal-item-row-390.spec.ts || npm run test:browser -- browser-tests/goal-item-row-390.spec.ts",
+  "timeoutSeconds": 300
+}

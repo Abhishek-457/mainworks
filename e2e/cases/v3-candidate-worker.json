@@ -1,0 +1,16 @@
+{
+  "id": "v3-candidate-worker",
+  "title": "Install, update and roll back the trusted V3 candidate worker",
+  "description": "Install verified worker bundles into a temporary root, refuse tampered bundles and archives, restore the previous worker after a failed activation, detect stale and mismatched workers and roll back, with a fake node and no live paths.",
+  "target": "any",
+  "required": false,
+  "tags": ["deployment", "regression"],
+  "steps": [
+    {
+      "kind": "command",
+      "name": "Exercise the candidate worker installer and the engine-only upgrade in temporary directories",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/v3-candidate-worker.test.ts",
+      "timeoutSeconds": 180
+    }
+  ]
+}

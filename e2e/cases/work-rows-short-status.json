@@ -1,0 +1,11 @@
+{
+  "id": "work-rows-short-status",
+  "title": "Work rows show a fixed short status and age on one line, with longer wait explanations only on each task page",
+  "description": "A real browser on the built dashboard with 25 not moving items (including blocked, attempt-cap Needs Lead, and merge-trial Queued for test items), 5 held items, and 4,000 delivered items. At 1280x800 every Work row shows State from the fixed short list (at most three words), Now as the status age only, no sentences or semicolons or 'the master picks the next step', and no row wraps to a second line. The longer wait explanation appears nowhere on Work, Home or Lead lists, and appears once on the item's own task page. Full-page screenshots of Work at 1280x800 and 390x844 are captured for product review.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "Work rows show short status and age on one line at 1280x800 and 390x844, with explanations only on task pages", "run": "npm run test:browser -- browser-tests/work-rows-short-status.spec.ts", "timeoutSeconds": 300 }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "planner",
+  "title": "The planner drafts work from bets, source growth and diagnostics at its own pace",
+  "description": "The planner prompt drafts a mix, drafts again on an empty board, reads origin/main source growth, files nothing when idle, stays byte-identical after the planner shrank, keeps a dependency chain and holds its draft buffer.",
+  "tags": [
+    "api",
+    "work"
+  ],
+  "target": "uat",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "planner prompt drafts a mix from bets, open questions, source growth and diagnostics (GY-4288)",
+      "run": "test ! -e tests/planner-drafts-a-mix.test.ts || node --import tsx --test tests/planner-drafts-a-mix.test.ts",
+      "timeoutSeconds": 60
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "remote-full-slot-is-capacity",
+  "title": "A compute host that refuses a session because its slots are full is capacity, never a host fault",
+  "description": "The real mainworks-host-shim, and a machine standing in over ssh that speaks its line, refuse run-session because no session slot is free. With the Lead machine full, the attempt ends as a wait for room that names the host and invents no count, through the real launcher, watch, host session, Lead loop and lead status, and the next pass launches there once a slot is free. With room on the Lead machine the attempt starts there, and that run's own failure, on both launch paths, pauses nothing on the machine and holds no account off it. A container that fails to start, a failed image transfer and a refused connection are still faults of the machine A host whose own slot record says it is full is reported in the builder wait with its sessions N of M, in the Lead loop, lead status and the Overview.",
+  "tags": [
+    "hosts",
+    "sessions"
+  ],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "the real launcher, watch, host session, Lead loop and lead status read a full machine's no-slot refusal as capacity",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/shard-faults-and-no-room-sessions.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "the real helper's no-slot refusal is never a launch fault of its host",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/full-build-machine-starts-locally-without-cooldown.test.ts",
+      "timeoutSeconds": 300
+    },
+    {
+      "kind": "command",
+      "name": "a host the Lead's own slot count says is full is reported in the builder wait with its sessions N of M, in the loop, lead status and the Overview",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/launch-wait-names-each-host.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

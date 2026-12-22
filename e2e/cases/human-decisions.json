@@ -1,0 +1,11 @@
+{
+  "id": "human-decisions",
+  "title": "Human decisions pass ten consecutive runs after dashboard sign-in",
+  "description": "Run every human-decisions assertion ten times, covering sign-in, approval, refused answers and photo failures at the existing timeouts.",
+  "tags": ["dashboard"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "human decisions, ten consecutive runs", "run": "npm run test:browser -- browser-tests/human-decisions.spec.ts --repeat-each 10 --workers 1", "timeoutSeconds": 900 }
+  ]
+}

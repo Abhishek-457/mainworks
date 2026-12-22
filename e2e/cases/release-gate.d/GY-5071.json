@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "a base-break gate check never blocks other Builders (GY-5071)",
+  "run": "test ! -e tests/base-break-never-blocks.test.ts || node --import tsx tests/helpers/run-tests.ts tests/base-break-never-blocks.test.ts",
+  "timeoutSeconds": 180
+}

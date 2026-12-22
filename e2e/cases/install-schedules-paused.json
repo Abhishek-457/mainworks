@@ -1,0 +1,16 @@
+{
+  "id": "install-schedules-paused",
+  "title": "With schedules=paused, an install's due full run and planner run do not start; on or past until, they start on the next cycle",
+  "description": "Over a real temporary Postgres control plane, two installs on one host run the real loop with a fake clock. The frozen install's Lead sets schedules=paused through lead config: its due daily full run and due planner run do not start, lead status shows the paused line with who and when, and a merged item is still batch-gated. schedules=on starts the due full run and planner on the next cycle; schedules=paused until=TIME holds them until the clock passes TIME, then they start. The other install's full run and planner run as before.",
+  "tags": ["master", "lead"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "schedules=paused holds the install's full run and planner; on or past until starts them; the other install is unaffected (GY-5165)",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/install-schedules-paused.test.ts",
+      "timeoutSeconds": 420
+    }
+  ]
+}

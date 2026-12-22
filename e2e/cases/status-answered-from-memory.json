@@ -1,0 +1,11 @@
+{
+  "id": "status-answered-from-memory",
+  "title": "Status is answered from memory, refreshed in the background, and the feature probe reads a count",
+  "description": "Five tabs poll /api/status, /api/board and /api/work-snapshot every 5 s: each status answer takes under 100 ms, is at most 10 s old and says its age, status is computed once per refresh and the fleet read once per tick, and a registered runtime shows in status within 10 s. The dashboard's feature probe reads the test-case count, under 1 KB, never the full /api/scenarios list.",
+  "tags": ["api", "performance"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    { "kind": "command", "name": "status answers from memory, once per refresh, and the probe reads a count", "run": "node --import tsx tests/helpers/run-tests.ts tests/status-answered-from-memory.test.ts", "timeoutSeconds": 240 }
+  ]
+}

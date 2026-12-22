@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mainworks · Overview</title>
+<link rel="stylesheet" href="/dashboard.css">
+<script src="/theme.js"></script>
+<script defer src="/agents.js"></script>
+<style>
+#catalog button:not(mw-help button,.pager button){font:inherit;color:var(--ink);background:#12242e;border:1px solid var(--line);border-radius:7px;padding:8px;max-width:100%;min-width:0}
+#current-cases{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}
+#catalog [hidden]{display:none}
+#current-cases th h3{margin:18px 0 8px;font-size:1rem}
+#current-cases summary{font-family:inherit;font-weight:500;line-height:1.5}
+#current-cases th,#current-cases td{padding:0;overflow-wrap:anywhere}
+#current-cases details[open]{max-height:45vh;overflow:auto}
+#catalog input{flex:1 1 200px}
+#catalog details{padding:10px 0;border-top:1px solid var(--line)}
+#catalog summary{cursor:pointer}
+#catalog .results{max-height:62vh;overflow:auto;margin-top:10px}
+.explain[hidden],#catalog[hidden],#report[hidden]{display:none}
+#quality-views{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+#quality-views a{padding:8px 12px;border:1px solid var(--line);color:var(--muted);border-radius:7px;font-weight:550}
+#quality-views a[aria-current]{color:#10232a;background:var(--a)}
+#archive table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;overflow-wrap:anywhere}
+#archive th,#archive td{padding:10px 5px;border-bottom:1px solid var(--line);text-align:left}
+#archive thead th{font:12px var(--mono);text-transform:uppercase;color:var(--muted);background:#12242e;position:sticky;top:0}
+#archive th:first-child{width:45%}
+#archive th:last-child{width:12%}
+#catalog #archive table button{padding:4px 0;background:none;border:0;text-align:left;color:var(--a);overflow-wrap:anywhere;scroll-margin-top:90px}
+#archive table button:before{content:"▸ "}
+#archive table button[aria-expanded=true]:before{content:"▾ "}
+@media(max-width:760px){
+ #archive thead{display:block;position:sticky;top:0;background:#12242e}
+ #archive thead tr:not([hidden]){display:flex;flex-wrap:wrap;gap:4px 12px}
+ #archive thead th{position:static;font-size:11px}
+ #archive thead th:first-child,#archive thead th:last-child{width:auto}
+ #archive table,#archive tbody{display:block}
+ #archive tr:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;padding:12px;border-bottom:1px solid var(--line);gap:6px}
+ #archive tbody th,#archive tbody td{border:none;padding:0;font-size:14px}
+ #archive th:first-child,#archive td[colspan]{grid-column:1/-1;width:auto}
+ #archive td:nth-child(2){grid-row:1;grid-column:1}
+ #archive td:nth-child(3){grid-column:1/-1;color:var(--muted)}
+ #archive td:nth-child(3):before{content:"Target or category · "}
+ #archive td:last-child:not([colspan]){grid-row:1;grid-column:2;color:var(--muted)}
+ #archive td:last-child:not([colspan]):before{content:"Runs · "}
+ #catalog #archive table button{min-height:40px}
+}
+#catalog .row{gap:8px;margin:10px 0}
+#catalog p:not([hidden]){margin:6px 0;display:block;overflow:visible;-webkit-line-clamp:unset}
+.explain{display:flex;flex-wrap:wrap;gap:10px 22px;margin-bottom:16px;color:#cfdee5}
+@media(pointer:coarse){.explain mw-help button,#catalog mw-help button{width:44px;height:44px}}
+#report>p{margin-bottom:14px}
+.stats,.pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.panel,article{padding:20px 23px;margin-bottom:16px}
+article{position:relative}
+article:before{content:"";position:absolute;top:0;left:23px;width:38px;border-top:2px solid var(--a)}
+article b{display:block;font:clamp(26px,3.7vw,46px)/1.4 var(--mono);letter-spacing:-.06em}
+.entry{border-top:1px solid var(--line);padding:14px 0}
+.entry:last-child{padding-bottom:0}
+.entry h3{font-size:16px;font-weight:550;color:var(--ink)}
+.entry p{font-size:14px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.entry .row{gap:6px 14px}
+.panel>.row{margin-bottom:12px}
+.panel>p{margin:10px 0}
+.panel a{font-size:14px}
+.panel a:hover h3{color:var(--a)}
+code{font:14px var(--mono);color:var(--a)}
+.steps{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:10px}
+.step{border-left:2px solid var(--a);padding-left:10px}
+.step.pending{border-color:var(--line)}
+.step span{display:block}
+.chart{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:4px;margin:20px 0 6px}
+.bin{height:124px;background:#0a141c;display:flex;gap:2px;justify-content:center;align-items:end}
+.bin span{width:36%;background:var(--a)}
+.bin span:first-child{background:#96b5ff}
+.merged{color:#96b5ff}
+.legend{justify-content:flex-start;gap:12px 28px}
+.legend small{display:flex;align-items:center;gap:9px}
+.legend small:before{content:"";flex:none;width:14px;height:14px;border-radius:3px;background:currentColor}
+.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px 24px}
+.scores>div{border-top:1px solid var(--line);padding-top:10px;min-width:0}
+.scores dt{color:var(--muted);font-size:13px}
+.scores dd{margin-top:2px;font:600 18px/1.4 var(--mono)}
+.scores dd .meta{font:400 13px system-ui,sans-serif}
+.scores dd.meta{font-weight:400;font-size:15px}
+@media(max-width:480px){#report .metrics{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font:14px/1.5 var(--mono)}
+th,td{text-align:right;border-top:1px solid var(--line);padding:12px 4px}
+th:first-child,td:first-child{text-align:left}
+th{font:13px system-ui;color:var(--muted)}
+footer{padding:8px 0 40px}
+#period{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:20px}
+#period[hidden]{display:none}
+#period button,.copy{font:14px var(--mono);padding:9px 13px;border-radius:7px;border:1px solid var(--line);cursor:pointer;color:var(--ink);background:#12242e}
+#period button[aria-pressed=true]{color:#0c2528;background:var(--a)}
+#report .summary{grid-template-columns:1fr 1fr}
+.summary b{font-size:clamp(19px,2vw,29px)}
+#report details{padding:13px 0;border-top:1px solid var(--line)}
+/* Beats #report details, so the operational panel keeps the padded panel look. */
+#report details.operational{padding:14px 23px;border-top:0}
+#report summary{color:#cfdee5}
+#report .copy{margin-left:9px;padding:7px}
+#report details .steps{margin:12px 0}
+#report h3{font-weight:570;font-size:16px}
+#lead-chat{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;border-left:3px solid var(--a)}
+#lead-chat[hidden]{display:none}
+#lead-chat code,#lead-chat a{color:var(--a);font-weight:600}
+#lead-chat p,#goals p{margin:5px 0}
+#goals summary{overflow-wrap:anywhere;line-height:1.6}
+#goals summary small{display:inline-block;margin-left:12px}
+#goals .entry a{flex:1 1 16rem;overflow-wrap:anywhere}
+#report .compact{display:flex;flex-wrap:wrap;gap:10px 22px;padding-bottom:18px}
+@media(max-width:600px){#report .summary{grid-template-columns:1fr}}
+#operator fieldset{margin:0;padding:0;border:0;min-width:0}
+#operator button,input,textarea,select{background:#0b1720;border:1px solid #415862;border-radius:7px;color:inherit;font:inherit;padding:10px 14px;min-height:44px;max-width:100%}
+#operator button,summary{cursor:pointer;font-weight:600}
+#operator button:hover:not(:disabled),#operator button[type=submit]{background:var(--a);color:#102922}
+#operator button:disabled{opacity:.45;cursor:default}
+#operator summary{color:var(--a);padding:12px 0}
+#operator details{border-top:1px solid var(--line);margin-top:14px}
+#operator form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+#operator label{display:grid;gap:5px;color:#dbe6e9;font-size:14px}
+#operator .wide{grid-column:1/-1}
+#operator textarea{resize:vertical}
+#operator input,#operator textarea,#operator select{min-width:0;width:100%;font-size:16px}
+#operator output{display:block;margin-top:8px}
+#operator .buttons{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:540px){#operator form{grid-template-columns:1fr}}
+@media(max-width:880px){.stats{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.pair{grid-template-columns:1fr;gap:0}article{margin:0}}
+@media(max-width:580px){article,.panel{padding:14px}#report details.operational{padding:14px}.chart{gap:2px}.bin{gap:1px}table,th{font-size:12px}.row{gap:5px}.meta{font-size:12px}h2{font-size:19px}}
+#improvement .goal-metric{padding:8px 0;border-top:1px solid var(--line)}
+#improvement .goal-metric:first-of-type{border-top:0}
+#improvement .goal-metric summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 14px;font-weight:400;color:inherit}
+#improvement .goal-name{flex:1 1 240px;min-width:0;font-weight:560;color:var(--ink)}
+#improvement .goal-name:before{content:"\25B8 ";color:var(--a)}
+#improvement .goal-metric[open] .goal-name:before{content:"\25BE "}
+#improvement .goal-value{font:600 17px/1.4 var(--mono)}
+#improvement .goal-meta{flex:1 1 100%;min-width:0}
+#improvement .goal-body{display:grid;gap:8px;padding:10px 0 0 14px}
+#improvement .goal-work{justify-content:flex-start;gap:4px 12px}
+#improvement .goal-kinds{margin:0;padding-left:20px;color:var(--muted);font-size:14px}
+@media(max-width:580px){#improvement .goal-name{flex-basis:100%}#improvement .goal-value{flex-basis:100%;font-size:16px}#improvement .goal-meta{font-size:12px}#improvement .goal-body{padding-left:0}}
+#goals summary{cursor:pointer}
+#goals details .entry{padding:9px 8px}
+#goals details .entry:last-child{padding-bottom:0}
+#completed-goals>div{padding-left:12px}
+#goals details{scroll-margin-top:16px}
+</style><script defer src="/help.js"></script></head><body><header><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27V7l10 7V7l10 7V5h5v22Z" fill="none" stroke="#7af2d0" stroke-width="2"/><path d="M8 22h4m3 0h4m3 0h3" stroke="#ffab67" stroke-width="3"/></svg><span class="brand-text"><span class="brand-line">Mainworks</span></span></div>
+<nav aria-label="Main"><a href="/overview">Overview</a><a href="/product">Product</a><a href="/factory">Factory</a><a href="/lead">Lead</a><a href="/performance">Performance</a></nav>
+<small id="sync" role="status">Connecting</small><a class="help-link" href="/help" title="Mainworks guide" aria-label="Mainworks guide">?</a></header>
+<main>
+ <div class="intro"><small>Local pilot &nbsp; / &nbsp; This project</small><h1 id="title"></h1></div>
+ <!--project-features-->
+ <div id="period" role="group" aria-label="Time window" hidden></div>
+ <p id="warning" role="alert" hidden></p>
+ <section id="lead-chat" class="panel" hidden>
+  <div><h2>Talk to your Lead</h2><p class="meta">Ask a question, set a priority or plan a new goal.</p></div>
+  <div id="lead-start">Run <code>mw lead</code> in the project terminal.</div>
+ </section>
+ <section id="operator" class="panel" aria-label="Project controls" hidden>
+  <div><small>Private operator</small><h2>Project controls<mw-help label="About project controls">Pause stops new assignments. Work already underway can finish. New items still go through the usual checks and approvals.</mw-help></h2></div>
+  <fieldset id="actions" disabled>
+    <div class="buttons"><button id="pause" type="button">Pause assignments</button><button id="resume" type="button">Resume assignments</button></div>
+
+   <details>
+    <summary>Add a standalone task</summary>
+    <form id="add">
+     <label class="wide">Title<input name="title" required></label>
+     <label class="wide">Acceptance criteria<textarea name="criteria" rows="3" required></textarea></label>
+     <label>Priority<select name="priority"><option value="0">P0 · Highest</option><option value="1" selected>P1 · Normal</option><option value="2">P2 · Lowest</option></select></label>
+     <label>Feature number (0 for none)<input name="feature" type="number" min="0" max="20" value="0" required></label>
+     <div class="wide row"><p class="meta">This task won’t belong to a goal. The title and criteria appear on this project’s dashboard. Omit secrets.</p><button type="submit">Add work</button></div>
+    </form>
+   </details>
+  </fieldset>
+  <output id="outcome" role="status"></output>
+ </section>
+ <div id="report">Reading project history…</div>
+ <footer class="meta"><span id="access">Read only</span> · Times are local to this browser. Updates every 10 seconds while visible.</footer>
+</main>
+<script src="/pager.js"></script>
+<script src="/dispatch.js"></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const page=location.pathname.slice(1)||'overview'
+const isProduct=!!$('product-tabs')
+const [title,description]={
+ overview:['Overview','Delivered counts each item once when it passes checks on the live app. Queues and blocked work always show the current situation. This pilot does not track owner requests.'],
+ lead:['Lead','Open a goal to see the work your Lead planned for it. Select a task to see its delivery record.'],
+ product:['Product','Open a feature to see related changes. A passing live check confirms the change it tested. Other parts of the feature may still need testing.'],
+ 'product/architecture':['Product','Select a component to see what it uses and what depends on it.'],
+ 'product/quality':['Product','See which checks ran, what they tested and where they failed.'],
+ 'product/guide':['Product','This is the project’s AGENTS.md file on the main branch. Proposed changes appear here after they pass tests and review and merge into main.'],
+ releases:['Product','A change reaches the main branch first. Mainworks then installs it and checks that it works on the live app.'],
+ performance:['Performance','See how often changes ship and how long they take. For CPU, memory and disk usage, open Factory → Machines.']
+}[page]
+if(isProduct)document.querySelector('#product-tabs a[href="'+location.pathname+'"]').setAttribute('aria-current','page')
+document.title='Mainworks · '+title+(isProduct?' · '+document.querySelector('#product-tabs [aria-current]').textContent:'')
+$('title').textContent=title
+$('lead-chat').hidden=page!=='lead'
+function help(label,text){
+ const info=document.createElement('mw-help')
+ info.setAttribute('label',label)
+ info.textContent=text
+ return info
+}
+$('title').append(help('About '+title,description))
+document.querySelector('header nav a[href="/'+(isProduct?'product':page)+'"]')?.setAttribute('aria-current','page')
+function el(tag,text,cls) {
+ const n=document.createElement(tag)
+ if(text!=null)n.textContent=text
+ if(cls)n.className=cls
+ return n
+}
+function link(label,href){const a=el('a',label);a.href=href;return a}
+function stats(...items){
+ const box=el('div',null,'stats')
+ for(const [name,value,note] of items){
+  const card=el('article')
+  card.append(el('small',name),el('b',value))
+  if(note)card.append(el('div',note,'meta'))
+  box.append(card)
+ }
+ return box
+}
+function panel(title,label,path){
+ const box=el('section',null,'panel'),head=el('div',null,'row')
+ head.append(el('h2',title))
+ if(path)head.append(link(label+' →',path))
+ box.append(head)
+ return box
+}
+const quantity=(n,label)=>n+' '+label+(n===1?'':'s')
+const time=at=>new Date(at).toLocaleString()
+function duration(ms){
+ if(ms<1000)return Math.round(ms)+'ms'
+ if(ms<60000)return (ms/1000).toFixed(1)+'s'
+ if(ms<3600000)return Math.floor(ms/60000)+'m '+Math.floor(ms/1000%60)+'s'
+ return Math.floor(ms/3600000)+'h '+Math.floor(ms/60000%60)+'m'
+}
+const periods={'3h':3,'6h':6,'12h':12,'24h':24,'7d':168}
+let period='12h',snapshot
+if(['overview','performance','releases','product/quality'].includes(page)){
+ $('period').hidden=false
+ function selectPeriod(key){
+  period=key
+  for(const item of $('period').children)item.setAttribute('aria-pressed',item.textContent===key)
+  if(snapshot)report(...snapshot)
+ }
+ function restorePeriod(){
+  let saved
+  try{saved=localStorage.getItem('mainworks.window')}catch{return}
+  const key=Object.hasOwn(periods,saved)?saved:'12h'
+  if(key!==period)selectPeriod(key)
+ }
+ for(const key of Object.keys(periods)){
+  const b=el('button',key)
+  b.setAttribute('aria-pressed',key===period)
+  b.onclick=()=>{
+   try{localStorage.setItem('mainworks.window',key)}catch{}
+   selectPeriod(key)
+  }
+  $('period').append(b)
+ }
+ restorePeriod()
+ window.addEventListener('pageshow',restorePeriod)
+ window.addEventListener('storage',restorePeriod)
+}
+const exceptions=['retry','failed','base-moved','recovered']
+const goalItem=page==='lead'?Number(new URLSearchParams(location.search).get('goal')):0
+let locateGoal=!!goalItem
+function report(work,events,paused,queue){
+ let target
+ const now=Date.now(),root=document.createDocumentFragment()
+ const from=now-periods[period]*3600000
+ const within=at=>at>=from&&at<=now
+ const byID=new Map(work.map(w=>[w.id,w]))
+ for(const w of work)w.history=[]
+ for(const e of events){
+  const w=byID.get(e.work_id)
+  e.ms=Date.parse(e.at)
+  if(e.actor==="Verifier")e.actor="Test Runner"
+  w.history.push(e)
+  if(e.action==='passed'&&['merged','released','live'].includes(e.stage))w[e.stage]=e.ms
+  if(e.action==='assigned' && !w.claim)w.claim=e.ms
+ }
+ describeDispatch(work,paused,now,queue)
+ const remaining=work.filter(w=>!['live','archived'].includes(w.stage))
+ const assigned=remaining.filter(w=>w.wait==='assigned')
+ const builder=w=>['ready','building','rework'].includes(w.stage)
+ const waiting=remaining.filter(w=>w.wait!=='assigned').sort((a,b)=>a.priority-b.priority||builder(a)-builder(b)||a.id-b.id)
+ const pending=waiting.filter(w=>['available','paused'].includes(w.wait))
+ const deferred=waiting.filter(w=>!['available','paused'].includes(w.wait))
+ const issue=w=>w.stage==='rework'||exceptions.includes(w.history.at(-1)?.action)
+ const live=work.filter(w=>w.stage==='live')
+ // Live is terminal. The compact overview omits most events.
+ for(const w of live)w.live??=Date.parse(w.updated_at)
+ const shipped=live.filter(w=>within(w.live)).sort((a,b)=>b.live-a.live)
+ const parked=deferred.filter(w=>['parked','held'].includes(w.wait))
+ const automatic=deferred.filter(w=>!['parked','held'].includes(w.wait))
+ function row(w){
+  const box=el('div',null,'entry'),heading=el('div',null,'row'),a=link('', '/?work='+w.id+'#detail')
+  a.append(el('h3','#'+w.id+' · '+w.title))
+  heading.append(a,el('small',stageLabel(w.stage),issue(w)?'warn':''))
+  box.append(heading)
+  if(w.note&&w.wait!=='paused')box.append(el('div',w.note,w.wait==='parked'?'warn':'meta'))
+  for(const prerequisite of w.needs||[]){
+   const prev=byID.get(prerequisite)
+   box.append(link('Depends on #'+prerequisite+(prev?' · '+prev.title+' · '+prev.stage:''),'/?work='+prerequisite+'#detail'))
+  }
+  return box
+ }
+ function list(box,items,empty){
+  if(!items.length)box.append(el('p',empty))
+  for(const w of items){
+   const entry=row(w),last=w.history.at(-1)
+   entry.append(el('div',['P'+w.priority,stageRole[w.stage],w.updated_at&&'Updated '+time(w.updated_at)].filter(Boolean).join(' · '),'meta'))
+   if(issue(w)&&last)entry.append(el('p',recordedRole(last)+' · '+last.action+' · '+(last.qa_reason||w.reason||last.detail||'See the private operator log for details.'),'warn'))
+   box.append(entry)
+  }
+  return box
+ }
+ if(page==='overview'||page==='lead'){
+  if(page==='overview'){
+   const outcomes=panel('Delivered · '+period+' · '+shipped.length,'Release history','/releases')
+   const more=el('details')
+   more.id='more'
+   more.open=!!$('more')?.open
+   more.append(el('summary','Show '+(shipped.length-4)+' more'))
+   for(const [i,w] of shipped.entries()){
+    const entry=el('div',null,'entry')
+    entry.append(el('h3','#'+w.id+' · '+w.title),el('div','Live check passed · '+time(w.live),'meta'),link('View delivery record →','/?work='+w.id+'#detail'))
+    const group=i<4?outcomes:more
+    group.append(entry)
+   }
+   if(shipped.length>4)outcomes.append(more)
+   if(!shipped.length){
+    outcomes.append(el('p','No live checks passed during this window.'))
+    const moved=remaining.filter(w=>!parked.includes(w)&&within(Date.parse(w.updated_at))).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))
+    list(outcomes,moved.slice(0,4),'No recent movement recorded.')
+   }
+   root.append(outcomes)
+  }
+  if(page==='overview'&&parked.length){
+   const decisions=panel('Needs attention · Now','Factory','/factory')
+   decisions.append(el('h3','Operator review required · '+parked.length))
+   list(decisions,parked)
+   root.append(decisions)
+  }
+  const goals=new Map()
+  for(const w of work){
+   if(!w.goal)continue
+   if(!goals.has(w.goal))goals.set(w.goal,[])
+   goals.get(w.goal).push(w)
+  }
+  const summary=panel(page==='lead'?'Goals':'Active goals · Now','All goals',page==='lead'?'':'/lead')
+  summary.id='goals'
+  const completed=el('details')
+  completed.id='completed-goals'
+  completed.open=!!$('completed-goals')?.open
+  const rows=el('div')
+  let count=0
+  for(const [goal,items] of goals){
+   const done=items.filter(w=>w.stage==='live').length
+   const archived=items.filter(w=>w.stage==='archived').length
+   const closed=done+archived===items.length
+   if(page==='overview'&&closed)continue
+   const group=el('details')
+   group.id='goal-'+items.reduce((n,w)=>Math.min(n,w.id),Infinity)
+   group.open=!!$(group.id)?.open
+   const heading=el('summary')
+   const first=goal.split('\n')[0].replace(/\b[a-f0-9]{40,64}\b/gi,sha=>sha.slice(0,9))
+   const title=first.length>90?first.slice(0,89)+'…':first
+   const progress=done+' of '+items.length+' live'+(archived?' · '+archived+' archived':'')
+   if(page==='overview'){
+    const row=el('div',null,'entry row')
+    row.append(link(title,'/lead?goal='+items[0].id),el('small',progress))
+    summary.append(row)
+    continue
+   }
+   heading.append(el('strong',title),el('small',progress))
+   group.append(heading)
+   if(goal&&goal!==title)group.append(el('p',goal,'meta'))
+   for(const w of items){
+    const item=el('div',null,'entry row')
+    item.append(link('#'+w.id+' · '+w.title,'/factory?work='+w.id+'#detail'),el('small',stageLabel(w.stage)))
+    group.append(item)
+   }
+   if(locateGoal&&items.some(w=>w.id===goalItem)){
+    target=group
+    group.open=true
+    if(closed)completed.open=true
+   }
+   if(closed){count++;rows.append(group)}
+   else summary.append(group)
+  }
+  if(page==='lead'&&goals.size===count)summary.append(el('p','No active goals. Use /goal in Lead chat to plan the next one.'))
+  if(count){
+   completed.append(el('summary','Completed and archived goals · '+count),rows)
+   summary.append(completed)
+  }
+  if(page==='lead'){
+   const standalone=work.filter(w=>!w.goal&&w.stage!=='archived')
+   if(standalone.length){
+    const open=standalone.filter(w=>w.stage!=='live').length
+    summary.append(link(quantity(open,'open task')+' outside goals · '+standalone.length+' total →','/factory?tab=work'))
+   }
+  }
+  if(locateGoal&&!target)summary.append(el('p','The requested work item is unavailable.','warn'))
+  if(page==='lead'||summary.children.length>1)root.append(summary)
+  else root.append(link('Browse all goals →','/lead'))
+  const next=paused?'Awaiting resume':'Next by priority'
+  const line=el('div',null,'stats compact')
+  line.append(link('Factory · Now →','/factory'),el('span',paused?'Assignments paused':'Assignments allowed',paused?'warn':''),el('span',assigned.length+' assigned · '+pending.length+' waiting · '+deferred.length+' deferred'))
+  if(page==='overview'){
+   const columns=el('div',null,'pair')
+   columns.append(list(panel(next,'All work','/factory?tab=work'),pending.slice(0,3),'Nothing queued for assignment.'),list(panel('Current waits','Factory','/factory'),automatic,'No outstanding automatic waits.'))
+   root.append(columns,line)
+  }
+ }
+ if(page==='releases')releaseHistory(root,work,live,within)
+ else if(isProduct)projectReport(root,work,shipped,within,events)
+ if(page==='performance')performanceReport(root,work,events,shipped,now,from,remaining.length)
+ const container=$('report')
+ const focusKey=n=>[n.closest('[id]')?.id,n.tagName,n.getAttribute('href'),n.dataset.revision].join('|')
+ const focus=container.contains(document.activeElement)?focusKey(document.activeElement):null
+ // These panels have static headings. Refresh only the data below them
+ // so keyboard focus and pointer events stay on the original buttons.
+ if(page==='performance' && container.querySelector('.stats')){
+  container.firstElementChild.replaceWith(root.firstElementChild)
+  const panels=container.querySelectorAll('.panel')
+  root.querySelectorAll('.panel').forEach((next,i)=>updateRows(panels[i],next))
+ }else container.replaceChildren(root)
+ if(focus&&!container.contains(document.activeElement)){
+  Array.from(container.querySelectorAll('summary,a,button,#selected-component')).find(n=>focusKey(n)===focus)?.focus({preventScroll:true})
+ }
+ if(locateGoal&&target){
+  locateGoal=false
+  target.querySelector('summary').focus({preventScroll:true})
+  target.scrollIntoView({block:'start'})
+ }
+ window.positionHelp?.()
+}
+function updateRows(panel,next){
+ while(panel.childElementCount>1)panel.lastElementChild.remove()
+ next.firstElementChild.remove()
+ panel.append(...next.children)
+}
+function releaseHistory(root,work,live,within){
+ const verified=live.filter(w=>w.live).sort((a,b)=>b.live-a.live)[0]
+ const cards=stats(['Dashboard version',engine?.revision?.slice(0,9)||'Unknown',engine?'Observed · '+time(engine.at):'Revision unavailable'],['Last verified project revision',verified?.candidate?.slice(0,9)||'—',verified?time(verified.live):'No successful live check recorded'])
+ cards.classList.add('summary')
+ root.append(cards)
+ function copyButton(candidate){
+  const copy=el('button','Copy revision','copy')
+  copy.dataset.revision=candidate
+  copy.onclick=async()=>{
+   try{await navigator.clipboard.writeText(candidate);copy.textContent='Copied'}
+   catch{copy.replaceWith(el('code',candidate))}
+  }
+  return copy
+ }
+ function revision(w,box){
+  if(w.candidate)box.append(el('code',w.candidate.slice(0,9)),copyButton(w.candidate))
+ }
+ if(verified){
+  const card=cards.lastElementChild
+  card.id='verified'
+  card.append(link('#'+verified.id+' · '+verified.title,'/?work='+verified.id+'#detail'),el('br'))
+  if(verified.candidate)card.querySelector('b').after(copyButton(verified.candidate))
+ }
+ cards.firstElementChild.id='engine'
+ if(engine?.revision)cards.firstElementChild.querySelector('b').after(copyButton(engine.revision))
+ cards.firstElementChild.append(el('p','Current project version unknown','meta'))
+ const waiting=work.filter(w=>['merged','released'].includes(w.stage))
+ if(waiting.length){
+  const queue=panel('Awaiting release · Now')
+  for(const w of waiting){
+   const entry=el('div',null,'entry row')
+   entry.append(link('#'+w.id+' · '+w.title,'/?work='+w.id+'#detail'),el('span',w.stage==='merged'?'Awaiting publication':'Awaiting live check'))
+   if(w.note)entry.append(el('div',w.note,w.wait==='parked'?'warn':'meta'))
+   entry.id='awaiting-'+w.id
+   queue.append(entry)
+  }
+  root.append(queue)
+ }
+ const history=panel('Release history · '+period)
+ const opened=new Set(Array.from(document.querySelectorAll('#report details[open]'),d=>d.id))
+ const all=work.filter(w=>w.merged).sort((a,b)=>b.history.at(-1).ms-a.history.at(-1).ms)
+ for(const w of all){
+  const last=w.history.at(-1)
+  const attempt=w.history.findLast(e=>['failed','retry'].includes(e.action)&&['merged','released'].includes(e.stage))
+  const failed=attempt&&!w.live&&(!w.released||attempt.stage==='released')
+  if(failed){
+   const alert=panel((attempt.stage==='merged'?'Publication interrupted':attempt.action==='failed'?'Live check failed':'Live check interrupted')+' · Unresolved')
+   alert.id='interruption-'+w.id
+   alert.append(link('#'+w.id+' · '+w.title,'/?work='+w.id+'#detail'),el('p',time(attempt.ms)+' · '+attempt.action,'warn'))
+   revision(w,alert)
+   root.append(alert)
+  }
+  if(!within(last.ms))continue
+  const entry=el('details'),steps=el('div',null,'steps')
+  entry.id='release-'+w.id
+  entry.open=opened.has(entry.id)
+  const status=w.live?'Verified':failed?'Needs attention':w.released?'Published':'Merged'
+  entry.append(el('summary',status+' · #'+w.id+' · '+w.title+' · '+time(last.ms)))
+  revision(w,entry)
+  for(const [key,name] of [['merged','On main'],['released','Published'],['live','Live check']]){
+   const interrupted=failed&&key===(attempt.stage==='merged'?'released':'live')
+   const step=el('div',null,w[key]?'step':'step pending')
+   const result=w[key]?(key==='live'?'Passed · ':'')+time(w[key]):
+     interrupted?(attempt.action==='failed'?'Failed':'Retry requested')+' · '+time(attempt.ms):'Pending'
+   step.append(el('small',name,'key'),el('span',result,interrupted?'warn':''))
+   steps.append(step)
+  }
+  entry.append(steps,link('Delivery record →','/?work='+w.id+'#detail'))
+  history.append(entry)
+ }
+ if(history.children.length===1)history.append(el('p','No release activity during this window.'))
+ root.append(history)
+}
+function performanceReport(root,work,events,live,now,from,backlog){
+ // Benchmark runs never count as deliveries. Work the project configuration
+ // labels as benchmark is listed apart and removed from every figure here.
+ const config=performanceConfig||{}
+ const benchGoals=new Set(config.benchmarkGoals||[]),benchIDs=new Set(config.benchmarkWorkIDs||[])
+ const benchmark=work.filter(w=>benchIDs.has(w.id)||benchGoals.has(w.goal))
+ if(benchmark.length){
+  const excluded=new Set(benchmark.map(w=>w.id))
+  work=work.filter(w=>!excluded.has(w.id))
+  events=events.filter(e=>!excluded.has(e.work_id))
+  live=live.filter(w=>!excluded.has(w.id))
+  backlog=work.filter(w=>!['live','archived'].includes(w.stage)).length
+ }
+ const within=at=>at>=from&&at<=now
+ const hours=periods[period],count=Math.min(hours,24)
+ const bins=Array.from({length:count},()=>({merged:0,live:0}))
+ const failed=new Map()
+ for(const e of events){
+  if(!within(e.ms))continue
+  if(e.action==='failed')failed.set(e.work_id,(failed.get(e.work_id)||0)+1)
+  if(e.action==='passed'&&['merged','live'].includes(e.stage))bins[Math.min(count-1,Math.floor((e.ms-from)*count/(now-from)))][e.stage]++
+ }
+ const merges=bins.reduce((n,b)=>n+b.merged,0)
+ const first=live.filter(w=>!w.history.some(e=>exceptions.includes(e.action))).length
+ const retries=events.filter(e=>e.action==='retry'&&within(e.ms)).length
+ const toMain=summarize(work.filter(w=>w.claim&&within(w.merged)).map(w=>w.merged-w.claim))
+ const toLive=summarize(live.filter(w=>w.claim).map(w=>w.live-w.claim))
+ const waits=summarize(work.flatMap(w=>w.history.flatMap((e,i,h)=>e.stage==='verifying'&&h[i-1]?.stage==='queued'&&within(e.ms)?[e.ms-h[i-1].ms]:[])))
+ const cohort=work.filter(w=>within(w.claim))
+ const cohortLive=cohort.filter(w=>w.stage==='live').length,cohortArchived=cohort.filter(w=>w.stage==='archived').length
+ function summarize(values){
+  const v=values.sort((a,b)=>a-b),n=v.length
+  return {n,median:n?duration((v[Math.floor(n/2)]+v[Math.floor((n-1)/2)])/2):'—',p90:n?duration(v[Math.ceil(.9*n)-1]):'—'}
+ }
+ const p90='P90 means 9 in 10 took this long or less. A dash means no results.'
+ function metric(id,name,value,note,about){
+  const card=el('article'),label=el('small',name)
+  card.id='metric-'+id
+  label.append(help('About '+name.toLowerCase(),about))
+  card.append(label,el('b',value),el('div',note,'meta'))
+  return card
+ }
+ const cards=el('div',null,'stats metrics')
+ cards.append(
+  metric('merges','Merges per hour',(merges/hours).toFixed(2)+'/h',quantity(merges,'merge')+' · '+period,'Successful merges into main divided by all hours in the selected period, including idle hours.'),
+  metric('live','Live items per hour',(live.length/hours).toFixed(2)+'/h',quantity(live.length,'live item')+' · '+period,'Items that passed live checks divided by all hours in the selected period. Each item counts once.'),
+  metric('main','Claim → main',toMain.median,'Median · P90 '+toMain.p90+' · '+quantity(toMain.n,'item'),'Time from first assignment to merge for changes merged in this period, even if work started earlier. '+p90),
+  metric('claim-live','Claim → live',toLive.median,'Median · P90 '+toLive.p90+' · '+quantity(toLive.n,'item'),'Time from first assignment to a passing live check for items that passed in this period, even if work started earlier. '+p90))
+ const scores=el('dl',null,'scores')
+ function score(id,name,value,note,about){
+  const box=el('div'),term=el('dt',name),def=el('dd',value,value==='Not tracked'?'meta':'')
+  box.id='score-'+id
+  term.append(help('About '+name.toLowerCase(),about))
+  if(note)def.append(el('span',' · '+note,'meta'))
+  box.append(term,def)
+  scores.append(box)
+ }
+ score('first-pass','First pass',live.length?Math.round(100*first/live.length)+'%':'—',first+' / '+live.length+' live items','Of the items that passed live checks, how many made it through without a failure, retry, reassignment after interruption or restart because main changed?')
+ score('retries','Retries',retries,period,'How often Mainworks requested another try in this period. One item can add several retries.')
+ score('queue','Test queue wait',waits.median,'P90 '+waits.p90+' · '+quantity(waits.n,'wait'),'Median wait before testing began. Only waits that ended in this period count. '+p90)
+ score('unfinished','Unfinished now',backlog,'Any window','Current work that hasn’t passed live checks or been archived. Changing the time window leaves this count unchanged.')
+ score('cohort','Claimed in window',quantity(cohort.length,'item'),cohortLive+' live · '+(cohort.length-cohortLive-cohortArchived)+' unfinished'+(cohortArchived?' · '+cohortArchived+' archived':''),'Where items first assigned during this period stand today, including work still underway.')
+ score('cost','Cost','Not tracked',null,'Mainworks doesn’t record spending here.')
+ score('defects','Escaped defects','Not tracked',null,'Bugs discovered after release. This project doesn’t track them here. A failed test alone doesn’t mean a bug reached users.')
+ const quality=panel('Quality and flow','Machine diagnostics in Factory','/factory')
+ quality.append(scores)
+ root.append(cards,improvementReport(work,events,now,from,performanceConfig,benchmark),quality)
+ const flow=panel('Delivery trend')
+ const key=el('div',null,'row legend')
+ key.setAttribute('role','group')
+ key.setAttribute('aria-label','Delivery trend legend')
+ key.append(el('small','Merged into main · '+merges+' · '+(merges/hours).toFixed(2)+'/h','merged'),el('small','Live checks passed · '+live.length))
+ const chart=el('div',null,'chart'),max=Math.max(1,...bins.flatMap(b=>[b.merged,b.live]))
+ chart.style.gridTemplateColumns='repeat('+count+',minmax(0,1fr))'
+ bins.forEach((b,i)=>{
+  const bin=el('div',null,'bin')
+  bin.title=time(from+i*(now-from)/count)+' · '+b.merged+' merges · '+b.live+' live'
+  bin.setAttribute('role','img')
+  bin.setAttribute('aria-label',bin.title)
+  for(const value of [b.merged,b.live]){
+   const bar=el('span')
+   bar.style.height=(100*value/max)+'%'
+   bin.append(bar)
+  }
+  chart.append(bin)
+ })
+ const axis=el('div',null,'row meta')
+ axis.append(el('span',period+' ago'),el('span',hours>24?'7-hour intervals':'Hourly'),el('span','Now'))
+ flow.append(key,chart,axis)
+ flow.querySelector('h2').append(help('How rates work','Bars show when changes merged or passed live checks. Hourly averages include every hour you selected, even hours with no activity.'))
+ const issues=panel('Failed attempts','All work','/factory?tab=work')
+ issues.querySelector('h2').append(help('How failed attempts are counted','Each row groups failures for one item during the selected period. The status shows where that item is now, even if it has since passed.'))
+ issues.append(el('p',quantity(Array.from(failed.values()).reduce((a,b)=>a+b,0),'failed step')+' across '+quantity(failed.size,'item')+' · '+period))
+ for(const w of work)if(failed.has(w.id)){
+  const entry=el('div',null,'entry')
+  entry.append(link('#'+w.id+' · '+w.title,'/?work='+w.id+'#detail'),el('div',quantity(failed.get(w.id),'attempt')+' · '+(w.live?'Recovered · Live check passed':'Now · '+stageLabel(w.stage)),'meta'))
+  issues.append(entry)
+ }
+ root.append(flow,issues)
+}
+// Retry and disruption events by cause, from explicit ledger records only.
+// A shared QA verdict of blocked makes a QA block whatever the action was: a
+// retry at validation or at the released live check can carry one. When the
+// shared record withheld QA results or a failure left work outside Rework,
+// the cause reads Unknown.
+const retryKinds=[['infrastructure','Infrastructure retries'],['qa','QA blocks'],['product','Product rework'],['base','Retests after a base change'],['unknown','Unknown']]
+function retryKind(e){
+ if((e.interactive_qa?.qa_verdict||e.qa_verdict)==='blocked')return 'qa'
+ if(e.action==='retry'||e.action==='recovered')return e.private_qa&&(e.stage==='validation'||e.stage==='released')?'unknown':'infrastructure'
+ if(e.action==='base-moved')return 'base'
+ if(e.action==='attention')return 'qa'
+ if(e.action!=='failed')return null
+ return e.stage==='rework'&&!e.private_qa?'product':'unknown'
+}
+function spread(values){
+ const v=[...values].sort((a,b)=>a-b),n=v.length
+ return n?{n,median:(v[Math.floor(n/2)]+v[Math.floor((n-1)/2)])/2,p90:v[Math.ceil(.9*n)-1]}:{n}
+}
+// Goals and comparisons. Each figure counts distinct work items from explicit
+// ledger events in a window (start, end] and compares the previous window of
+// equal length. The caller has already removed benchmark work.
+function improvementReport(work,events,now,from,config,benchmark){
+ const H=3600000,span=now-from,targets=config?.targets||{}
+ const byID=new Map(work.map(w=>[w.id,w]))
+ const box=panel('Goals and comparisons')
+ box.id='improvement'
+ box.querySelector('h2').append(help('How goals are measured','Select a number to see the work behind it. Each result compares this period with the previous one of equal length. Missing a target never stops delivery.'))
+ const note=el('p',!config?'Project goals could not be read. Figures still compare with the previous window.':Object.keys(targets).length?'Goals come from the project configuration. They describe intent and never block delivery.':'No goals configured for this project. Figures still compare with the previous window.','meta')
+ note.id='goals-note'
+ box.append(note)
+ const passes=(stage,a,b)=>events.filter(e=>e.action==='passed'&&e.stage===stage&&e.ms>a&&e.ms<=b)
+ const distinct=list=>[...new Set(list.map(e=>e.work_id))].sort((x,y)=>x-y)
+ function delivered(stage,label,a,b){
+  const p=passes(stage,a,b),ids=distinct(p)
+  return {value:ids.length,text:quantity(ids.length,'item'),sample:quantity(p.length,label)+' · rolling 60 min',ids}
+ }
+ function lead(a,b){
+  const p=passes('live',a,b),ids=distinct(p).filter(id=>byID.get(id)?.claim)
+  const s=spread(ids.map(id=>p.findLast(e=>e.work_id===id).ms-byID.get(id).claim))
+  if(!s.n)return {value:null,text:'—',sample:'No samples',ids}
+  return {value:s.median,text:duration(s.median),sample:'P90 '+duration(s.p90)+' · '+quantity(s.n,'item'),brief:quantity(s.n,'item'),ids}
+ }
+ // A held QA verdict an operator resolved also spoils the first pass: the item
+ // needed a person before its live check passed.
+ const spoiled=[...exceptions,'attention','attention-resolved']
+ function firstPass(a,b){
+  const ids=distinct(passes('live',a,b))
+  if(!ids.length)return {value:null,text:'—',sample:'No live items',ids}
+  const clean=ids.filter(id=>!byID.get(id).history.some(e=>e.ms<=b&&spoiled.includes(e.action))).length
+  return {value:clean/ids.length,text:Math.round(100*clean/ids.length)+'%',sample:clean+' / '+ids.length+' live items',brief:clean+' / '+ids.length,ids}
+ }
+ // The labeled cohort: every item first assigned in the window, finished or
+ // not. Retries count explicit interrupted runs per item. Disruptions add QA
+ // blocks, product rework, base retests and unknown failures, counted apart.
+ function cohortFigures(a,b){
+  const cohort=work.filter(w=>w.claim>a&&w.claim<=b).sort((x,y)=>x.id-y.id),ids=cohort.map(w=>w.id),kinds={}
+  let retries=0,disruptions=0
+  for(const w of cohort)for(const e of w.history){
+   if(e.ms>b)continue
+   const kind=retryKind(e)
+   if(!kind)continue
+   disruptions++
+   if(kind==='infrastructure')retries++
+   kinds[kind]=(kinds[kind]||0)+1
+  }
+  if(!ids.length)return {value:null,text:'—',sample:'No items first assigned',kinds,retries:0,disruptions:0,ids}
+  const open=cohort.filter(w=>!w.history.some(e=>e.action==='passed'&&e.stage==='live'&&e.ms<=b)).length
+  const retryLabel=n=>n+' '+(n===1?'retry':'retries')
+  return {value:retries/ids.length,text:(retries/ids.length).toFixed(2)+'/item',
+   sample:retryLabel(retries)+' · '+quantity(disruptions,'disruption')+' · '+quantity(ids.length,'item')+' · '+open+' not live',
+   brief:quantity(disruptions,'disruption')+' · '+quantity(ids.length,'item'),kinds,retries,disruptions,ids}
+ }
+ function attention(a,b){
+  const cohort=cohortFigures(a,b)
+  const held=distinct(events.filter(e=>e.action==='attention-resolved'&&e.ms>a&&e.ms<=b)).filter(id=>cohort.ids.includes(id))
+  const rate=cohort.ids.length?held.length/cohort.ids.length:null
+  return {value:rate,text:rate==null?'—':Math.round(100*rate)+'%',
+   sample:cohort.ids.length?held.length+' / '+cohort.ids.length+' cohort items held':'No items first assigned',
+   brief:cohort.ids.length?held.length+' / '+cohort.ids.length:null,ids:held}
+ }
+ const target=(key,better,label,scale=1)=>typeof targets[key]==='number'?{goal:targets[key]*scale,better,label:label(targets[key])}:null
+ function workLinks(label,ids,cls){
+  const line=el('div',null,'row goal-work '+cls)
+  line.append(el('small',label+' · '+quantity(ids.length,'item')))
+  for(const id of ids){
+   const a=link('#'+id,'/factory?work='+id+'#detail')
+   a.title=byID.get(id)?.title||''
+   line.append(a)
+  }
+  return line
+ }
+ function figure(id,name,current,previous,previousLabel,goal,about,extra){
+  const item=el('details',null,'goal-metric'),head=el('summary'),body=el('div',null,'goal-body')
+  item.id='goal-'+id
+  item.open=!!$(item.id)?.open
+  const known=!!goal&&current.value!=null
+  const met=known&&(goal.better==='higher'?current.value>=goal.goal:current.value<=goal.goal)
+  const status=!goal?'No target set':'Target '+goal.label+' · '+(!known?'No data':met?'Met':'Missed')
+  const before='Previous '+previousLabel+' · '+(previous.value==null?'No samples':previous.text+(previous.brief?' · '+previous.brief:''))
+  const meta=el('span',null,'goal-meta meta')
+  meta.append(current.sample,' | ',before,' | ')
+  meta.append(el('span',status,known&&!met?'warn':''))
+  head.append(el('span',name,'goal-name'),el('b',current.text,'goal-value'),meta)
+  body.append(el('p',about,'meta'))
+  if(extra)body.append(extra)
+  body.append(workLinks('This window',current.ids,'goal-current'),workLinks('Previous window',previous.ids,'goal-previous'))
+  item.append(head,body)
+  box.append(item)
+ }
+ figure('merged','Merged to main · rolling 60 min',delivered('merged','merge',now-H,now),delivered('merged','merge',now-2*H,now-H),'60 min',target('mergedPerHour','higher',v=>'≥ '+v),
+  'Work items merged to main in the last 60 minutes, whatever period you selected. An item merged twice counts once. Compared with the 60 minutes before that.')
+ figure('live','Live verified · rolling 60 min',delivered('live','live check',now-H,now),delivered('live','live check',now-2*H,now-H),'60 min',target('livePerHour','higher',v=>'≥ '+v),
+  'Work items whose live check passed in the last 60 minutes, counted apart from merges. An item verified twice counts once. Compared with the 60 minutes before that.')
+ figure('claim-live','First assignment → live',lead(from,now),lead(from-span,from),period,target('claimToLiveMinutes','lower',v=>'≤ '+duration(v*60000)+' median',60000),
+  'Time from first assignment to the passing live check, for items that passed in the period you selected. The median and P90 cover distinct items. Compared with the previous period of equal length.')
+ figure('first-pass','First-pass rate',firstPass(from,now),firstPass(from-span,from),period,target('firstPassRate','higher',v=>'≥ '+Math.round(v*100)+'%'),
+  'Of the items that passed live checks in this period, how many had no failure, retry, reassignment after interruption, restart because main changed or held interactive check along the way. An item that needed a person before its live pass is not first-pass. This row differs from the First pass card above: the card scores every live item over its whole history, this row only counts items live in the period, up to its end.')
+ const cohort=cohortFigures(from,now),kinds=el('ul',null,'goal-kinds'),extra=el('div')
+ for(const [kind,label] of retryKinds){
+  const entry=el('li',label+' · '+(cohort.kinds[kind]||0))
+  entry.dataset.kind=kind
+  kinds.append(entry)
+ }
+ extra.append(kinds,el('p','Retries count interrupted runs and recovered assignments for each item. Disruptions add QA blocks, product rework, base retests and unknown failures. Unknown covers records that cannot name a cause, such as private QA results. The Retries card counts every retry event, including QA-blocked ones, so equal numbers can name different sets.','meta'))
+ figure('retries','Retries per item · first assigned in window',cohort,cohortFigures(from-span,from),period,target('retriesPerItem','lower',v=>'≤ '+v),
+  'Items first assigned in the period you selected, including unfinished ones. Interrupted runs and recovered assignments recorded by the end of the period, divided by the number of items. The sample also shows every disruption, counted apart.',extra)
+ const held=attention(from,now)
+ figure('attention','Attention rate · cohort',held,attention(from-span,from),period,target('attentionRate','lower',v=>'≤ '+Math.round(v*100)+'%'),
+  'How many items in the cohort — first assigned in this period — needed a person to resolve a held interactive QA check. Counts each item once, and only interventions the ledger records as attention-resolved.')
+ if(benchmark.length){
+  const line=el('div',null,'row goal-work')
+  line.id='benchmark-work'
+  line.append(el('span','Benchmark work · '+quantity(benchmark.length,'item')+' · '+benchmark.filter(w=>w.live>from&&w.live<=now).length+' live in '+period+' · Excluded from every figure on this page.','meta'))
+  for(const w of benchmark)line.append(link('#'+w.id,'/factory?work='+w.id+'#detail'))
+  box.append(line)
+ }
+ return box
+}
+// Goals are read once per page load. A dashboard without a project file has none.
+let performanceConfig
+async function readPerformanceConfig(){
+ if(performanceConfig)return
+ try{
+  const r=await fetch('/api/performance-config',{signal:AbortSignal.timeout(2500)})
+  if(r.ok)performanceConfig=await r.json()
+  else if(r.status===404)performanceConfig={}
+ }catch{}
+}
+let reading,saving=false,pausedState
+function controls(){
+ $('actions').disabled=saving||typeof pausedState!=='boolean'
+ $('pause').disabled=pausedState===true
+ $('resume').disabled=pausedState===false
+}
+async function enableOperator(){
+ const response=await fetch('/api/operator',{cache:'no-store'})
+ if(!response.ok||(await response.json()).enabled!==true)return
+ if(page==='lead')$('lead-start').replaceChildren(link('Open private chat →','/lead/conversation'))
+ $('operator').hidden=false
+ $('access').textContent='Private operator'
+ controls()
+}
+async function submitAction(body){
+ if(saving||$('actions').disabled||$('operator').hidden)return
+ saving=true
+ controls()
+ const outcome=$('outcome')
+ outcome.textContent='Saving…'
+ outcome.className=''
+ try{
+  const response=await fetch('/api/operator',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
+  })
+  const result=await response.json()
+  if(!response.ok||result.ok!==true){
+   outcome.textContent=result.error||'Request declined.'
+   outcome.className='warn'
+  }else if(body.action==='add'){
+   $('add').reset()
+   outcome.textContent=result.id?'Added work #'+result.id+'.':'Work added.'
+  }else outcome.textContent=body.action==='pause'?'New assignments paused.':'New assignments allowed.'
+ }catch{
+  outcome.className='warn'
+  outcome.textContent='Could not confirm the change. Check the queue before trying again.'
+ }finally{
+  // Finish any earlier read before requesting a post-write snapshot.
+  await reading
+  pausedState=undefined
+  saving=false
+  controls()
+  refresh()
+ }
+}
+$('pause').onclick=()=>submitAction({action:'pause'})
+$('resume').onclick=()=>submitAction({action:'resume'})
+$('add').onsubmit=event=>{
+ event.preventDefault()
+ const fields=event.currentTarget.elements
+ for(const field of [fields.title,fields.criteria]){
+  if(!field.value.trim()){
+   $('outcome').textContent='Enter a title and acceptance criteria.'
+   field.focus()
+   return
+  }
+ }
+ submitAction({action:'add',title:fields.title.value.trim(),criteria:fields.criteria.value.trim(),
+  priority:Number(fields.priority.value),feature:Number(fields.feature.value)})
+}
+function refresh(){
+ if(reading||saving||document.hidden)return
+ reading=readState().finally(()=>{reading=null})
+ return reading
+}
+let engine
+async function readEngine(){
+ engine=null
+ try{
+  const r=await fetch('/api/version',{signal:AbortSignal.timeout(2500)})
+  if(r.ok)engine={...await r.json(),at:Date.now()}
+ }catch{}
+}
+async function readState(){
+ if(page==='product/architecture')window.loadArchitecture?.()
+ try{
+  const version=page==='releases'?readEngine():page==='performance'?readPerformanceConfig():null
+  // Feature flows read validator receipts, so Product → Features needs full events.
+  const response=await fetch(['overview','lead','product/architecture'].includes(page)?'/api/state?overview':'/api/state',{signal:AbortSignal.timeout(8000)})
+  if(!response.ok)throw Error('Ledger unavailable')
+  const {work,events,paused,qa_enabled,queue}=await response.json()
+  await version
+  setQA(qa_enabled)
+  snapshot=[work||[],events||[],paused,queue]
+  if(page==='product/quality')refreshFlowCoverage(...snapshot)
+  if(page==='product/quality')refreshCases(...snapshot)
+  report(...snapshot)
+  if(page==='product/quality')revealCheck()
+  pausedState=paused
+  $('sync').textContent='Updated '+new Date().toLocaleTimeString()
+  $('warning').hidden=true
+ }catch{
+  pausedState=undefined
+  $('warning').hidden=false
+  $('warning').textContent='Could not refresh this report. Previously loaded readings may be stale.'
+  $('sync').textContent='Offline'
+  if(!snapshot)for(const status of document.querySelectorAll('.link-status'))status.textContent='Linked work unavailable'
+  if(!$('report').children.length)$('report').textContent='Waiting for project history.'
+ }finally{controls(); window.positionHelp?.()}
+}
+if(isProduct)productHelp()
+if(page==='product'||page==='product/architecture')showMap()
+if(page==='product')loadWorkArchive()
+if(page==='lead'||page==='product/guide')enableOperator().catch(()=>{})
+if(page==='product/guide')loadGuide().catch(()=>{})
+document.addEventListener('visibilitychange',refresh)
+refresh()
+setInterval(refresh,10000)
+</script>
+</body></html>

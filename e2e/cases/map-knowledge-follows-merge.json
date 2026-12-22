@@ -1,0 +1,19 @@
+{
+  "id": "map-knowledge-follows-merge",
+  "title": "After a merge adds a module to src/merge-writer, the next loop pass serves a knowledge base revision that lists it and the Map shows it",
+  "description": "Over a real control plane, a real checkout and the loop's own cycle (the merge writer's step, then the architecture step): a merge that adds src/merge-writer/retrier.ts lands; the pass of the cycle that landed it extracts the new tip and posts the knowledge base revision whose merge-writer component lists the module, before any further cycle; once the deploy watch serves the merge, GET /api/architecture answers that revision and the Map in a real browser lists the module in the building's panel, which grows from a shed to a house. Screenshot at 1280 px.",
+  "tags": [
+    "dashboard",
+    "architecture"
+  ],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a real merge through the loop, the architecture pass that follows it, the deploy watch's serve, and the Map in a real browser",
+      "run": "npm run test:browser -- browser-tests/map-knowledge-follows-merge.spec.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

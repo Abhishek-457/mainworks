@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "Work table, filter, task page and guide distinguish Blocked, Waiting for review and Queued for testing, with one waiting label in the task header, including a refused head whose submitted Builder session still runs (GY-4652)",
+  "run": "node --import tsx tests/helpers/run-tests.ts tests/work-state-labels.test.ts tests/dashboard-simplification.test.ts",
+  "timeoutSeconds": 60
+}

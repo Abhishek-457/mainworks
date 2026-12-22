@@ -1,0 +1,16 @@
+{
+  "id": "diagnostic-closed-when-main-passes",
+  "title": "The loop closes a diagnostic item whose failing case already passes on a verified main commit, before any Builder launch",
+  "description": "Runs the real diagnostics into the release check's record: a nightly run files one item per failing case, a fix merges and the post-verify sweep passes one case. The loop's next cycle, with its production close effect against a temporary control plane, closes that item as superseded by the passing commit, its reason naming that commit, the failing commit and the merge between, and launches no Builder on it; the item whose case still fails is dispatched as today. No diagnostics or trial run during the cycle and the stored record is unchanged. A case failing again loses its fixed-on-main record. A refused close holds dispatch until retry succeeds, daily onboarding passes close their diagnostic, and successive gate writes retain only the newest 200 fixes.",
+  "tags": ["diagnostics"],
+  "target": "any",
+  "required": false,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a diagnostic item fixed on main is closed with the passing commit and merges named; one still failing is dispatched",
+      "run": "node --import tsx tests/helpers/run-tests.ts --test-name-pattern=e2e:diagnostic-closed-when-main-passes tests/diagnostic-closed-when-main-passes.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

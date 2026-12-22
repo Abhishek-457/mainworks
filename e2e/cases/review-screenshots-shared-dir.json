@@ -1,0 +1,22 @@
+{
+  "id": "review-screenshots-shared-dir",
+  "title": "A headless product review's screenshots post with its verdict and show on the item page; a page that did not load in time is a finding with its screenshot, not a failed review",
+  "description": "A headless product reviewer runs in a sandbox with its own /tmp and home (GY-3590). The launch names one screenshot directory the session and the launcher both see; a reviewer that saves its screenshot there and lists it as 'Screenshot: NAME' ends with a posted verdict whose image the item page serves. A deterministic runtime double saves the screenshot and answers. A page whose work snapshot does not answer within the wait is captured as it stood and listed as not loaded among the capture's findings, every other page's screenshot is kept, and the review runs with them (GY-5244). A real control plane and Postgres carry the review; the capture runs in a real browser.",
+  "tags": ["review", "product-review", "screenshots"],
+  "target": "any",
+  "required": true,
+  "steps": [
+    {
+      "kind": "command",
+      "name": "a product review of a UI change posts its verdict with screenshots shown on the item page",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/review-screenshots-shared-dir.test.ts",
+      "timeoutSeconds": 600
+    },
+    {
+      "kind": "command",
+      "name": "a page whose work snapshot never answers is captured as it stood and listed as not loaded, every other page is captured, and the review runs",
+      "run": "node --import tsx tests/helpers/run-tests.ts tests/product-review-page-not-loaded.test.ts",
+      "timeoutSeconds": 600
+    }
+  ]
+}

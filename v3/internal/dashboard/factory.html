@@ -1,0 +1,1317 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mainworks · Factory</title>
+<link rel="stylesheet" href="/dashboard.css">
+<script src="/theme.js"></script>
+<script defer src="/agents.js"></script>
+<script>
+// Early tab selection, like the theme: runs synchronously in <head> so a deep
+// link to Machines, Agents or Settings never flashes the Delivery pipeline
+// while /dispatch.js is still loading. The later updateTabs call owns the
+// final state; this only picks the same view before the first paint.
+;(()=>{const tab=new URLSearchParams(location.search).get('tab')
+ if(['machines','agents','settings'].includes(tab))document.documentElement.dataset.view=tab})()
+</script>
+<style>
+
+#delivery[hidden],#telemetry[hidden],#agents[hidden],#settings[hidden]{display:none}
+/* The early selection script marks the view before first paint, so the
+   requested tab is correct even while /dispatch.js has not run yet. */
+html[data-view=machines] #delivery,html[data-view=agents] #delivery,html[data-view=settings] #delivery{display:none}
+html[data-view=machines] #telemetry{display:block!important}
+html[data-view=agents] #agents{display:block!important}
+html[data-view=settings] #settings{display:block!important}
+.station .role{display:block;font:12px/1.35 system-ui;color:var(--muted);letter-spacing:0;text-transform:none;margin-top:4px}
+.station .split{display:block;font:11px/1.4 system-ui;color:var(--ink);letter-spacing:0;text-transform:none;margin-top:2px;overflow-wrap:anywhere}
+@media(max-width:500px){.station .role{font-size:10px}.station .split{font-size:9px}}
+#snapshot-date{color:var(--muted);font:14px system-ui}
+.ticket span{min-width:0;overflow-wrap:anywhere}
+.ticket .badge{flex-shrink:0}
+label,button{font:12px/1.5 var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+#status:before,.lamp{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 11px currentColor;margin-right:8px}
+button{cursor:pointer;background:#14222b;border:1px solid #3d555e;border-radius:6px;padding:10px 15px;color:#dce9ea}
+button:hover,button:focus-visible{border-color:var(--a)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:16px}
+article{position:relative;padding:19px 22px 22px;--accent:var(--a)}
+article:before{content:"";position:absolute;top:0;left:24px;width:48px;border-top:2px solid var(--accent)}
+article.alert{--accent:var(--b)}
+article .tag{color:var(--accent);font-size:11px}
+article h2{font-family:var(--mono);font-weight:500}
+.track{height:10px;background:#35454f;mask:repeating-linear-gradient(to right,black 0 calc(4% - 2px),transparent calc(4% - 2px) 4%)}
+.track div{height:100%;background:#a7c3d1}
+#machines article{container-type:inline-size}
+.readings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 20px;margin:14px 0 4px}
+@container (max-width:560px){.readings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:240px){.readings{grid-template-columns:minmax(0,1fr)}}
+.reading{min-width:0}
+.reading-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;margin-bottom:6px}
+.reading-head span{font:12px/1.5 var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.reading-head b{font:500 16px/1.4 var(--mono);color:var(--ink)}
+.reading.hot b{color:var(--b)}
+@media(max-width:500px){.reading-head span{font-size:11px;letter-spacing:.5px}}
+.track div.cpu{background:var(--a)}
+.track div.io{background:#88caff}
+.track div.hot{background:var(--b)}
+[data-theme=light] .track div.io{background:#1d63a8}
+.extra{border-top:1px solid var(--line);padding-top:13px;margin-top:16px;font:12px/1.5 var(--mono);color:#b2c6cf}
+.extra span:last-child{color:var(--accent)}
+.strip,aside{margin:18px 0;padding:18px 24px}
+aside{background:#111e27;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+aside h2{font-size:18px;margin:3px 0 4px}
+.strip{margin:0 0 30px;background:linear-gradient(120deg,#172d37,#0f1d27 75%);border-color:#385361}
+.line-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.line-head h2{margin-right:auto}
+.output{display:flex;align-items:center;gap:10px;color:var(--a);font:13px var(--mono);letter-spacing:1px;text-transform:uppercase}
+#live{font:24px/1.35 var(--mono);letter-spacing:3px;padding:0 5px 0 8px;border:1px solid #375860;border-radius:5px;background:linear-gradient(#0a141b 49%,#21343b 50%,#101f27 52%);box-shadow:inset 0 2px 4px #0007}
+.metrics{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:16px 0 20px;row-gap:18px}
+.station{position:relative;text-align:center;color:var(--signal);min-width:0}
+.station svg{display:block;width:78%;max-width:116px;margin:auto}
+.station text{fill:currentColor;font-family:var(--mono)}
+.station .key{color:#c2d4da;letter-spacing:.5px}
+.station:not(:last-child):after{content:"";position:absolute;top:42%;left:88%;width:24%;height:10px;background:#537582;clip-path:polygon(0 40%,64% 40%,64% 0,100% 50%,64% 100%,64% 60%,0 60%)}
+.station.idle{color:#869ea9}
+.station.busy .key{color:var(--signal)}
+.readout{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;padding-top:14px;border-top:1px solid var(--line);color:#bdd0da;font-size:14px}
+.readout a{margin-left:auto}
+#queue-why{flex:1 1 100%;font-size:14px;margin:0;overflow-wrap:anywhere}
+#queue-why a{margin-left:0}
+#test-filter{margin:10px 16px;padding:8px 12px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:transparent}
+#rework{font:14px var(--mono)}
+.machines-head{margin-bottom:14px;gap:8px}
+@media(max-width:1080px){
+ .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .station:nth-child(4){grid-area:2/3}
+ .station:nth-child(5){grid-area:2/2}
+ .station:nth-child(6){grid-area:2/1}
+ .station:nth-child(4):after,.station:nth-child(5):after{left:-12%;transform:rotate(180deg)}
+ .station:nth-child(3):after,.station:nth-child(6):after{top:calc(100% + 6px);width:18px;left:calc(50% - 9px);transform:rotate(90deg)}
+ .metrics{row-gap:22px}
+ .station svg{max-width:96px}
+}
+footer{color:var(--muted);font-size:13px;padding:0 0 40px}
+details{margin:12px 0}summary{cursor:pointer;color:#c1d1d7}
+@media(max-width:900px){aside{grid-template-columns:1fr}}
+@media(max-width:500px){.strip,aside,article{padding:16px}.strip{padding:14px 8px}.line-head,.readout{padding-inline:6px}.line-head{gap:6px}
+.line-head h2{font-size:18px}.output{font-size:11px;gap:5px}#live{font-size:19px}
+.station .key{font-size:10px;letter-spacing:0}.readout a{margin-left:0}}
+
+.badge{border-radius:6px;font:600 12px/1.7 var(--mono);padding:1px 7px}
+.ticket small{color:var(--muted);font:13px system-ui;letter-spacing:0;text-transform:none}
+h3,dt{font-size:13px;color:var(--muted);font-weight:600}
+.timeline button{color:#102922;font-weight:650;background:var(--a);font-size:14px;min-height:40px}
+.timeline input{flex:1;min-width:60px;accent-color:var(--a);min-height:38px;margin:0}
+#follow{background:#294b50;color:white}
+.timeline{flex-wrap:wrap}
+#position{font:13px/1.5 var(--mono);color:#dfefea}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:20px;margin:20px 0 50px}
+.head{padding:18px 20px;min-height:72px;border-bottom:1px solid var(--line)}
+.head button{color:var(--a);font-weight:630;background:#193732;font-size:14px}
+#tickets{max-height:65vh;overflow:auto}
+.ticket{width:100%;border-radius:0;text-align:left;padding:16px 20px;gap:8px;justify-content:space-between;border-bottom:1px solid var(--line)}
+.ticket:last-child{border-bottom:0}
+.ticket:hover{background:#213945}
+.ticket[aria-current=true]{background:#193732;box-shadow:inset 4px 0 var(--a)}
+.ticket b{display:block;font-weight:630;line-height:1.36}
+.ticket small{display:block;margin-top:4px}
+.badge{background:#283c45;color:#c2d6df;flex:none}
+.badge.ready,.badge.queued,.badge.rework,.badge.approved,.badge.merged,.badge.released{background:#443226;color:var(--b)}
+.badge.live{background:#153d34;color:var(--a)}
+#detail{padding:20px;scroll-margin-top:10px}
+#detail h2{font-size:23px;margin:10px 0}
+#detail h3{margin:20px 0 5px}
+.prompt{font-weight:560;color:var(--a)}
+.reason{background:#362821;padding:12px;border-radius:8px;color:#ffd6b5;margin-top:14px}
+.copy{white-space:pre-wrap}
+dl{display:grid;grid-template-columns:86px minmax(0,1fr);gap:8px 12px;border-block:1px solid var(--line);padding:14px 0;margin-top:20px}
+dd{font:13px/1.55 var(--mono)}
+ol{list-style:none;padding:0;margin:0}
+li{padding:11px 0;border-bottom:1px solid var(--line)}
+li:last-child{border:0;padding-bottom:0}
+li b{font-weight:610}
+li .copy{font-size:14px;margin-top:6px;max-height:16em;overflow:auto}
+.quiet{padding:22px 20px;color:var(--muted)}
+
+.timeline,.ticket{display:flex;align-items:center;gap:12px}
+.ticket{font:15px system-ui;letter-spacing:0;text-transform:none;background:transparent;border:0;border-bottom:1px solid var(--line)}
+.station,#rework{background:none;border:0;padding:0}
+.station:hover,.station[aria-pressed=true],.output[aria-pressed=true],#rework[aria-pressed=true]{background:#7af2d010;box-shadow:inset 0 0 0 1px var(--a)}
+.station:after{pointer-events:none}
+.output{padding:4px 8px}
+#rework:empty{display:none}
+#inspect{margin-left:auto;color:var(--a)}
+#position{margin-left:auto}
+#mode{color:var(--b)}
+#inspector{margin-top:18px}
+.moving{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--a);box-shadow:0 0 14px var(--a);pointer-events:none}
+#detail summary{color:var(--a)}
+#detail dl{margin:8px 0}
+@media(max-width:760px){.workspace{grid-template-columns:1fr;gap:12px;margin:12px 0}.ticket,.head,#detail{padding:14px}.timeline{gap:6px}#position{width:100%}.timeline button,#pause{font-size:11px;padding:6px}.timeline input{width:64px}#inspect{margin:0}}
+
+#detail ol{max-height:min(42vh,24rem);overflow:auto;scrollbar-gutter:stable;padding-right:8px}
+#detail ol:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.return-reason{padding:12px 0;border-bottom:1px solid var(--line)}
+.return-reason p{margin:5px 0}
+.verdict{border-left:2px solid var(--a);background:#0e1c24;padding:10px 12px;margin:10px 0}
+.verdict.warn{border-color:currentColor}
+.verdict p{margin-top:5px;color:var(--ink);font-size:14px}
+#detail .receipt-note{font-size:13px;color:var(--muted);margin-top:4px}
+:is(.verdict,.return-reason) .shot{width:min(100%,320px)}
+:is(.verdict,.return-reason) video.shot{aspect-ratio:auto;object-fit:contain;background:#000}
+
+.columns,.work-view .line-head,.work-view .metrics,.work-view .readout,.work-view .timeline{display:none}
+.work-view .workspace{grid-template-columns:1fr}
+.work-view #tickets{max-height:62vh}
+.work-view .ticket,.work-view .columns{display:grid;grid-template-columns: minmax(100px,1fr) minmax(0,5fr) minmax(120px,1.3fr) 122px;gap:14px;align-items:center;padding:12px 18px}
+.work-view .columns{font:12px var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.work-view .ticket small{margin:0}
+.work-view .ticket{cursor:pointer}
+.work-view .ticket button{display:block;width:100%;padding:0;border:none;background:transparent;font:inherit;letter-spacing:inherit;color:inherit;text-transform:none;text-align:left;overflow-wrap:anywhere}
+.work-view .ticket button:focus-visible{outline:2px solid var(--a)}
+.work-view .ticket b{font-weight:500}
+.work-view .ticket .badge{justify-self:start}
+@media(max-width:760px){
+ .work-view .columns{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .work-view .ticket{grid-template-columns:1fr minmax(0,48%);padding:12px;gap:6px}
+ .work-view .ticket span:nth-child(2){grid-column:1/-1}
+ .work-view .ticket>small:last-child{grid-column:2;grid-row:1;overflow-wrap:anywhere;text-align:right}
+ .work-view .ticket span:nth-child(3){grid-column:1/-1}
+}
+#agents .agents-head{margin-bottom:14px;gap:8px}
+.agent-list{list-style:none;margin:0;padding:0 20px}
+.agent-list li{padding:14px 0}
+.agent-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr);gap:6px 20px;align-items:start}
+.agent-name b{display:block;font:600 16px/1.4 var(--mono);overflow-wrap:anywhere}
+.agent-name .meta,.agent-status .meta,.agent-load span{display:block}
+.agent-name .agent-setup{font-size:13px;overflow-wrap:anywhere}
+.agent-status b{font:600 15px/1.4 var(--mono)}
+.agent-status .mark{display:inline-block;width:1.5em;font:600 15px/1.4 var(--mono)}
+.agent-row[data-status=exhausted] :is(.mark,.agent-status b){color:var(--b)}
+.agent-row[data-status=available] .mark{color:var(--a)}
+.agent-seen{font-size:13px;color:var(--muted)}
+#agent-pools{margin:0;padding:12px 20px 16px;border-top:1px solid var(--line)}
+#agent-pools dl{grid-template-columns:auto minmax(0,1fr);margin:12px 0}
+#agent-pools p{font-size:14px;margin-top:10px}
+#agent-pools code{font:13px var(--mono)}
+[data-theme=light] #agent-pools summary{color:var(--ink)}
+@media(max-width:760px){.agent-list{padding:0 14px}.agent-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px}.agent-status{text-align:right}.agent-load,.agent-seen{grid-column:1/-1}#agent-pools{padding:12px 14px 14px}}
+#settings .settings-head{margin-bottom:14px;gap:8px}
+#settings .panel{padding:4px 20px 18px}
+#settings h3{margin:18px 0 6px}
+#settings dl{grid-template-columns:minmax(0,14em) minmax(0,1fr);margin:0}
+#settings p{font-size:14px;margin-top:10px}
+#settings code{font:13px var(--mono)}
+.limit-list{list-style:none;margin:0;padding:0}
+.limit-list li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.4fr);gap:2px 16px;align-items:start}
+.limit-list li.quiet{display:block}
+.limit-list b{display:block;font:600 15px/1.4 var(--mono);overflow-wrap:anywhere}
+@media(max-width:760px){#settings .panel{padding:4px 14px 14px}#settings dl{grid-template-columns:minmax(0,1fr);gap:2px 0}#settings dd{margin-bottom:8px}.limit-list li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.limit-list li>:last-child{grid-column:1/-1}}
+</style><script defer src="/help.js"></script></head>
+<body><header>
+<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 27V7l10 7V7l10 7V5h5v22Z" fill="none" stroke="#7af2d0" stroke-width="2"/><path d="M8 22h4m3 0h4m3 0h3" stroke="#ffab67" stroke-width="3"/></svg><span class="brand-text"><span class="brand-line">Mainworks</span></span></div>
+<nav aria-label="Main"><a href="/overview">Overview</a><a href="/product">Product</a><a href="/factory" aria-current="page">Factory</a><a href="/lead">Lead</a><a href="/performance">Performance</a></nav>
+<small id="status" role="status">Connecting</small><a class="help-link" href="/help" title="Mainworks guide" aria-label="Mainworks guide">?</a></header>
+<main>
+<div class="row intro"><div><small><span id="scope">Pilot · This project</span></small><h1>Factory floor</h1></div><button id="pause">Freeze display</button></div>
+<nav class="subtabs" aria-label="Factory views"><a id="delivery-tab" href="/factory">Delivery</a><a id="work-tab" href="/factory?tab=work">Work</a><a id="machines-tab" href="/factory?tab=machines">Machines</a><a id="agents-tab" href="/factory?tab=agents">Agents</a><a id="settings-tab" href="/factory?tab=settings">Settings</a></nav>
+<div id="agents" hidden>
+<div class="row agents-head"><div><h2>Agents<mw-help label="About agent status">See which agents can take work. Unknown means the last health check expired or is missing. Busy slots count only this project. The list refreshes every 10 seconds while visible. Freezing the display leaves dispatch running.</mw-help></h2></div><p id="agent-summary" role="status">Reading agent status…</p></div>
+<section class="panel" aria-label="Configured agents"><ul id="agent-list" class="agent-list"></ul>
+<details id="agent-pools"><summary>Pools and setup</summary><dl><dt>Builder pool</dt><dd id="pool-builders">—</dd><dt>Reviewer pool</dt><dd id="pool-reviewers">—</dd><dt>Shared registry</dt><dd id="pool-registry">—</dd></dl>
+<p>Pools come from <code>BuilderAccounts</code> and <code>ReviewAccounts</code> in the project file. Health comes from the shared <code>Registry</code> file. Counts describe configuration, not availability. Without pools, Builders and Code Reviewers use the project’s single identity.</p>
+<p>Session totals, release strategy, batch size and timeouts are under <a id="agents-settings-link" href="/factory?tab=settings">Settings</a>.</p>
+<p>On the Coordinator, run <code>mw agents</code> for full health records and <code>mw attention</code> for account waits and parked items. Keep that output private. This tab is read only. Change these settings in the project file.</p></details></section>
+</div>
+<div id="settings" hidden>
+<div class="row settings-head"><div><h2>Effective limits<mw-help label="About effective limits">Check how many sessions can run at once. Account availability refreshes every 10 seconds. Delivery limits come from the settings loaded at startup. A value that cannot be read shows as unknown, never as an estimate.</mw-help></h2></div><p id="settings-summary" role="status">Reading limits…</p></div>
+<section class="panel" aria-label="Effective limits">
+<h3>Accounts and sessions</h3>
+<dl><dt>Configured accounts</dt><dd id="limit-accounts">—</dd><dt>Builder pool</dt><dd id="limit-builders">—</dd><dt>Reviewer pool</dt><dd id="limit-reviewers">—</dd><dt>Sessions in use</dt><dd id="limit-total">—</dd></dl>
+<ul id="limit-sessions" class="limit-list"></ul>
+<p>A session is one concurrent run an alias accepts, as its health record states. Sessions in use count this project’s unexpired assignments, so another project sharing an alias can hold the rest. Stale or missing records add no capacity. An exhausted or unavailable alias keeps its configured sessions but takes no new work.</p>
+<h3>Delivery</h3>
+<dl><dt>Release strategy</dt><dd id="limit-strategy">—</dd><dt>Maximum batch size</dt><dd id="limit-batch">—</dd><dt>Parallel tests for this project</dt><dd id="limit-lanes">—</dd><dt>Assignment timeout</dt><dd id="limit-timeout">—</dd><dt>Merge writer</dt><dd id="limit-writer">—</dd><dt>Code review</dt><dd id="limit-reviewer">—</dd><dt>Lead planner</dt><dd id="limit-planner">—</dd><dt>Lead follow-up</dt><dd id="limit-followup">—</dd><dt>Lead QA holds</dt><dd id="limit-leadqa">—</dd><dt>Browser QA limits</dt><dd id="limit-browser-qa">—</dd><dt>Test Runner slots per host</dt><dd id="limit-testslots">—</dd><dt>Project tests on this host</dt><dd id="limit-testlimit">—</dd></dl>
+<h3>Sessions, loop workers and machines</h3>
+<p>If tests run one at a time, check how <code>mw loop</code> starts. It starts with ten workers by default, or one per lane when you configure more than ten lanes. Check the <code>-workers</code> option. With <code>-workers 1</code>, only one task can run at a time. Two simultaneous tests need two free workers and two free test slots on eligible machines. This page cannot see the running worker count.</p>
+<p id="limit-machines">—</p>
+<p id="limit-testwaits">—</p>
+<h3>Plan a browser QA limit</h3>
+<p id="limit-qa-plan">—</p>
+<div id="limit-qa-edit" hidden>
+ <p><label for="qa-steps">Steps per run</label> <input id="qa-steps" type="number" min="1" max="60" step="1" size="4"> <label for="qa-minutes">Minutes per run</label> <input id="qa-minutes" type="number" min="1" max="30" step="1" size="4"> <button id="qa-reset" type="button">Reset to actual values</button></p>
+ <p id="qa-note" role="status"></p>
+ <p>Configuration for the project file on the Coordinator:</p>
+ <pre id="qa-snippet" class="copy"></pre>
+</div>
+<h3>Change a setting</h3>
+<p>Edit the project file on the Coordinator: <code>BuilderAccounts</code> and <code>ReviewAccounts</code> for pools, <code>ReleaseStrategy</code>, <code>MaxBatchSize</code> and <code>BatchGroups</code> for batching, <code>TestLanes</code> for the maximum number of changes testing or awaiting approval at once, <code>Seconds</code> for the timeout, <code>Machines</code> for host limits, <code>Planner</code> with <code>LeadFollowUp</code> for the Lead roles and <code>LeadQA</code> for automatic Lead investigation of blocked QA holds and <code>InteractiveSteps</code> with <code>InteractiveMinutes</code> for browser QA steps and time. These change the policy, so pause and drain first. <code>LeadQA</code> is the exception: it never changes a check, so restart each <code>mw loop</code> after changing it. The browser QA limits share that exception, so a run held at a limit can be retried after raising them. Run <code>mw lead-setup</code> to wire and check both Lead executables together and <code>mw qa-setup</code> to check browser QA. Configured sessions and credit come from the trusted adapter that writes the shared <code>Registry</code>. Run <code>mw agents</code> on the Coordinator for full records. This page changes nothing.</p>
+</section></div>
+<section id="delivery" class="strip" aria-label="Delivery pipeline">
+ <div class="line-head">
+  <h2>Delivery pipeline<mw-help label="How to read the pipeline">Select a stage to see each item and what it needs next. Testing includes changes waiting to start. Blocked items need help. Parked items need a retry decision. Live means the deployed check passed.</mw-help></h2>
+  <button class="output" data-stage="live">Live <b id="live">—</b></button>
+ </div>
+ <div id="flow" class="metrics"></div>
+ <div class="readout"><span id="job">Reading pipeline…</span><button id="rework" data-stage="rework"></button><button id="inspect" aria-controls="inspector" aria-expanded="false">Inspect work &amp; replay</button><p id="queue-why" hidden></p></div>
+<div id="inspector" tabindex="-1" hidden>
+ <p id="warning" role="alert" hidden></p>
+ <div class="timeline"><strong id="mode"></strong>
+   <button id="play" disabled>Replay</button>
+   <input id="cursor" type="range" min="0" max="0" value="0" aria-label="Position in event history" disabled>
+   <button id="follow" disabled>Return to now</button>
+   <output id="position"></output>
+  </div>
+ <div id="find-work" class="table-filters" hidden>
+  <input type="search" id="query" aria-label="Search work" placeholder="Search ID, title, goal or commit">
+  <select id="goal-filter" aria-label="Filter by goal"><option value="">All goals</option><option value="none">No goal recorded</option></select>
+  <select id="source-filter" aria-label="Filter work"><option value="">All work</option><option value="current">Current work</option><option value="active">In flight</option><option value="held">Held</option><option value="ready">Up next</option><option value="live">Live</option><option value="archive">Archived work</option></select>
+ </div>
+ <div id="snapshot-date" role="status"></div>
+ <div class="workspace">
+  <section class="panel"><div class="row head"><h2><span id="listTitle">Work</span><mw-help label="About work items">Select an item to see its history. Archived items show where work stopped and never count as active. A dash means the information is missing. Search covers current and archived work together.</mw-help></h2><button id="clear" hidden>Show all</button></div><select id="test-filter" aria-label="Filter testing" hidden><option value="testing">All testing</option><option value="queued">Before tests</option><option value="verifying">Tests started</option></select><div id="pages" hidden></div><div id="workTable"><div class="columns" role="row"><span role="columnheader">State</span><span role="columnheader">Work item</span><span role="columnheader">Owner · Commit</span><span role="columnheader">Updated</span></div><div id="tickets"></div></div>
+</section>
+  <section id="detail" class="panel" aria-label="Work details" tabindex="-1"><p>Select a work item to see its history.</p></section>
+ </div>
+</div>
+</section>
+<div id="telemetry" hidden>
+<div class="row machines-head"><div><h2>Machine telemetry<mw-help label="About readings">These numbers include everything running on each machine. They refresh every 10 seconds. Freezing this view leaves jobs running. Check worker limits, credits and queues separately.</mw-help></h2></div><p id="summary">Sampling the machines…</p></div>
+<section class="grid" id="machines" aria-label="Machine readings"></section>
+<aside><div><small>Operating note</small><h2 id="note">Waiting for readings</h2><p id="why">The readings cover all processes on each machine.</p></div><div><small>Dispatch policy</small><h2>Parallel Builders · One merge at a time<mw-help label="Dispatch requirements">A machine can look idle and still be unavailable. Remote tests need a free slot, the right test image, enough disk space and a disk that can keep up. Readings here cover the whole host.</mw-help></h2></div></aside>
+<footer><details><summary>How to read the instruments</summary><p>Each host shows four bars from 0 to 100%. CPU shows busy time over one second across all logical CPUs, excluding I/O wait. I/O pressure is the Linux PSI “some” 10-second average. It measures time when at least one task was stalled on I/O. It is independent of CPU utilization. Amber marks a 60-second I/O average of at least 20% or a home filesystem at least 90% used. These are display hints only. Memory excludes available RAM. Disk shows used space as a share of used plus available space on /home.</p></details>Read only</footer></div>
+</main>
+<script src="/pager.js"></script>
+<script src="/dispatch.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+function point(angle,r){let a=angle*Math.PI/180;return [100+Math.sin(a)*r,98-Math.cos(a)*r]}
+function line(a,r,R,color,width){let [x,y]=point(a,r),[X,Y]=point(a,R);return '<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+color+'" stroke-width="'+width+'"/>'}
+function arc(r,end,color,w){return '<path d="M'+point(-125,r)+' A'+r+' '+r+' 0 '+(end>55?1:0)+' 1 '+point(end,r)+'" stroke="'+color+'" fill="none" stroke-width="'+w+'"/>'}
+function reading(name,v,shown,kind){
+ const width=Math.min(100,Math.max(0,v))
+ return '<div class="reading'+(kind==='hot'?' hot':'')+'"><div class="reading-head" aria-hidden="true"><span>'+name+'</span><b>'+shown+'</b></div><div class="track" role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+width+'" aria-valuetext="'+shown+'"><div class="'+kind+'" style="width:'+width+'%"></div></div></div>'
+}
+function render(samples){
+ const online=samples.filter(s=>!s.Offline)
+ $('machines').replaceChildren()
+ for(let s of samples){
+ const card=document.createElement('article'),hot=s.Minute>=20,full=s.Disk>=90
+ if(hot||full||s.Offline)card.className='alert'
+ const tag=s.Offline?'No signal':hot?'I/O pressure':full?'Disk space':'Reporting'
+ card.innerHTML='<div class="row"><h2></h2><span class="tag"><i class="lamp"></i>'+tag+'</span></div>'
+ card.querySelector('h2').textContent=s.Host
+ if(s.Offline)card.insertAdjacentHTML('beforeend','<p>Sample unavailable. No capacity estimate.</p>')
+ else card.insertAdjacentHTML('beforeend','<div class="key">'+s.CPUs+' logical CPUs</div><div class="readings">'+reading('CPU busy',s.Busy,s.Busy.toFixed(1)+'%','cpu')+reading('I/O pressure',s.IO,s.IO.toFixed(1)+'%',hot?'hot':'io')+reading('Memory',s.Memory,Math.round(s.Memory)+'%','')+reading('Disk',s.Disk,Math.round(s.Disk)+'%',full?'hot':'')+'</div><div class="row extra"><span>'+Math.round(s.Free)+' GiB free</span><span>I/O · 1 min &nbsp; '+s.Minute.toFixed(1)+'%</span></div>')
+ $('machines').append(card)
+ }
+ $('summary').textContent=samples.length?online.length+' of '+samples.length+' hosts reporting · '+online.reduce((n,s)=>n+s.CPUs,0)+' logical CPUs':'No hosts configured for this pilot.'
+ const worst=online.sort((a,b)=>b.Minute-a.Minute)[0]
+ $('note').textContent=!worst?'No current sample':worst.Minute>=20?'Inspect I/O on '+worst.Host:'No sustained I/O alert on reporting hosts'
+ $('why').textContent=!worst?'Missing telemetry is not idle capacity.':worst.Minute>=20?'At least one task waited on I/O for about '+Math.round(worst.Minute)+'% of the last minute. Check disk activity before adding jobs.':''
+}
+
+const stages={ready:'Ready',building:'Building',testing:'Testing',review:'Review',validation:'Validation',approved:'Approved',merged:'Merged',released:'Released'}
+// The ledger keeps the two states separate for history and existing links.
+const dialStage=s=>s==='queued'||s==='verifying'?'testing':s
+const matchesStage=s=>!filter||s===filter||dialStage(s)===filter
+function station(stage,label,n,total,run,waiting,blocked=0,parked=0){
+ const angle=-125+(total?250*n/total:0)
+ const alert=blocked||parked||(stage==='testing'&&waiting)
+ const color=alert?'var(--b)':stage==='merged'||stage==='released'?'#88caff':'var(--a)'
+ let dial=arc(90,125,'#42606e',2)+arc(80,125,'#304954',10)
+ if(n)dial+=arc(80,angle,color,10)
+ for(let i=0;i<=20;i++)dial+=line(-125+i*12.5,i%5?61:54,69,n&&i*total<=20*n?color:'#68838f',i%5?2:4)
+ const size=Math.min(60,166/String(n).length)
+ // Compact split. Running needs an active assignment (replay: a recorded one,
+ // the present: also an unexpired lease). Waiting includes prerequisites. Blocked and
+ // parked items are held and never count as waiting.
+ const split=[[run,'running'],[waiting,'waiting'],[blocked,'blocked'],[parked,'parked']].filter(([k])=>k).map(([k,word])=>k+' '+word).join(' · ')
+ const holds=(blocked?' · '+blocked+' blocked':'')+(parked?' · '+parked+' parked':'')
+ const counts=n?(stage==='ready'?' · '+waiting+' waiting':' · '+run+' running · '+waiting+' waiting')+holds:''
+ return '<button data-stage="'+stage+'" class="station '+(n?'busy':'idle')+'" style="--signal:'+color+'">'+
+  '<svg role="img" aria-label="'+label+', '+n+' of '+total+' unfinished'+counts+'" viewBox="0 0 200 165">'+
+  '<path d="M25 151 A92 92 0 1 1 175 151Z" fill="#0a1720"/>'+dial+
+  '<text x="100" y="119" text-anchor="middle" font-size="'+size+'">'+n+'</text></svg>'+
+  '<span class="key">'+label+'</span><span class="role">'+(cursor!==null&&['validation','released'].includes(stage)?'QA checks':stageRole[stage])+'</span>'+(n?'<span class="split">'+split+'</span>':'')+'</button>'
+}
+function delivery(s){
+ const counts={},runs={},waits={},blocks={},parks={}
+ const past=!!s.past,now=Date.now()
+ const queue=new Map((s.queue||[]).map(q=>[q.work_id,q]))
+ const add=(group,stage)=>{group[stage]=(group[stage]||0)+1}
+ let oldest=Infinity
+ for(const w of s.work){
+  const stage=dialStage(w.stage)
+  add(counts,stage)
+  // Rework has no dial, but its holds still count in the summary.
+  if(!(stage in stages)&&w.stage!=='rework')continue
+  // Running means an active assignment for this work item, never a session.
+  // Live, an assignment only counts with an unexpired lease. Blocked and
+  // parked items never count as runnable waits. Replay reads each hold from
+  // the recorded events, never from today's state.
+  const assigned=past?!!w.owner:!!w.owner&&!!w.expires&&Date.parse(w.expires)>now
+  const hold=past?w.hold||'':holdKind(w,queue.get(w.id))
+  const group=stage!=='ready'&&assigned?runs:hold==='blocked'?blocks:hold==='parked'?parks:waits
+  add(group,stage)
+  // Exclude holds and assignments from the oldest waiting update.
+  if(group===waits&&w.stage==='queued'&&Date.parse(w.updated_at))oldest=Math.min(oldest,Date.parse(w.updated_at))
+ }
+ const live=counts.live||0,active=s.work.length-live-(counts.archived||0)
+ const total=group=>Object.values(group).reduce((n,k)=>n+k,0)
+ const blocked=total(blocks),parked=total(parks)
+ const focus=document.activeElement.closest('#flow button')?.dataset.stage
+ $('flow').innerHTML=Object.entries(stages).map(([stage,label])=>station(stage,label,counts[stage]||0,active,runs[stage]||0,waits[stage]||0,blocks[stage]||0,parks[stage]||0)).join('')
+ if(focus)$('flow').querySelector('[data-stage="'+focus+'"]').focus({preventScroll:true})
+ for(const b of document.querySelectorAll('[data-stage]')){
+  b.disabled=paused
+  b.setAttribute('aria-pressed',b.dataset.stage===dialStage(filter))
+ }
+ $('live').textContent=String(live)
+ const reworkHolds=[blocks.rework&&blocks.rework+' blocked',parks.rework&&parks.rework+' parked'].filter(Boolean)
+ $('rework').textContent=['↶ Rework '+(counts.rework||0),stageRole.rework,...reworkHolds].join(' · ')
+ $('live').parentNode.setAttribute('aria-label','Live '+live+' · Live check passed')
+ $('rework').classList.toggle('warn',!!counts.rework)
+ const notes=[active?active+' unfinished':'No unfinished work']
+ if(counts.held)notes.push(counts.held+' held')
+ if(s.paused)notes.unshift('Assignments paused')
+ // Holds count across every unfinished stage, including rework.
+ if(blocked)notes.push(blocked+' blocked for human attention')
+ if(parked)notes.push(parked+' auto-parked')
+ if(oldest<Infinity)notes.push('Oldest waiting test updated '+new Date(oldest).toLocaleString())
+ $('job').textContent=notes.join(' · ')
+ $('job').classList.toggle('warn',!!(s.paused||waits.testing||counts.held||blocked||parked))
+ whyQueued(s,blocked,parked)
+}
+// Queue reasons only describe changes that have not started testing.
+function whyQueued(s,blocked,parked){
+ const box=$('queue-why')
+ const nodes=[]
+ if(!s.past){
+  if(blocked)nodes.push('Open a blocked item to see what needs fixing. ')
+  if(parked)nodes.push('The Lead or an operator can retry parked items. ')
+  const byID=new Map((s.queue||[]).map(q=>[q.work_id,q]))
+  const counts={}
+  let lane
+  for(const w of s.work)if(w.stage==='queued'){
+   const q=byID.get(w.id)
+   if(holdKind(w,q))continue
+   const reason=q?.reason||(s.paused?'paused':'unknown')
+   if(reason==='lane')lane??=q
+   counts[reason]=(counts[reason]||0)+1
+  }
+  if(lane){
+   const link=el('a','#'+lane.blocker+' · '+stageLabel(lane.blocker_stage||''))
+   link.href='/factory?work='+lane.blocker+'#detail'
+   if(lane.test_lanes)nodes.push((lane.lanes_busy||0)+' of '+lane.test_lanes+' test lanes in use. ')
+   nodes.push(counts.lane+' waiting on earlier work, including ',link,'. ')
+  }
+  const words={order:'waiting their turn',slot:'waiting for a free test slot',paused:'paused until assignments resume',retry:'waiting to retry',dependency:'waiting for prerequisites',assigned:'assigned to a Test Runner',next:'ready to start',unknown:'with no recorded reason'}
+  const rest=Object.entries(counts).filter(([reason])=>reason!=='lane').map(([reason,n])=>n+' '+(words[reason]||words.unknown))
+  if(rest.length)nodes.push('Before testing: '+rest.join(' · ')+'.')
+ }
+ box.hidden=!nodes.length
+ box.replaceChildren(...nodes)
+}
+let paused=false
+const pending=new Map()
+async function sample(path,show,unavailable){
+ if(pending.has(path))return
+ const controller=new AbortController()
+ pending.set(path,controller)
+ const timeout=setTimeout(()=>controller.abort(),path===full?30000:8000)
+ try{
+  const r=await fetch(path,{signal:controller.signal})
+  if(!r.ok)throw Error()
+  const data=await r.json()
+  if(pending.get(path)===controller)show(data)
+ }catch{
+  if(pending.get(path)===controller)unavailable()
+ }finally{
+  clearTimeout(timeout)
+  if(pending.get(path)===controller)pending.delete(path)
+ }
+}
+
+let work=[],events=[],projectPaused=false,cursor=null,timer=null,queueState
+let deliveryBack='',tableView=false,lastHistory=0,selected=0,displayed=0,filter='',jump=false
+const full='/api/state',compact=full+'?overview'
+const prompts = {
+  ready: 'A Builder can claim this work.',
+  building: 'The Builder prepares a commit for testing.',
+  queued: 'Waiting for a Test Runner to claim the job.',
+  verifying: 'The Test Runner checks the proposed integration.',
+  review: 'Waiting for an independent Code Reviewer.',
+  validation: 'Waiting for pre-merge QA checks.',
+  approved: 'Ready for the Merge writer.',
+  merged: 'Waiting to deploy. Changes deploy one at a time, in merge order.',
+  released: 'Waiting for QA checks on the deployed revision.',
+  live: 'The live check passed.',
+  rework: 'The Builder needs to address the findings.'
+};
+// The list title, badges and meta use the stage's public name.
+const label=s=>s==='queued'?'Before tests':stageLabel(s)
+const date = s => new Date(s).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
+const stamp = s => Date.parse(s) || 0;
+function el(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function age(s, end) {
+  if (!stamp(s)) return '';
+  const mins = Math.max(0,Math.floor((end-stamp(s))/60000));
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins+'m ago';
+  return Math.floor(mins/60)+'h '+(mins%60)+'m ago';
+}
+function returned(e){return e.stage==='rework'&&['failed','retry','conflict'].includes(e.action)}
+// Activity reads as plain sentences. Every word comes from this page. The only
+// recorded values shown are times, a short revision and a validated test count.
+const capital=s=>s.charAt(0).toUpperCase()+s.slice(1)
+function task(e){
+  if(e.actor==='Validator')return e.environment==='live'||['released','live'].includes(e.stage)?'the live check':'candidate validation'
+  return {'Builder':'building','Test Runner':'testing','Code Reviewer':'code review','Merge writer':'the merge','Deployer':'deployment'}[e.actor]||'this step'
+}
+function testCount(e){return Number.isInteger(e.tests)&&e.tests>0&&e.tests<1e6?e.tests:0}
+function headline(e){
+  const what=task(e),validator=e.actor==='Validator'
+  switch(e.action){
+  case 'assigned':return validator?capital(what)+' started':recordedRole(e)+' started '+what
+  case 'recovered':return (validator?capital(what)+' resumed':recordedRole(e)+' resumed '+what)+' after an expired assignment'
+  case 'passed':{
+    const n=testCount(e)
+    if(e.actor==='Test Runner')return 'Tests passed'+(n?' · '+n+(n===1?' test':' tests'):'')
+    return {'Builder':'Builder submitted a change','Code Reviewer':'Code review approved','Merge writer':'Merged into main','Deployer':'Deployed'}[e.actor]||capital(what)+' passed'
+  }
+  case 'failed':return returned(e)?'Returned for rework':capital(what)+' failed'
+  case 'retry':return returned(e)?'Returned for rework':capital(what)+' interrupted · will run again'
+  case 'waiting':return 'Waiting for an account or workspace'
+  case 'base-moved':return 'Main moved before merge · requeued for a fresh test'
+  case 'attention':return 'Held for human attention'
+  case 'isolate':return 'Split from the shared run · requeued to test alone'
+  case 'conflict':return 'Merge conflict · returned to the Builder'
+  case 'created':return 'Work created'
+  case 'grouped':return 'Grouped into a shared candidate run'
+  case 'escalated':return 'Lead escalated this item for review'
+  case 'retry-authorized':return 'Lead authorized another attempt'
+  case 'attention-resolved':return 'Resolved the held attention'
+  }
+  return e.action?capital(e.action):label(e.stage||'')
+}
+const handoffs={queued:'Next: Test Runner',review:'Next: Code Reviewer',validation:'Next: candidate validation',approved:'Next: Merge writer',merged:'Next: Deployer',released:'Next: live check',live:'Now Live',rework:'Next: Builder rework'}
+function handoff(e){
+  if(!['passed','failed','retry','base-moved','isolate','conflict'].includes(e.action)||(e.action!=='passed'&&e.stage==='released'))return ''
+  return handoffs[e.stage]||''
+}
+// Pair each finish with the latest start by the same role.
+function durations(history){
+  const open=new Map(),took=new Map()
+  for(const e of history){
+    if(['assigned','recovered'].includes(e.action))open.set(e.actor,e)
+    else if(open.has(e.actor)&&['passed','failed','retry','base-moved','attention','isolate','conflict','waiting'].includes(e.action)){
+      const ms=stamp(e.at)-stamp(open.get(e.actor).at)
+      if(stamp(e.at)&&ms>=0)took.set(e.id,ms)
+      open.delete(e.actor)
+    }
+  }
+  return took
+}
+function span(ms){
+  const s=Math.round(ms/1000),m=Math.floor(s/60)
+  return s<60?s+'s':m<60?m+'m '+s%60+'s':Math.floor(m/60)+'h '+m%60+'m'
+}
+function explanation(e){
+  if(e.summary)return e.summary
+  if(e.action==='attention')return 'Interactive QA needs human attention. Nothing was approved.'
+  if(e.qa_reason)return ''
+  if(e.action==='base-moved')return 'Main changed before merge. The proposed merge needs a fresh test run.'
+  if(e.action==='conflict')return 'The Builder needs to resolve a conflict with main before testing. This does not count as a failed test.'
+  if(e.action==='retry')return recordedRole(e)+' could not finish this attempt. The private log contains the diagnostic.'
+  if(e.action!=='failed')return ''
+  const reason={'Builder':'The Builder did not produce an accepted change.','Test Runner':'The automated checks rejected the proposed merge.','Code Reviewer':'The Code Reviewer requested changes.','Validator':(e.environment==='live'||e.stage==='released'?'The live check':'Pre-merge validation')+' failed.'}
+  return (reason[e.actor]||'The attempt failed.')+' Details are in the private log.'
+}
+function screenshotThumb(src){
+  const a=el('a'),img=el('img',null,'shot')
+  img.loading='lazy'
+  img.alt=''
+  img.src=a.href=src
+  a.target='_blank'
+  a.rel='noopener noreferrer'
+  a.tabIndex=-1
+  a.setAttribute('aria-hidden','true')
+  a.append(img)
+  return a
+}
+function evidenceLink(box,e,prominent=false){
+  qaEvidence(box,e,prominent)
+  if(e.screenshot){
+    if(e.screenshot.startsWith('/screenshots/'))box.append(screenshotThumb(e.screenshot))
+    const a=el('a','View screenshot ↗')
+    a.href=e.screenshot
+    a.dataset.focusKey=evidenceKey(box,e.id)
+    a.target='_blank'
+    a.rel='noopener noreferrer'
+    box.append(a)
+  }
+  const checked=servedCheck(e)
+  if(checked)box.append(el('div',checked,'receipt-note'))
+  if(!sharedMedia(e)&&e.actor==='Validator'&&e.action==='passed')box.append(el('div',noMedia(e,!!checked),'receipt-note'))
+}
+// Say only what a pass recorded. A served revision check is not a browser walkthrough.
+function sharedMedia(e){
+  const shown=(files,prefix)=>(files||[]).some(n=>typeof n==='string'&&n.startsWith(prefix)&&/^(?:[1-8]\.png|run\.webm)$/.test(n.slice(prefix.length)))
+  return !!e.screenshot||shown(e.qa_files,'')||shown(e.interactive_qa?.qa_files,'interactive-')
+}
+function servedCheck(e){
+  if(e.actor!=='Validator'||e.action!=='passed'||!e.revision||e.observed_revision!==e.revision)return ''
+  return 'Served revision check passed · the live app reported revision '+e.revision.slice(0,10)+'. This confirms the deployed revision, not a browser walkthrough.'
+}
+function noMedia(e,checked){
+  const known=[]
+  if(e.evidence)known.push('The named required checks above were recorded without media.')
+  if(e.private_qa)known.push('QA results were recorded for this run but are private.')
+  if(e.interactive_qa?.qa_verdict)known.push('Browser QA recorded a verdict but shared no screenshot or recording.')
+  if(e.qa_verdict)known.push('The QA agent recorded a verdict but shared no screenshot or recording.')
+  if(!known.length&&!checked)known.push('Mainworks recorded only that the configured checks passed. No browser walkthrough is recorded.')
+  return ['No screenshot shared for this run.',...known].join(' ')
+}
+function observations(box,event,showRevision=true){
+  const receipt=event.evidence
+  const revision=event.revision||receipt?.revision
+  if(revision&&showRevision)box.append(el('div','Revision '+revision.slice(0,10),'receipt-note'))
+  if(!receipt)return
+  for(const [name,text] of Object.entries(receipt.passed)){
+    box.append(el('p',name+' · '+(text||'Passed · Observation private')))
+  }
+}
+function validation(panel,w,events){
+  panel.append(el('h3','Validation results'))
+  // A new test pass starts a different candidate. Earlier receipts remain in Activity.
+  const boundary=events.findLastIndex(e=>e.action==='base-moved'||(e.action==='passed'&&['queued','review'].includes(e.stage)))
+  const attempts=events.slice(boundary+1).filter(e=>e.actor==='Validator')
+  for(const live of [false,true]){
+    const name=live?'Live':'Candidate'
+    const checks=attempts.filter(e=>(e.environment==='live'||['released','live'].includes(e.stage))===live)
+    const latest=checks.at(-1)
+    if(latest&&['assigned','recovered'].includes(latest.action)){
+      const state=w.note|| (latest.action==='assigned'?'Check started':'Check resumed')
+      panel.append(el('p',name+' · '+state+' · '+date(latest.at),'receipt-note'))
+    }
+    const last=checks.findLast(e=>['passed','failed','retry','attention'].includes(e.action))
+    if(!last){
+      panel.append(el('p',name+' · No result recorded','receipt-note'))
+      continue
+    }
+    const receipt=last.evidence
+    const revision=last.revision||receipt?.revision
+    if(revision&&revision!==w.candidate&&(w.candidate||last.action==='passed')){
+      panel.append(el('p',name+' · Earlier revision only. See Activity.','receipt-note'))
+      continue
+    }
+    const outcome={passed:'Passed',failed:'Failed',retry:'Interrupted',attention:'Needs human attention'}[last.action]||last.action
+    const box=el('div',null,last.action==='passed'?'verdict':'verdict warn')
+    box.append(el('b',name+' · '+outcome),el('div',date(last.at),'meta'))
+    observations(box,last)
+    if(explanation(last))box.append(el('p',explanation(last)))
+    evidenceLink(box,last,true)
+    if(!receipt&&!last.qa_verdict&&!last.interactive_qa&&last.action==='passed')box.append(el('p','No individual observations recorded.','receipt-note'))
+    panel.append(box)
+  }
+}
+function workKey(w){
+ return typeof w.id==='string'?w.id:['#'+w.id,w.legacy?.key].filter(Boolean).join(' · ')
+}
+function showDetails(w, history) {
+  const panel=$('detail');
+  const same=w&&panel.dataset.item===String(w.id)
+  const prior=same&&panel.querySelector('ol')
+  const scroll=prior?.scrollTop||0
+  const key=node=>node.dataset.focusKey||node.href||node.getAttribute('aria-label')||node.textContent.split(' · ')[0]
+  const focused=same&&panel.contains(document.activeElement)?key(document.activeElement):null
+  const opened=new Set(same?Array.from(panel.querySelectorAll('details[open] summary'),key):[])
+  panel.dataset.item=w?.id||''
+  panel.replaceChildren()
+  function fold(title,node){
+    const section=el('details')
+    section.open=opened.has(title.split(' · ')[0])
+    section.append(el('summary',title),node)
+    panel.append(section)
+  }
+  if (!w) {
+    panel.append(el('p','Select a work item to see its history.'));
+    return;
+  }
+  if(w.snapshotStage){
+    panel.append(el('span',workKey(w)+' · Archived','badge'),el('h2',w.title),
+      el('h3','Goal'),el('p',w.goal||'No goal recorded'),
+      el('h3','Stage at backup'),el('p',w.snapshotStage),
+      el('p',(w.imported?'Read-only import · '+date(w.updated_at):'Read-only snapshot · '+archiveDate)+'. '+(w.snapshotStage==='done'?'Done can include closed work. ':'')+'This record does not confirm a live release.','meta'))
+    return
+  }
+  panel.append(el('span','#'+w.id+' · '+label(w.stage)+(w.hold?' · '+capital(w.hold):''),'badge '+w.stage),el('h2',w.title),
+    el('p',w.note||(w.owner?'Assigned to '+assignedRole(w.owner)+'.':prompts[w.stage]),'prompt'));
+  if(w.attention)panel.append(el('div','Needs human attention · '+w.attention,'copy reason'))
+  if(cursor===null&&w.stage==='queued'&&w.blocker){
+    const blocking=el('a','Open blocking work #'+w.blocker+' →')
+    blocking.href=viewURL(w.blocker,'')
+    blocking.onclick=e=>{e.preventDefault();navigate(w.blocker,'')}
+    panel.append(blocking)
+  }
+  const lastReturn=history.findLast(returned)
+  if(lastReturn){
+    const reason=el('div',null,'return-reason')
+    reason.append(el('b',w.stage==='rework'?'Why this needs rework':'Last return for rework'),el('div',date(lastReturn.at)+' · '+recordedRole(lastReturn),'meta'),el('p',explanation(lastReturn)))
+    if(lastReturn.screenshot||lastReturn.actor==='Validator'){observations(reason,lastReturn);evidenceLink(reason,lastReturn,true)}
+    if(lastReturn.action==='retry'){
+      const prior=history.findLast(e=>returned(e)&&e.action==='failed')
+      if(prior)reason.append(el('b','Previous failure · '+recordedRole(prior)+' · '+date(prior.at)),el('p',explanation(prior)))
+      if(prior?.screenshot||prior?.actor==='Validator'){observations(reason,prior);evidenceLink(reason,prior,true)}
+    }
+    panel.append(reason)
+  }
+  if (cursor===null) {
+    if(w.goal){
+      const goal=el('a',w.goal+' →')
+      goal.href='/lead?goal='+w.id
+      panel.append(el('h3','Goal'),goal)
+    }
+    validation(panel,w,history)
+    for(const prerequisite of w.needs||[]){
+      const parent=work.find(item=>item.id===prerequisite);
+      const link=el('a','#'+prerequisite+(parent?' · '+parent.title+' · '+label(parent.stage):''));
+      link.href='/?work='+prerequisite+'#detail';
+      panel.append(el('h3','Depends on'),link);
+    }
+    if (w.reason) panel.append(el('div',w.reason,'copy reason'));
+    if (w.criteria) panel.append(el('h3','Acceptance criteria'),el('p',w.criteria,'copy'));
+    if(w.proofs?.length)panel.append(el('h3','Required checks'),el('p',w.proofs.join(' · ')));
+    const facts=el('dl');
+    for(const [key,val] of Object.entries({'Guide decision':w.feature,Priority:w.priority,Failures:w.failures,'Retry streak':w.retries,Recoveries:w.recoveries,Conflicts:w.conflicts,Head:w.head,Base:w.base,Candidate:w.candidate,Updated:w.updated_at && date(w.updated_at)})) {
+      if (val===0||val) facts.append(el('dt',key),el('dd',val));
+    }
+    if(facts.childNodes.length) fold('Revision and assignment details',facts);
+  }
+  const log=el('ol')
+  log.tabIndex=0
+  log.setAttribute('aria-label','Work activity')
+  const took=durations(history)
+  for (const e of history.slice().reverse()) {
+    const li=el('li'),revision=e.revision||e.evidence?.revision,ms=took.get(e.id);
+    li.append(el('b',headline(e)),el('div',[date(e.at),ms!=null&&'took '+span(ms),revision&&'Revision '+revision.slice(0,10),handoff(e)].filter(Boolean).join(' · '),'meta activity-meta'));
+    if(['Builder','Code Reviewer'].includes(e.actor)&&['assigned','recovered'].includes(e.action))li.append(el('div',agentSetup(e.agent),'meta agent-setup'))
+    if(explanation(e))li.append(el('p',explanation(e)))
+    if(e.actor==='Validator'||e.screenshot)observations(li,e,false)
+    evidenceLink(li,e)
+    if (e.detail) li.append(el('div',e.detail,'copy'));
+    log.append(li);
+  }
+  fold('Activity · '+history.length,log);
+  if(scroll)log.scrollTop=scroll
+  if(focused)Array.from(panel.querySelectorAll('summary,a,ol')).find(n=>key(n)===focused)?.focus({preventScroll:true})
+}
+function inspectWork() {
+  if(cursor!==null&&(typeof selected==='string'||work.some(w=>w.id===selected&&w.stage==='archived')))selected=0
+  const past=cursor!==null, history=past?events.slice(0,cursor+1):events;
+  const edge=history.at(-1), now=past?stamp(edge.at):Date.now();
+  const byWork=new Map();
+  for (const e of history) {
+    if (!byWork.has(e.work_id)) byWork.set(e.work_id,[]);
+    byWork.get(e.work_id).push(e);
+  }
+  // A future work item is absent until its first recorded event.
+  const visible=past?work.filter(w=>byWork.has(w.id)).map(w=>{
+    // Grouping a batch or recording its prepared revision never changes the stage or
+    // clears a recorded assignment, so replay looks past it to the last real
+    // transition such as assigned or isolate.
+    const timeline=byWork.get(w.id), last=timeline.findLast(e=>e.action!=='grouped'&&e.action!=='prepared')||timeline.at(-1);
+    // A recorded assignment counts as running even if the actor was not recorded.
+    const owner=['assigned','recovered'].includes(last.action)?(recordedRole(last)||stageRole[last.stage]):null;
+    // A recorded attention hold stays blocked until a later event. Parking
+    // depends on counters replay does not reconstruct, so it is never guessed.
+    const hold=last.action==='attention'?'blocked':''
+    return {id:w.id,title:w.title,stage:last.stage,updated_at:last.at,owner,hold,note:hold&&'Blocked for human attention at this point in the replay.'};
+  }):work.filter(w=>w.stage!=='archived');
+  const previous=byWork.get(edge?.work_id)?.at(-2)
+  if(timer&&previous&&dialStage(previous.stage)!==dialStage(edge.stage)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const dial=stage=>Array.from(document.querySelectorAll('[data-stage]')).find(b=>b.dataset.stage===dialStage(stage))?.getBoundingClientRect()
+    const a=dial(previous.stage),b=dial(edge.stage)
+    if(a&&b){
+      const dot=el('span',null,'moving')
+      document.body.append(dot)
+      const point=r=>({left:scrollX+r.left+r.width/2-5+'px',top:scrollY+r.top+r.height/2-5+'px'})
+      dot.animate([point(a),point(b)],{duration:440,easing:'ease-in-out'}).onfinish=()=>dot.remove()
+    }
+  }
+  // Replay derives every count from the recorded events up to the cursor,
+  // never from today's owners, leases or queue.
+  delivery({work:visible,paused:!past&&projectPaused,queue:past?null:queueState,past})
+  if(past){
+    const method=new URLSearchParams(location.search).has('event')?'replaceState':'pushState'
+    window.history[method](null,'',viewURL(selected,filter))
+  }
+  $('mode').textContent=past?'Replay':''
+  $('status').hidden=past
+  updateTabs()
+  $('pause').disabled=past
+  $('cursor').disabled=$('play').disabled=!events.length||paused;
+  $('cursor').max=Math.max(0,events.length-1);
+  $('cursor').value=cursor??$('cursor').max;
+  $('follow').disabled=!past;
+  $('play').textContent=timer?'Pause':!past||cursor===events.length-1?'Replay':'Play';
+  $('position').textContent=past?date(edge.at)+' · '+history.length+' / '+events.length:events.length+' recorded events';
+  $('cursor').setAttribute('aria-valuetext',$('position').textContent);
+  renderTickets(visible,byWork,now,past)
+}
+const workPage=tablePager($('pages'),changeList)
+function renderTickets(visible=[],byWork=new Map(),now=Date.now(),past=false){
+  const browsing=!past&&!filter
+  $('find-work').hidden=!browsing
+  $('snapshot-date').hidden=!browsing
+  const recent=visible.filter(w=>matchesStage(w.stage)).sort((a,b)=>(filter==='queued'?1:-1)*(stamp(a.updated_at)-stamp(b.updated_at)))
+  const results=browsing?browse(recent):recent
+  const target=selected?results.findIndex(w=>w.id===selected):-1
+  $('pages').hidden=!browsing
+  const start=target<0?history.state?.offset||0:target
+  const {items,offset}=browsing?workPage(results,start):{items:results}
+  if(browsing&&loaded&&lastHistory&&target<0&&offset!==start)history.replaceState({offset},'')
+  const current=selected?visible.find(w=>w.id===selected)||(browsing?archive.find(w=>w.id===selected):undefined):items.find(w=>w.id===displayed)||items[0]
+  if(current)displayed=current.id
+  $('test-filter').hidden=dialStage(filter)!=='testing'
+  $('test-filter').value=filter
+  $('listTitle').textContent=(filter?label(filter):'Work')+' · '+results.length
+  $('clear').hidden=!filter&&(!browsing||!hasSearch())
+  const tickets=$('tickets');
+  const focused=tickets.contains(document.activeElement)?document.activeElement.closest('.ticket')?.dataset.id:null
+  if(!items.length){
+    if(focused&&browsing)$('query').focus({preventScroll:true})
+    const message=el('p',filter?'No items at this stage.':browsing&&hasSearch()?'No matching work.':'No work recorded yet.','quiet')
+    if(tableView){
+      const row=el('div')
+      row.role='row'
+      message.role='cell'
+      message.setAttribute('aria-colspan','4')
+      row.append(message)
+      tickets.replaceChildren(row)
+    }else tickets.replaceChildren(message)
+  }else{
+    tickets.replaceChildren(...items.map(w=>{
+      const row=el(tableView?'div':'button',null,'ticket'),text=el('span');
+      row.dataset.id=w.id;
+      row.setAttribute('aria-current',(!tableView||!!selected)&&w.id===current?.id);
+      const when=w.imported?'Imported '+new Date(w.updated_at).toLocaleDateString():w.snapshotStage?'Snapshot '+archiveDay:w.updated_at?new Date(w.updated_at).toLocaleDateString()+' · '+age(w.updated_at,now):'—'
+      const meta=w.snapshotStage?[workKey(w),w.snapshotStage,w.goal||'No goal recorded',when].join(' · '):['#'+w.id,w.legacy?.key,w.note||assignedRole(w.owner),when].filter(Boolean).join(' · ')
+      text.append(el('b',w.title),el('small',meta));
+      const state=el('span',w.snapshotStage?'Archived':label(w.stage)+(w.hold?' · '+capital(w.hold):''),'badge '+w.stage)
+      if(tableView){
+        const hash=w.head||w.candidate
+        const info=[assignedRole(w.owner),hash?.slice(0,8)].filter(Boolean).join(' · ')
+        const open=el('button')
+        open.append(el('small',[workKey(w),w.goal,w.snapshotStage].filter(Boolean).join(' · ')),el('b',w.title))
+        text.replaceChildren(open)
+        row.role='row'
+        row.append(state,text,el('span',info||'—'),el('small',when))
+        for(const cell of row.children)cell.role='cell'
+      }else row.append(text,state)
+      row.onclick=()=>{
+        navigate(w.id,filter)
+        if(tableView||matchMedia('(max-width:760px)').matches)$('detail').focus();
+      };
+      return row;
+    }));
+    if(focused){
+      const row=Array.from(tickets.children).find(b=>b.dataset.id===focused)
+      const target=tableView?row?.querySelector('button'):row
+      if(target)target.focus({preventScroll:true})
+      else if(browsing)$('query').focus({preventScroll:true})
+    }
+  }
+  $('detail').hidden=tableView&&!selected
+  showDetails(current,byWork.get(current?.id)||[])
+  if(current&&browsing&&!results.includes(current))$('detail').prepend(el('p','Selected item outside the current filters','meta'))
+  if(current&&!matchesStage(current.stage))$('detail').prepend(el('p','Selected item outside '+label(filter)+' · '+label(current.stage),'meta'))
+  if(!current&&selected)$('detail').textContent=typeof selected==='string'?selected+(pending.has('/api/work-archive')?' · Loading…':' · Unavailable'):'Work #'+selected+(past?' has not entered the pipeline at this replay time.':' unavailable.')
+}
+function stop(){clearInterval(timer);timer=null}
+$('cursor').oninput=()=>{stop();cursor=Number($('cursor').value);inspectWork()};
+$('play').onclick=()=>{
+  if(timer) stop();
+  else{
+    if(cursor===null||cursor===events.length-1){
+      // Skip unrelated history before the selected item or stage first appeared.
+      const start=events.findIndex(e=>selected?e.work_id===selected:matchesStage(e.stage))
+      cursor=Math.max(0,start)
+    }
+    timer=setInterval(()=>{
+      if(cursor<events.length-1)cursor++;
+      if(cursor===events.length-1)stop();
+      inspectWork();
+    },650);
+  }
+  inspectWork();
+};
+$('follow').onclick=()=>{stop();navigate(selected,filter,true)}
+function cancel(path){
+ pending.get(path)?.abort()
+ pending.delete(path)
+}
+function viewURL(id,stage,returning=false){
+ const url=new URL('/factory',location.origin)
+ if(tableView){
+  url.searchParams.set('tab','work')
+  if(deliveryBack)url.searchParams.set('delivery',deliveryBack)
+ }
+ if(cursor!==null){
+  const params=new URLSearchParams(location.search)
+  for(const [key] of controls)if(params.has(key))url.searchParams.set(key,params.get(key))
+ }else if(!stage){
+  for(const [param,input] of controls)if(input.value)url.searchParams.set(param,input.value)
+ }
+ if(id)url.searchParams.set('work',id)
+ if(stage||!id)url.searchParams.set('stage',stage||'all')
+ if(cursor!==null&&!returning)url.searchParams.set('event',events[cursor].id)
+ if(id)url.hash='detail'
+ return url
+}
+function navigate(id,stage,returning=false){
+ history.pushState(null,'',viewURL(id,stage,returning))
+ openLocation()
+}
+function replayCursor(){
+ const event=new URLSearchParams(location.search).get('event')
+ if(!event)return null
+ const index=events.findIndex(e=>String(e.id)===event)
+ return index<0?null:index
+}
+const controls=[['q',$('query')],['goal',$('goal-filter')],['source',$('source-filter')]]
+let snapshots=[],archive=[],archiveDate='',archiveDay='',loaded=false,goalNames=''
+const hasSearch=()=>controls.some(([,input])=>input.value)
+function combineArchive(){
+ // Legacy keys repeat across installations. Keep the ledger ID as the link identity.
+ const imported=work.filter(w=>w.stage==='archived').map(w=>({
+  ...w,imported:true,snapshotStage:w.legacy?.stage||'Archived'
+ }))
+ archive=[...imported,...snapshots]
+ const source=$('source-filter')
+ for(const stage of new Set(archive.map(w=>w.snapshotStage))){
+  if(!Array.from(source.options).some(o=>o.value==='old:'+stage))source.add(new Option('Archived · '+stage,'old:'+stage))
+ }
+ if(!snapshots.length&&loaded)$('snapshot-date').textContent=archive.length?'Imported work is read-only.':'No archived work available.'
+}
+function browse(recent){
+ const goal=$('goal-filter'),source=$('source-filter')
+ const params=new URLSearchParams(location.search)
+ const goals=[...new Set([...recent,...archive].map(w=>w.goal).filter(Boolean))].sort()
+ if(JSON.stringify(goals)!==goalNames){
+  goalNames=JSON.stringify(goals)
+  goal.length=2
+  for(const name of goals)goal.add(new Option(name,'goal:'+name))
+ }
+ for(const [key,input] of controls.slice(1)){
+  const saved=params.get(key)||''
+  input.value=saved
+  if(saved&&!input.value){
+   input.add(new Option(saved.replace(/^goal:/,'').replace(/^old:/,'Archived · '),saved))
+   input.value=saved
+  }
+ }
+ const term=$('query').value.trim().toLowerCase()
+ const matches=[...recent,...archive].filter(w=>{
+  const id=workKey(w)
+  const scope=source.value||params.get('source')||''
+  if(scope==='current'&&w.snapshotStage)return false
+  if(scope==='active'&&(w.snapshotStage||['ready','held','archived','live'].includes(w.stage)))return false
+  if(['held','ready','live'].includes(scope)&&w.stage!==scope)return false
+  if(scope==='archive'&&!w.snapshotStage)return false
+  if(scope.startsWith('old:')&&scope!=='old:'+w.snapshotStage)return false
+  return (!goal.value||(goal.value==='none'?!w.goal:goal.value==='goal:'+w.goal))&&
+   (!term||[id,w.legacy?.key,w.title,w.goal,w.head,w.candidate,w.owner,assignedRole(w.owner)].some(value=>value?.toLowerCase().includes(term)))
+ })
+ if(term){
+  const exact=w=>String(w.id).toLowerCase()===term||'#'+w.id===term||w.legacy?.key?.toLowerCase()===term
+  // Keep current work first, promoting every exact key within its group.
+  const rank=w=>(w.snapshotStage?2:0)+(exact(w)?0:1)
+  matches.sort((a,b)=>rank(a)-rank(b))
+ }
+ return matches
+}
+function changeList(start){
+ selected=displayed=0
+ history.replaceState({offset:start},'',viewURL(0,''))
+ $('tickets').scrollTop=0
+ if(lastHistory)inspectWork()
+ else renderTickets()
+}
+$('find-work').oninput=()=>changeList(0)
+async function readArchive(){
+ const path='/api/work-archive'
+ if(loaded||paused||pending.has(path))return
+ const status=$('snapshot-date')
+ status.textContent='Loading older work…'
+ await sample(path,({Work:rows,TakenAt})=>{
+  snapshots=(rows||[]).map(w=>({id:w.Key,title:w.Title,goal:w.Goal,snapshotStage:w.Stage||'Unknown',stage:'archived'}))
+  archiveDate=new Date(TakenAt).toLocaleString()
+  archiveDay=new Date(TakenAt).toLocaleDateString()
+  loaded=true
+  if(snapshots.length)status.textContent='Archived items are read-only · '+archiveDate
+  combineArchive()
+ },()=>{status.textContent='Older work unavailable. Reload to retry.'})
+ if(paused||pending.has(path))return
+ if(!$('inspector').hidden&&cursor===null&&!filter&&(!new URLSearchParams(location.search).has('event')||lastHistory)){
+  if(typeof selected==='string')jump=true
+  if(lastHistory)inspectWork()
+  else renderTickets()
+  if(jump)$('detail').scrollIntoView({block:'nearest'})
+  jump=false
+ }
+}
+function updateTabs(){
+ const selectedTab=new URLSearchParams(location.search).get('tab')
+ tableView=selectedTab==='work'
+ if(tableView){
+  $('workTable').setAttribute('role','table')
+  $('workTable').setAttribute('aria-label','Work items')
+  $('tickets').setAttribute('role','rowgroup')
+ }else{
+  $('workTable').removeAttribute('role')
+  $('workTable').removeAttribute('aria-label')
+  $('tickets').removeAttribute('role')
+ }
+ const active=tableView?'work':['machines','agents','settings'].includes(selectedTab)?selectedTab:'delivery'
+ $('delivery').classList.toggle('work-view',tableView)
+ $('delivery').hidden=['machines','agents','settings'].includes(active)
+ $('telemetry').hidden=active!=='machines'
+ $('agents').hidden=active!=='agents'
+ $('settings').hidden=active!=='settings'
+ $('scope').textContent=active==='machines'?'Pilot · All projects':'Pilot · This project'
+ for(const view of ['delivery','work','machines','agents','settings']){
+  const url=new URL(location.href)
+  if(view==='work'&&!tableView){
+   url.searchParams.delete('tab')
+   const back=url.searchParams.toString()
+   url.search=''
+   if(back)url.searchParams.set('delivery',back)
+  }
+  if(tableView&&view!=='work')url.search=deliveryBack
+  url.searchParams.delete('tab')
+  if(view!=='delivery')url.searchParams.set('tab',view)
+  url.hash=view==='delivery'&&url.searchParams.has('work')?'detail':''
+  const link=$(view+'-tab')
+  link.href=url
+  if(active===view)link.setAttribute('aria-current','page')
+  else link.removeAttribute('aria-current')
+ }
+ // The early head selection is superseded: clear it so updateTabs alone owns
+ // the final state and later history or in-document view changes apply.
+ delete document.documentElement.dataset.view
+}
+function openLocation(){
+ const params=new URLSearchParams(location.search)
+ deliveryBack=params.get('tab')==='work'?params.get('delivery')||'':''
+ if(params.get('tab')==='history'){
+  params.delete('tab')
+  deliveryBack=params.toString()
+  for(const key of ['work','stage','event'])params.delete(key)
+  if(deliveryBack)params.set('delivery',deliveryBack)
+  params.set('tab','work')
+  params.set('source','archive')
+  history.replaceState(null,'','/factory?'+params)
+ }
+ updateTabs()
+ if(!$('telemetry').hidden||!$('agents').hidden||!$('settings').hidden){refresh();return}
+ displayed=0
+ const id=params.get('work')
+ selected=/^GY-\d+$/.test(id)?id:Number(id)
+ for(const [key,input] of controls)input.value=params.get(key)||''
+ filter=!tableView&&(params.get('stage')==='testing'||Object.hasOwn(prompts,params.get('stage')))?params.get('stage'):''
+ const open=tableView||!!selected||params.has('stage')||params.has('event')
+ if(open&&!filter)readArchive()
+ jump=!!selected
+ stop()
+ cursor=open&&!tableView?replayCursor():null
+ $('status').hidden=false
+ $('pause').disabled=false
+ $('inspector').hidden=!open
+ $('inspect').textContent=open?'Close inspector':'Inspect work & replay'
+ $('inspect').setAttribute('aria-expanded',open)
+ cancel(open?compact:full)
+ if(open&&lastHistory){inspectWork();jump=false}
+ else if(open){
+  $('test-filter').hidden=true
+  $('listTitle').textContent='Reading work…'
+  $('detail').replaceChildren()
+  $('tickets').replaceChildren()
+  $('position').textContent=''
+  $('mode').textContent=''
+  $('clear').hidden=$('warning').hidden=true
+  $('play').disabled=$('cursor').disabled=$('follow').disabled=true
+  if(!filter&&!params.has('event'))renderTickets()
+ }
+ if(open&&!tableView&&!selected&&matchMedia('(max-width:760px)').matches){
+  $('inspector').focus({preventScroll:true})
+  $('inspector').scrollIntoView({block:'start'})
+ }
+ if(!open){
+  work=[];events=[];lastHistory=0;combineArchive()
+  for(const b of document.querySelectorAll('[data-stage]'))b.setAttribute('aria-pressed','false')
+ }
+ refresh()
+}
+window.onpopstate=()=>{
+ // A frozen snapshot belongs to the view that was frozen.
+ if(paused)$('pause').click()
+ openLocation()
+}
+$('inspect').onclick=()=>{
+ if($('inspector').hidden)navigate(0,'')
+ else{
+  history.pushState(null,'','/factory')
+  openLocation()
+ }
+}
+function pick(stage){
+ navigate(stage?0:selected,stage)
+}
+$('test-filter').onchange=e=>pick(e.target.value)
+$('clear').onclick=()=>{for(const [,input] of controls)input.value='';navigate(filter?selected:0,'')}
+document.querySelector('.strip').addEventListener('click',e=>{
+ const station=e.target.closest('[data-stage]')
+ if(station)pick(station.dataset.stage===filter?'':station.dataset.stage)
+})
+function displayHistory(data){
+ if(cursor!==null)return
+ work=data.work||[]
+ combineArchive()
+ const archivedIDs=new Set(work.filter(w=>w.stage==='archived').map(w=>w.id))
+ projectPaused=data.paused
+ queueState=data.queue
+ describeDispatch(work,projectPaused,Date.now(),queueState)
+ events=(data.events||[]).filter(e=>!archivedIDs.has(e.work_id)).sort((a,b)=>stamp(a.at)-stamp(b.at)||a.id-b.id)
+ for(const event of events)if(event.actor==='Verifier')event.actor='Test Runner'
+ cursor=tableView?null:replayCursor()
+ $('warning').hidden=cursor!==null||!new URLSearchParams(location.search).has('event')
+ $('warning').textContent='Replay event unavailable. Showing current work.'
+ inspectWork()
+ lastHistory=Date.now()
+ if(jump){$('detail').scrollIntoView({block:'nearest'});jump=false}
+}
+const agentMarks={Available:'●',Busy:'◐',Exhausted:'✕',Unavailable:'–',Unknown:'?'}
+let agentsRead=0
+function agentSpan(ms){
+ const m=Math.max(1,Math.round(ms/60000))
+ return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'
+}
+function agentRow(a,now){
+ const row=el('li',null,'agent-row'),active=a.active||[]
+ row.dataset.status=String(a.status).toLowerCase()
+ const name=el('div',null,'agent-name')
+ name.append(el('b',a.alias),el('span',(a.roles||[]).join(' · ')||'No role','meta'))
+ for(const s of a.setup||[])name.append(el('span',s.role+' · '+agentSetup(s),'meta agent-setup'))
+ const status=el('div',null,'agent-status'),mark=el('span',agentMarks[a.status]||'?','mark')
+ mark.setAttribute('aria-hidden','true')
+ status.append(mark,el('b',a.status),el('span',a.reason,'meta'))
+ const load=el('div',null,'agent-load')
+ load.append(el('span',a.slots!=null?a.occupied+' of '+a.slots+' slots occupied':a.occupied+' occupied · capacity unknown'))
+ if(active.length){
+  const links=el('span','Active work ')
+  active.forEach((id,i)=>{
+   const link=el('a','#'+id)
+   link.href='/factory?work='+id+'#detail'
+   links.append(i?', ':'',link)
+  })
+  load.append(links)
+ }else load.append(el('span','No active work','meta'))
+ const until=Date.parse(a.valid_until)
+ const seen=el('div',!until?'No health observation':until>now?'Health valid for '+agentSpan(until-now):'Health expired '+agentSpan(now-until)+' ago','agent-seen')
+ if(until&&until<=now&&a.status!=='Unknown')seen.append(' · Status may be stale')
+ row.append(name,status,load,seen)
+ return row
+}
+function showAgents(d){
+ const rows=d.agents||[],now=Date.now(),count={}
+ agentsRead=now
+ for(const a of rows)count[a.status]=(count[a.status]||0)+1
+ const summary=$('agent-summary')
+ summary.textContent=rows.length?rows.length+' configured · '+Object.entries(count).map(([s,n])=>n+' '+s).join(' · '):'No agent pools configured'
+ summary.classList.remove('warn')
+ $('agent-list').replaceChildren(...(rows.length?rows.map(a=>agentRow(a,now)):[el('li','No Builder or Code Reviewer pools are configured. Each role uses the project’s single identity.','quiet')]))
+ const pool=role=>{
+  const n=rows.filter(a=>(a.roles||[]).includes(role)).length
+  return n?n+' alias'+(n===1?'':'es')+' configured':'None configured'
+ }
+ $('pool-builders').textContent=pool('Builder')
+ $('pool-reviewers').textContent=pool('Code Reviewer')
+ $('pool-registry').textContent=!d.registry?'Not configured':d.health_readable?'Configured':'Configured · unreadable now, so health shows Unknown'
+}
+const limitNotes={
+ 'Health record expired':'Stale · the health record expired, so its sessions are not counted until the trusted adapter publishes a fresh one',
+ 'No health record':'Missing · the registry has no record for this alias, so it adds no capacity',
+ 'No shared registry configured':'Not tracked · without a shared Registry, sessions are neither limited nor counted',
+ 'Health registry unreadable':'Unknown · the registry cannot be read now, so capacity is not counted'
+}
+function limitNote(a){
+ if(a.status==='Unknown')return limitNotes[a.reason]||'Unknown · capacity is not counted'
+ if(a.status==='Exhausted')return 'Exhausted · no credit remains, so dispatch skips it until a fresh record shows credit'
+ return a.status+' · '+a.reason
+}
+// Settings tab. Each alias counts once, even in both pools. Unknown capacity is never estimated.
+function showLimits(d){
+ const rows=d.agents||[],plural=n=>n+' alias'+(n===1?'':'es')
+ const pool=role=>{const n=rows.filter(a=>(a.roles||[]).includes(role)).length;return n?plural(n):'None configured'}
+ const shared=rows.filter(a=>(a.roles||[]).length>1).length
+ const known=rows.filter(a=>a.slots!=null),unknown=rows.length-known.length
+ const used=known.reduce((n,a)=>n+(a.occupied||0),0),slots=known.reduce((n,a)=>n+a.slots,0)
+ const elsewhere=rows.filter(a=>a.slots==null).reduce((n,a)=>n+(a.occupied||0),0)
+ $('limit-accounts').textContent=rows.length?rows.length+' unique '+(rows.length===1?'alias':'aliases')+(shared?' · '+shared+' in both pools, counted once':''):'None · each role uses the project’s single identity'
+ $('limit-builders').textContent=pool('Builder')
+ $('limit-reviewers').textContent=pool('Code Reviewer')
+ $('limit-total').textContent=(!rows.length?'Not tracked without account pools':!known.length?'Configured sessions unknown for every alias':used+' of '+slots+' configured sessions in use'+(unknown?' · '+plural(unknown)+' with unknown capacity not counted':''))+(elsewhere?' · '+elsewhere+' more in use where capacity is unknown':'')
+ $('limit-sessions').replaceChildren(...(rows.length?rows.map(a=>{
+  const li=el('li'),name=el('div')
+  li.dataset.status=String(a.status).toLowerCase()
+  name.append(el('b',a.alias),el('span',(a.roles||[]).join(' · ')||'No role','meta'))
+  li.append(name,el('span',a.slots!=null?(a.occupied||0)+' of '+a.slots+' sessions in use':(a.occupied||0)+' in use · capacity unknown'),el('span',limitNote(a),'meta'))
+  return li
+ }):[el('li','No Builder or Code Reviewer pools are configured.','quiet')]))
+ $('settings-summary').textContent='Read only · '+(rows.length?plural(rows.length)+' configured':'no account pools')
+ $('settings-summary').classList.remove('warn')
+}
+function limitSpan(v){return v<60?v+' s':Math.floor(v/60)+' min'+(v%60?' '+v%60+' s':'')}
+function showSettings(s){
+ const count=v=>Number.isInteger(v)&&v>0
+ $('limit-strategy').textContent=s.release_strategy==='adaptive'?'Adaptive · compatible queued items share one test run, merge and deployment. Each keeps its own review and checks.':'Individual · each item tests, merges and deploys alone'
+ $('limit-batch').textContent=s.release_strategy==='adaptive'&&count(s.max_batch_size)&&s.max_batch_size>1?'Up to '+s.max_batch_size+' items per combined candidate':'1 · every item runs alone'
+ if(s.release_strategy==='adaptive'&&count(s.effective_batch_size)&&count(s.max_batch_size)&&s.effective_batch_size<s.max_batch_size)$('limit-batch').textContent='Adapting · '+(s.effective_batch_size===1?'every item tests alone for now':'up to '+s.effective_batch_size+' items per combined candidate')+' · configured up to '+s.max_batch_size+(s.batch_reason?' · '+s.batch_reason:'')
+ const lanes=count(s.test_lanes)&&s.test_lanes>=1?s.test_lanes:2
+ $('limit-lanes').textContent=lanes===1?'1 change at a time':'Up to '+lanes+' changes can run tests at once'
+ $('limit-timeout').textContent=count(s.assignment_seconds)?limitSpan(s.assignment_seconds)+' per command · lease expires after '+(count(s.lease_seconds)?limitSpan(s.lease_seconds):'an unknown time'):'Unknown'
+ $('limit-writer').textContent=s.single_merge_writer===true?'One at a time · a single writer advances main for each repository':'Unknown'
+ $('limit-reviewer').textContent=s.independent_review===true?'Independent · a Code Reviewer alias never reviews work it built':'No reviewer pool · review uses the project’s single identity, so independence between aliases is not checked'
+ $('limit-planner').textContent=s.lead_planner===true?'Configured · mw goal and this view use the same planner. Run mw lead-setup on the Coordinator to check readiness.':'Not configured · mw goal needs the project Planner setting or MW_PLANNER.'
+ $('limit-followup').textContent=s.lead_follow_up===true?'Configured · stalled work is reviewed between assignments and answered with retry or escalate.':'Not configured · stalled work waits for an operator instead of automatic Lead follow-up.'
+ $('limit-machines').textContent=s.machines===true?'A shared machine file limits which stages each host runs and how many at once. Live host readings are under Machines.':'No machine file is configured, so stages are not limited per host.'
+ const slots=(s.test_slots>=1&&s.test_slots<=16)?s.test_slots:0
+ if(slots){
+  $('limit-testslots').textContent=slots+(slots===1?' slot':' slots')+' per host · '+slots+' concurrent test job'+(slots===1?'':'s')+' on one host account, shared by every project and both adapters'
+  $('limit-testlimit').textContent='Up to '+Math.min(lanes,slots)+' at once for this project when workers and slots are free.'
+  $('limit-testwaits').textContent='When all '+slots+' slot'+(slots===1?' is':'s are')+' busy, the runner tries the next configured host. If every host is only busy, the Coordinator waits one minute for a free slot without charging an attempt, then schedules a retry. Any other decline, such as an unreachable host or I/O pressure, schedules a retry.'
+ }else{
+  $('limit-testslots').textContent='Check MW_TEST_SLOTS · the configured count is not an integer from 1 to 16, so the adapters admit no test jobs until it is fixed'
+  $('limit-testlimit').textContent='No tests can start until MW_TEST_SLOTS is fixed.'
+  $('limit-testwaits').textContent='MW_TEST_SLOTS on this Coordinator is neither empty nor an integer from 1 to 16. The adapters refuse every test job and report it as retryable; fix the value on the Coordinator and restart mw loop. It is never clamped to a default.'
+ }
+ $('limit-leadqa').textContent=s.lead_qa_investigation===true?'Automatic · the Coordinator asks the Lead about every blocked QA hold. The Lead can record a diagnosis or commission one linked repair, never approve work or skip a check.':'Not configured · blocked QA holds wait for the operator to run mw qa-retry. Set LeadQA to enable automatic Lead investigation.'
+ qaLimits(s)
+}
+// Browser QA limits: the effective values stay read-only; the plan form below is a preview
+// only, it never saves anything and it always shows the exact project-file snippet to apply.
+function qaLimits(s){
+ const count=v=>Number.isInteger(v)&&v>0
+ const on=s.interactive_qa===true&&count(s.interactive_steps)&&count(s.interactive_minutes)
+ $('limit-browser-qa').textContent=on?'Up to '+s.interactive_steps+' steps and '+s.interactive_minutes+' min per run · each step sends one screenshot to the model, so the step limit bounds spend. Change InteractiveSteps and InteractiveMinutes in the project file any time: they never change a check, so raise them and rerun mw qa-retry even while work is held, then restart mw loop.':'Not configured · no browser QA runs before merge. Run mw qa-setup on the Coordinator.'
+ $('limit-qa-plan').textContent=on?'Try a limit below. This form is a preview only: it saves nothing and changes nothing. Apply the snippet to the project file on the Coordinator, restart each mw loop so future runs use it, and run mw qa-retry on a held item.':'Planning a limit needs browser QA: configure InteractiveQA and QAArchive first (mw qa-setup).'
+ const edit=$('limit-qa-edit')
+ if(!on){edit.hidden=true;return}
+ edit.hidden=false
+ const steps=$('qa-steps'),minutes=$('qa-minutes')
+ if(steps.dataset.actual!==String(s.interactive_steps)||minutes.dataset.actual!==String(s.interactive_minutes)){
+  steps.dataset.actual=s.interactive_steps,minutes.dataset.actual=s.interactive_minutes
+  steps.value=s.interactive_steps,minutes.value=s.interactive_minutes
+ }
+ if(!steps.dataset.wired){
+  steps.dataset.wired=minutes.dataset.wired='1'
+  const update=()=>{
+   const st=Number(steps.value),mi=Number(minutes.value)
+   const bad=v=>!Number.isInteger(v)||v<1||v>60
+   const badM=v=>!Number.isInteger(v)||v<1||v>30
+   const note=bad(st)||badM(mi)?'Steps must be a whole number from 1 to 60 and minutes from 1 to 30. The snippet shows the actual values until both inputs are valid.'
+    :st===Number(steps.dataset.actual)&&mi===Number(minutes.dataset.actual)?'These are the actual values. A larger step limit helps when a journey needs more screenshots.'
+    :'Preview only · nothing is saved. Copy the snippet into the project file on the Coordinator, restart each mw loop, then run mw qa-retry if an item is held at a limit.'
+   $('qa-note').textContent=note
+   $('qa-snippet').textContent=bad(st)||badM(mi)
+    ?'  "InteractiveSteps": '+steps.dataset.actual+',\n  "InteractiveMinutes": '+minutes.dataset.actual
+    :'  "InteractiveSteps": '+st+',\n  "InteractiveMinutes": '+mi
+  }
+  steps.addEventListener('input',update),minutes.addEventListener('input',update)
+  $('qa-reset').addEventListener('click',()=>{steps.value=steps.dataset.actual,minutes.value=minutes.dataset.actual,update()})
+  update()
+ }
+}
+function settingsUnavailable(){
+ for(const id of ['limit-strategy','limit-batch','limit-lanes','limit-timeout','limit-writer','limit-reviewer','limit-planner','limit-followup','limit-leadqa','limit-browser-qa','limit-testslots','limit-testlimit'])$(id).textContent='Unavailable'
+ $('limit-machines').textContent='Machine settings unavailable. Retrying automatically.'
+ $('limit-testwaits').textContent='Test Runner slot settings are unavailable. Retrying automatically.'
+}
+function refresh(){
+ if(paused||document.hidden||cursor!==null)return
+ if(!$('settings').hidden){
+  sample('/api/settings',showSettings,settingsUnavailable)
+  return sample('/api/agents',d=>{
+   showLimits(d)
+   $('status').textContent='Updated · '+new Date().toLocaleTimeString()
+  },()=>{
+   $('status').textContent='Update failed'
+   $('limit-total').textContent='Unavailable while agent status cannot be read'
+   $('settings-summary').textContent='Agent status unavailable. Retrying automatically.'
+   $('settings-summary').classList.add('warn')
+  })
+ }
+ if(!$('agents').hidden)return sample('/api/agents',d=>{
+  showAgents(d)
+  $('status').textContent='Updated · '+new Date().toLocaleTimeString()
+ },()=>{
+  $('status').textContent='Update failed'
+  $('agent-summary').textContent=agentsRead?'Agent status unavailable. Showing the reading from '+new Date(agentsRead).toLocaleTimeString()+'.':'Agent status unavailable. Retrying automatically.'
+  $('agent-summary').classList.add('warn')
+ })
+ if(!$('telemetry').hidden)return sample('/api/fleet',hosts=>{
+  render(hosts)
+  const sample=hosts.find(h=>!h.Offline&&stamp(h.At))
+  $('status').textContent=sample?'Updated · '+new Date(sample.At).toLocaleTimeString():'No readings'
+ },()=>{
+  $('status').textContent='No readings';render([]);$('summary').textContent='Machine telemetry unavailable.'
+ })
+ const simple=$('inspector').hidden
+ const pipeline=sample(simple?compact:full,data=>{
+  setQA(data.qa_enabled)
+  if(simple)delivery(data)
+  else displayHistory(data)
+  $('status').textContent='Updated · '+new Date().toLocaleTimeString()
+ },()=>{
+  $('status').textContent='Update failed'
+  if(cursor!==null)return
+  if(!simple){
+   $('warning').hidden=false
+   if(lastHistory){
+    $('warning').textContent='Work may be stale. Showing the last update from '+date(lastHistory)+'.'
+    return
+   }
+   $('warning').textContent='Current work unavailable. Retrying automatically.'
+   if(!filter)renderTickets()
+   else $('listTitle').textContent='Work unavailable'
+  }
+  $('flow').replaceChildren()
+  $('live').textContent='—'
+  $('live').parentNode.removeAttribute('aria-label')
+  $('rework').textContent=''
+  $('job').textContent='Delivery history unavailable.'
+  $('job').classList.add('warn')
+  $('queue-why').hidden=true
+ })
+ return pipeline
+}
+$('pause').onclick=()=>{
+ paused=!paused
+ if(paused)for(const path of pending.keys())cancel(path)
+ else if(!$('delivery').hidden&&!$('inspector').hidden&&!filter)readArchive()
+ $('pause').textContent=paused?'Resume display':'Freeze display'
+ $('status').textContent=paused?'Frozen':'Connecting'
+ $('inspect').disabled=$('test-filter').disabled=paused
+ for(const b of document.querySelectorAll('[data-stage],#play,#cursor'))b.disabled=paused||(!b.dataset.stage&&!events.length)
+ refresh()
+}
+document.addEventListener('visibilitychange',refresh)
+openLocation()
+setInterval(refresh,10000)
+</script></body></html>

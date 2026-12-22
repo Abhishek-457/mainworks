@@ -1,0 +1,6 @@
+{
+  "kind": "command",
+  "name": "upstream faults remove second-install identities (GY-5042)",
+  "run": "test ! -e tests/upstream-fault-redaction.test.ts || node --import tsx tests/helpers/run-tests.ts tests/upstream-fault-redaction.test.ts",
+  "timeoutSeconds": 180
+}
