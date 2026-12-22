@@ -18,7 +18,7 @@ func TestVersionOutput(t *testing.T) {
 	if err := writeVersion(&out, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := out.String(); got != "Mainworks 3.1.24-dev\n" {
+	if got := out.String(); got != "Mainworks 3.1.25-dev\n" {
 		t.Fatalf("unexpected plain output %q", got)
 	}
 
@@ -35,7 +35,7 @@ func TestVersionOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"version":  "3.1.24-dev",
+		"version":  "3.1.25-dev",
 		"revision": buildRevision(debug.ReadBuildInfo()),
 		"go":       runtime.Version(),
 		"os":       runtime.GOOS,
@@ -108,7 +108,7 @@ func TestInstallUpdate(t *testing.T) {
 func TestVersionInfo(t *testing.T) {
 	at := time.Date(2026, 12, 17, 9, 30, 0, 0, time.FixedZone("CET", 3600))
 	info := versionInfo(at, "activated")
-	if info["version"] != "3.1.24-dev" || info["updated"] != "2026-12-17T08:30:00Z" || info["updated_source"] != "activated" || info["revision"] == "" {
+	if info["version"] != "3.1.25-dev" || info["updated"] != "2026-12-17T08:30:00Z" || info["updated_source"] != "activated" || info["revision"] == "" {
 		t.Fatal(info)
 	}
 	if info = versionInfo(at, "unknown"); info["updated"] != "" || info["updated_source"] != "unknown" {
@@ -130,7 +130,7 @@ func TestVersionInfo(t *testing.T) {
 		t.Fatal(body)
 	}
 	out.Reset()
-	if err := writeVersionInfo(&out, nil, versionInfo(time.Time{}, "unknown")); err != nil || out.String() != "Mainworks 3.1.24-dev\n" {
+	if err := writeVersionInfo(&out, nil, versionInfo(time.Time{}, "unknown")); err != nil || out.String() != "Mainworks 3.1.25-dev\n" {
 		t.Fatal(err, out.String())
 	}
 }
