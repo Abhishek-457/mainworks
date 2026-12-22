@@ -265,7 +265,7 @@ test('e2e:tailscale-tokenless-login — in a real browser with no token the owne
         (window as any).__sawLoginSplash = seen;
         const check = () => {
           const text = document.body?.textContent ?? '';
-          for (const phrase of ['Keep the work', 'Use another token']) {
+          for (const phrase of ['Give a goal', 'Use another token']) {
             if (text.includes(phrase) && !seen.includes(phrase)) seen.push(phrase);
           }
         };
@@ -344,7 +344,7 @@ test('e2e:tailscale-tokenless-login — in a real browser with no token the owne
     // Signing in with a token gives a session, and that session signs out. (The page stays on Settings.)
     await sessionButtons(guest.page, themeRow(guest.page)).click();
     await guest.page.getByLabel('Access token').fill(plane.adminToken);
-    await guest.page.getByRole('button', { name: 'Open control plane' }).click();
+    await guest.page.getByRole('button', { name: 'Open Mainworks' }).click();
     await guest.page.locator('header.main-top-bar').waitFor({ state: 'visible', timeout: 20_000 });
     assert.match(await account(guest.page), /Owner$/);
     assert.equal(await sessionButtons(guest.page).innerText(), 'Sign out');
@@ -390,7 +390,7 @@ test('e2e:tailscale-tokenless-login — in a real browser with no token the owne
     const fresh = await open(plane.url, '#access');
     await fresh.page.getByLabel('Access token').waitFor({ state: 'visible', timeout: 20_000 });
     await fresh.page.getByLabel('Access token').fill(plane.adminToken);
-    await fresh.page.getByRole('button', { name: 'Open control plane' }).click();
+    await fresh.page.getByRole('button', { name: 'Open Mainworks' }).click();
     await fresh.page.locator('header.main-top-bar').waitFor({ state: 'visible', timeout: 20_000 });
     const freshToggle = fresh.page.locator('details.settings-row[data-setting="access"]').getByLabel('Require browser token');
     await freshToggle.waitFor({ state: 'visible', timeout: 15_000 });

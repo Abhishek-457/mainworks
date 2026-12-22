@@ -55,7 +55,7 @@ test('unit:e2e-tailscale-tokenless-login-pinned — a "Require browser token" to
     const page = await signedIn.newPage();
     await page.goto(`${url}/#access`);
     await page.getByLabel('Access token').fill(adminToken);
-    await page.getByRole('button', { name: 'Open control plane' }).click();
+    await page.getByRole('button', { name: 'Open Mainworks' }).click();
     await page.locator('header.main-top-bar').waitFor({ state: 'visible', timeout: 20_000 });
     const { row, toggle } = accessRow(page);
     await on.asked;

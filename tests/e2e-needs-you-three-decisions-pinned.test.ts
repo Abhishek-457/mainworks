@@ -25,7 +25,7 @@ test('unit:e2e-needs-you-three-decisions-pinned — every button the case clicks
   const buttons = [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(match => match[1].replace(/<[^>]+>/g, ''));
   const steps = JSON.parse(readFileSync('e2e/cases/needs-you-three-decisions.json', 'utf8')).steps as { kind: string; action?: string; role?: string; text?: string }[];
   const clicks = steps.filter(step => step.kind === 'browser' && step.action === 'click' && step.role === 'button');
-  const from = clicks.findIndex(step => step.text === 'Open control plane'), to = clicks.findIndex(step => step.text === 'Human requests');
+  const from = clicks.findIndex(step => step.text === 'Open Mainworks'), to = clicks.findIndex(step => step.text === 'Human requests');
   assert.ok(from >= 0 && to > from, 'the case signs in, then opens the Needs you page from Work');
   for (const step of clicks.slice(from + 1, to + 1)) assert.ok(buttons.some(text => text.includes(step.text!)), `Work renders a "${step.text}" button`);
 });

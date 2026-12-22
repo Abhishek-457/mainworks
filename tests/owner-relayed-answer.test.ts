@@ -46,7 +46,7 @@ test('e2e:owner-relayed-answer — owner direction relayed by the master is reco
     const page = await browser.newPage();
     await page.goto(`${url}/?sign-in#work`);
     await page.getByLabel('Access token').fill(token(owner));
-    await page.getByRole('button', { name: 'Open control plane' }).click();
+    await page.getByRole('button', { name: 'Open Mainworks' }).click();
     // GY-3600: with no request open there is no Needs you strip; every request and answer has its own address.
     // GY-3654: load that address rather than set location.hash — the page follows hash changes from an
     // effect that may not have run yet when the Work heading first paints, and a missed change leaves it on Work.

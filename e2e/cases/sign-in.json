@@ -8,7 +8,7 @@
   "steps": [
     { "kind": "browser", "action": "open", "path": "/?sign-in#work" },
     { "kind": "browser", "action": "fill", "label": "Access token", "value": "{{token}}" },
-    { "kind": "browser", "action": "click", "role": "button", "text": "Open control plane", "exact": false },
+    { "kind": "browser", "action": "click", "role": "button", "text": "Open Mainworks", "exact": false },
     { "kind": "browser", "action": "expectText", "role": "navigation", "text": "Main" },
     { "kind": "browser", "action": "expectText", "role": "heading", "text": "Work" },
     { "kind": "command", "name": "the goal review's capture of Settings, the SRE switch, the Lead page, Releases and the Map is past sign-in at 1280 and 390 px", "run": "node --import tsx tests/helpers/run-tests.ts tests/goal-review-signs-in.test.ts", "timeoutSeconds": 600 }

@@ -3,7 +3,7 @@ import { COMMAND_NAME, PRODUCT_NAME } from '../../src/model/product';
 import { useEffect, useState, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { PageHeader } from '../components/page-layout';
+import { MoreDetails, PageHeader } from '../components/page-layout';
 import Term from '../components/term';
 import { showChecklist, MANAGER_GUIDE } from '../components/home-checklist';
 import { deliveryStages } from '../../src/model/delivery-stages';
@@ -124,7 +124,7 @@ export default function GuidePage({ setView }: { setView(view: string): void }) 
       <figure className="guide-figure guide-where" aria-labelledby="docs-where-title">
         <div className="guide-panel" role="group" aria-label="Your Linux host">
           <h3>Your Linux host</h3>
-          <ul>{host.map(([part, name, line]) => <li key={part} className="guide-card"><strong>{part}</strong><code>{name}</code><span>{line}</span></li>)}</ul>
+          <ul>{host.map(([part, name, line]) => <li key={part} className="guide-card"><strong>{part}</strong><span>{line}</span><MoreDetails summary="Technical name"><code>{name}</code></MoreDetails></li>)}</ul>
         </div>
         <div className="guide-panel" role="group" aria-label="Outside the host">
           <h3>Outside the host</h3>

@@ -68,8 +68,8 @@ test('unit:flow-readers-share-one-result — concurrent readers start one comput
 
   // Home: the numbers and, beside them, how old they are.
   const html = renderToStaticMarkup(createElement(FlowLine, { flow: half }));
-  assert.match(html, /data-flow-attempts="true">[^<]*attempts an hour/);
-  assert.match(html, /data-flow-yield="true">50% first pass/);
+  assert.match(html, /data-flow-attempts="true">[^<]*changes started an hour/);
+  assert.match(html, /data-flow-yield="true">50% passed first try/);
   assert.match(html, /data-flow-age="true">as of 30 s ago</);
 });
 

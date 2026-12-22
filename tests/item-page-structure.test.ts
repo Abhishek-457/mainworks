@@ -127,7 +127,7 @@ test('unit:item-page-sections — the plate leads with the why sentence, the evi
   // Activity: the full history on expand; the Lead tab lists its decisions, so no recent list repeats them (GY-3599).
   const activity = html.slice(html.indexOf('aria-label="Activity"'), technical);
   assert.doesNotMatch(activity, /activity-list/);
-  assert.match(activity, /<details class="full-history"><summary>History \(3 events; routine GitHub checks and heartbeats left out\)<\/summary><section aria-label="Work history">/);
+  assert.match(activity, /<details class="full-history"><summary>History · 3 events<\/summary><section aria-label="Work history">/);
 
   // No raw gate reason appears on the plate or the default tab; GY-4955: they read in the Details tab's Review and gates section, two clicks from the Work row.
   const detailsTab = html.indexOf('<div role="tabpanel" aria-label="Details"'), plate = html.slice(0, detailsTab), gatesSection = html.slice(html.indexOf('aria-label="Review and gates"'), html.indexOf('aria-label="Deployment"'));
@@ -197,13 +197,14 @@ test('the Activity section reads the kinds the ledger records — command names 
   // The page reads one page of /api/events and does not follow the cursor.
   assert.equal(historyPage, eventHistoryLimits.page);
   // The page reads without routine=include, so no label ever calls the loaded rows the full history.
-  assert.equal(historyLabel(3), 'History (3 events; routine GitHub checks and heartbeats left out)');
-  assert.equal(historyLabel(historyPage), `Latest ${historyPage} events — older history and routine GitHub checks and heartbeats are not loaded here`);
+  assert.equal(historyLabel(3), 'History · 3 events');
+  assert.equal(historyLabel(1), 'History · 1 event');
+  assert.equal(historyLabel(historyPage), `Latest ${historyPage} events · older history not loaded`);
   const all = board();
   const item = midReview(all.find(entry => entry.key === 'GY-15')!);
   const full = Array.from({ length: historyPage }, (_, i) => ({ seq: historyPage - i, kind: 'claim', actor: 'worker-3', created_at: at(-i * minute) }));
   const html = page(item, [...all, item], { events: full });
-  assert.match(html, /<summary>Latest 300 events — older history and routine GitHub checks and heartbeats are not loaded here<\/summary>/);
+  assert.match(html, /<summary>Latest 300 events · older history not loaded<\/summary>/);
   assert.doesNotMatch(html, /Full history/);
 });
 

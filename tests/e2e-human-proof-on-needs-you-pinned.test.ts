@@ -53,7 +53,7 @@ test('unit:e2e-human-proof-on-needs-you-pinned — every button the case clicks 
   const workHtml = renderToStaticMarkup(createElement(WorkPage, dashboard));
   const buttons = [...workHtml.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(match => match[1].replace(/<[^>]+>/g, ''));
   const steps = JSON.parse(readFileSync('e2e/cases/human-proof-on-needs-you.json', 'utf8')).steps as { kind: string; action?: string; role?: string; text?: string }[];
-  const from = steps.findIndex(step => step.kind === 'browser' && step.action === 'click' && step.text === 'Open control plane');
+  const from = steps.findIndex(step => step.kind === 'browser' && step.action === 'click' && step.text === 'Open Mainworks');
   const to = steps.findIndex(step => step.kind === 'browser' && step.action === 'click' && step.text?.includes('E2E case'));
   assert.ok(from >= 0 && to > from, 'the case signs in, navigates from Work to Needs you, then opens the item');
   const navClicks = steps.slice(from + 1, to).filter(step => step.kind === 'browser' && step.action === 'click' && step.role === 'button');

@@ -38,8 +38,8 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await serve(page);
     await expect(page.locator('[data-work-header]')).toContainText('0.5 merges/hour (6h)');
-    await expect(page.locator('[data-flow-attempts]')).toHaveText('0.2 attempts an hour');
-    await expect(page.locator('[data-flow-yield]')).toHaveText('75% first pass');
+    await expect(page.locator('[data-flow-attempts]')).toHaveText('0.2 changes started an hour');
+    await expect(page.locator('[data-flow-yield]')).toHaveText('75% passed first try');
     await expect(page.locator('[data-flow-age]')).toHaveText('as of 12 s ago');
     await expect(page.locator('[data-flow-attention]')).toHaveText('Review is slow: the slowest tenth waited 2 h over the last 24 hours. Oldest: GY-5 Waiting in review, 2 h.');
     await page.getByText('Flow details', { exact: true }).click();

@@ -344,7 +344,7 @@ export default function WorkersPage({ work, observedAt, setSelected, setView, to
     cpu.trialCap ? `trials ${cpu.trialCap.now < cpu.trialCap.full ? `${cpu.trialCap.now} of ${cpu.trialCap.full}` : cpu.trialCap.full}` : null].filter(Boolean).join(' · ') : '';
   const sessions = (status?.sessions ?? []) as SessionUsageRow[], hosts = status?.hosts ?? [];
   return <>
-    <PageHeader title="Workers" fact={`${openCount} agent ${openCount === 1 ? 'session' : 'sessions'} open.${stale ? ` ${stale} not seen recently.` : ''} ${view.finished.length} ended.`}>
+    <PageHeader title="Workers" fact={`${openCount} agent ${openCount === 1 ? 'session' : 'sessions'} open.${stale ? ` ${stale} not seen recently.` : ''}`}>
       {machine ? <span className="host-cpu" data-host-cpu>{machine}</span> : null}</PageHeader>
     <OverloadAlarms sessions={sessions} now={now}/>
     {view.running.length ? table(view.running, 'Agent sessions') : <EmptyState title="No agent session is open.">Agents start here when the loop hands them an item.</EmptyState>}

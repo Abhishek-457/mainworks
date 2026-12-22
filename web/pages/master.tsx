@@ -399,7 +399,7 @@ export default function MasterPage({ work, observedAt, token, api, setSelected, 
     </article>}
   </>;
   return <>
-    <PageHeader title="Lead" fact="Steer the Lead and act on its cards."/>
+    <PageHeader title="Lead" fact={line.words}/>
     <div className="tabs master-tabs" role="tablist" aria-label="Lead views">
       {tabs.map((entry, index) => <button
         key={entry.id}

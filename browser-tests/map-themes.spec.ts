@@ -120,7 +120,7 @@ async function openMap(page: Page, url: string, token = operatorToken) {
 async function signOut(page: Page) {
   await page.locator('details.account-menu summary').click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Open control plane' })).toBeVisible({ timeout: VERIFY_TIMEOUT_MS });
+  await expect(page.getByRole('button', { name: 'Open Mainworks' })).toBeVisible({ timeout: VERIFY_TIMEOUT_MS });
 }
 const themeButton = (page: Page, key: string) => page.locator(`[data-map-page] button[data-map-theme="${key}"]`);
 const viewButton = (page: Page, view: string) => page.locator(`[data-map-page] button[data-map-view="${view}"]`);

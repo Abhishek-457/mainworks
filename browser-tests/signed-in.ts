@@ -79,11 +79,11 @@ export async function holdStatus(page: Page) {
   return seam;
 }
 
-/** Opens the sign-in screen (unless hash is null), fills the token and submits 'Open control plane'. */
+/** Opens the sign-in screen (unless hash is null), fills the token and submits 'Open Mainworks'. */
 export async function signIn(page: Page, hash: string | null = '#work', token = FIXTURE_TOKEN) {
   if (hash !== null) await page.goto(`/?sign-in${hash}`);
   await page.getByLabel('Access token').fill(token);
-  await page.getByRole('button', { name: 'Open control plane' }).click();
+  await page.getByRole('button', { name: 'Open Mainworks' }).click();
 }
 
 /** Installs the API fixture and signs in with the Bearer fixture token. */

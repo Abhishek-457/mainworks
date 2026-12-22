@@ -124,7 +124,7 @@ export function RequestCard({ row, refusal, busy, open, answer, send, signIn }: 
   return <div className="card human-request">
     <div className="card-top"><span className="task-cell"><TaskKey itemKey={row.work}/><button className="text-button" onClick={open}><span data-title>{row.title}</span></button></span><span title={`Asked ${row.request.at}`}>Waiting {formatDuration(row.waitedMs / 60000)}</span></div>
     <h3>{shortShas(humanAsk(row.request))}</h3>
-    {row.request.recommendation ? <p className="human-why human-recommendation"><strong>Recommended:</strong> {shortShas(row.request.recommendation)}{row.request.why && <span className="muted"> {row.request.why}</span>}</p>
+    {row.request.recommendation ? <p className="human-why human-recommendation">{shortShas(row.request.recommendation)}{row.request.why && <span className="muted"> {row.request.why}</span>}</p>
       : row.request.why && <p className="human-why">{row.request.why}</p>}
     {!!row.request.steps?.length && <ol className="human-steps">{row.request.steps.map((step, index) => { const url = /^Open (\S+)$/.exec(step)?.[1]; return <li key={index}>{url ? <>Open <a href={url} target="_blank" rel="noopener noreferrer">{url}</a></> : step}</li>; })}</ol>}
     <p className="muted human-kind">{row.decision} · asked by {row.request.requestedBy}</p>

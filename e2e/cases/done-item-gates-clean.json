@@ -28,7 +28,7 @@
       "kind": "browser",
       "action": "click",
       "role": "button",
-      "text": "Open control plane",
+      "text": "Open Mainworks",
       "exact": false
     },
     {

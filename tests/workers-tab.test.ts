@@ -210,7 +210,8 @@ test('integration:workers-tab-per-principal-summary — running rows first by ti
   // Drawn in that order: open rows in the one sessions table, ended rows inside a collapsed <details> with the count.
   const order = [...view.running, ...view.finished].map(row => html.indexOf(`data-session="${row.id}"`));
   assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), `rows in order: ${order}`);
-  assert.match(html, /3 agent sessions open\. 1 not seen recently\. 5 ended\./);
+  assert.match(html, /3 agent sessions open\. 1 not seen recently\./);
+  assert.match(html, /Ended <span class="count">5<\/span>/);
   assert.match(html, /<details class="panel finished-sessions"><summary>Ended <span class="count">5<\/span><\/summary>/);
   assert.ok(html.indexOf('<details') < html.indexOf('data-session="proof-gy-15"'), 'ended rows are inside the collapsed section');
   // The per-account summary is folded below the sessions table, never a second table on the first screen (GY-161, AC-9).

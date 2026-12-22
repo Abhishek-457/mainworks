@@ -290,7 +290,7 @@ test('unit:ui-workers-page — Workers is one compact table of agent sessions (a
   assert.match(stale, /data-state="Not seen"/);
   assert.match(stale, /title="Not seen for 40m 00s"/);
   assert.doesNotMatch(stale, /data-state="(Building|In review)"/);
-  assert.match(first, /2 agent sessions open\. 1 not seen recently\. 2 ended\./);
+  assert.match(first, /2 agent sessions open\. 1 not seen recently\./);
   // A session the runtime stopped reporting is ended, in plain words, and is not in the open table.
   assert.doesNotMatch(first, /data-session="p16"/);
   assert.match(html, /data-session="p16"[\s\S]*?data-state="Ended"/);
@@ -349,7 +349,7 @@ test('unit:ui-workers-finish — agent names and roles never break mid-word, Hea
   // A session the runtime no longer reports (s12, not seen for 40 minutes) is listed, marked, and not counted among the open ones.
   const open = work.flatMap(item => item.sessions ?? []).filter(handle => handle.state === 'running');
   assert.equal(open.length, 4);
-  assert.match(html, /3 agent sessions open\. 1 not seen recently\. \d+ ended\./);
+  assert.match(html, /3 agent sessions open\. 1 not seen recently\./);
   assert.doesNotMatch(row('s12'), /running|Active|Seen /);
   // Names and roles never break mid-word: they do not wrap, and the copy links wrap below the name instead of squeezing it.
   const css = `${await read('web/style.css')}\n${await read('web/pages/workers.css')}`;

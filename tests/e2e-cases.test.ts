@@ -240,7 +240,7 @@ test('unit:e2e-runner-results — browser steps open, fill, click and expect tex
   const processRunner = async () => ({ code: 0, output: '', timedOut: false });
   const ok = await runCases(signIn, { url: 'https://uat.example.test', token: 'uat-token', launcher: launcher('nothing'), fetcher: health, processRunner });
   assert.equal(ok.cases[0].outcome, 'pass', JSON.stringify(ok.cases[0].failingStep));
-  assert.deepEqual(actions, ['open https://uat.example.test/?sign-in#work', 'fill Access token=uat-token', 'click button:Open control plane:false', 'see navigation:Main:true', 'see heading:Work:true']);
+  assert.deepEqual(actions, ['open https://uat.example.test/?sign-in#work', 'fill Access token=uat-token', 'click button:Open Mainworks:false', 'see navigation:Main:true', 'see heading:Work:true']);
   assert.equal(launches, 1);
   const bad = await runCases(signIn, { url: 'https://uat.example.test', token: 'uat-token', launcher: launcher('heading:Work'), fetcher: health, processRunner });
   assert.deepEqual(bad.cases[0].failingStep, { index: 4, name: 'expect heading "Work"', reason: 'Timeout waiting for heading:Work:true' });

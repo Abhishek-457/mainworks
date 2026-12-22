@@ -21,8 +21,8 @@ test('browser-tests specs use the shared signed-in fixture helper instead of inl
   const inlineBearer = specs.filter(name => readFileSync(join(dir, name), 'utf8').includes('Bearer browser-fixture'));
   assert.deepEqual(inlineBearer, [], 'no spec should inline Bearer browser-fixture');
 
-  const inlineSignIn = specs.filter(name => readFileSync(join(dir, name), 'utf8').includes("name: 'Open control plane' }).click()"));
-  assert.deepEqual(inlineSignIn, [], 'no spec should inline Open control plane sign-in clicks');
+  const inlineSignIn = specs.filter(name => readFileSync(join(dir, name), 'utf8').includes("name: 'Open Mainworks' }).click()"));
+  assert.deepEqual(inlineSignIn, [], 'no spec should inline Open Mainworks sign-in clicks');
 
   const inlineSnapshotRoute = specs.filter(name => {
     const src = readFileSync(join(dir, name), 'utf8');

@@ -28,7 +28,7 @@
 .task-pipeline p{margin:0;font-size:var(--type-small)}.task-pipeline ol{list-style:none;margin:var(--space-2) 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .task-pipeline li{display:flex;flex-direction:column;gap:2px;min-width:0;padding-top:var(--space-2);border-top:4px solid var(--border);font-size:var(--type-small);color:var(--text-2);overflow-wrap:anywhere}
 .task-pipeline li strong{color:var(--text);font-size:var(--type-body)}.task-pipeline .stage-done{border-color:var(--shipped)}.task-pipeline .stage-current{border-color:var(--moving)}
-.task-pipeline .stage-failed{border-color:var(--danger)}.task-pipeline .stage-failed strong{color:var(--danger)}.task-pipeline .stage-pending strong{color:var(--text-3)}
+.task-pipeline .stage-now{font-size:var(--type-small);color:var(--moving);font-weight:600}.task-pipeline .stage-failed{border-color:var(--danger)}.task-pipeline .stage-failed strong{color:var(--danger)}.task-pipeline .stage-pending strong{color:var(--text-3)}
 .task-tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--border)}
 .task-tabs button{min-height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--text-2);font-weight:500}
 .task-tabs button[aria-selected=true]{border-bottom-color:var(--accent);color:var(--text);font-weight:600}

@@ -159,15 +159,15 @@ export function LoginView({ state, error, draftToken, setDraftToken, submit, ret
   const escape = <button type="button" className="text-button login-escape" onClick={useAnotherToken}>Use another token</button>;
   return <main className="login">
     <div className="brand"><img className="mark" src="/favicon.svg" alt="" width="32" height="32"/> {PRODUCT_NAME}</div>
-    <h1>Keep the work<br/>moving forward.</h1>
-    <p className="login-tagline">One place for ownership, evidence, and delivery.</p>
+    <h1>Give a goal.<br/>Ship reviewed code.</h1>
+    <p className="login-tagline">Agents build it, test it and review it; you decide.</p>
     {state.kind === 'form' && <form className="login-form" method="post" onSubmit={e => { e.preventDefault(); submit(); }}>
       {error && <p role="alert" className="notice danger">{error}</p>}
       {/* A password manager saves a login as a username/password pair: the fixed, visually hidden username lets
           1Password and the browser offer to save the token and fill it next time. */}
       <input type="text" name="username" autoComplete="username" value={install || LOGIN_USERNAME} readOnly tabIndex={-1} aria-hidden="true" style={visuallyHidden}/>
       <label>Access token<input type="password" name="password" required autoFocus value={draftToken} onChange={e => setDraftToken(e.target.value)} autoComplete="current-password" placeholder={`Your ${PRODUCT_NAME} token`}/></label>
-      <button type="submit">Open control plane ↗</button>
+      <button type="submit">Open Mainworks</button>
       <SignInCommand/>
     </form>}
     {state.kind === 'verifying' && <div className="login-status">

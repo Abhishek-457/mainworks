@@ -305,9 +305,9 @@ export default function WorkDetails({ item, work, status, board, token, observed
   const model = costs?.builder ?? null;
   // One state-changing action, named with verb and object.
   const act = !admin || item.stage === 'done' ? null
-    : !item.ready || item.hold ? { label: 'Release task', run: () => action(item.id, 'ready', { expectedRevision: item.revision }) }
-      : item.blocker ? { label: 'Unblock task', run: () => action(item.id, 'unblock', { reason: 'Unblocked from the Task page', expectedRevision: item.revision }) }
-        : { label: 'Hold task', run: () => action(item.id, 'hold', { reason: 'Held from the Task page', expectedRevision: item.revision }) };
+    : !item.ready || item.hold ? { label: 'Release task', title: 'Lets agents start this task again', run: () => action(item.id, 'ready', { expectedRevision: item.revision }) }
+      : item.blocker ? { label: 'Unblock task', title: 'Clears the blocker and lets work continue', run: () => action(item.id, 'unblock', { reason: 'Unblocked from the Task page', expectedRevision: item.revision }) }
+        : { label: 'Hold task', title: 'Stops agents from starting this task until you release it', run: () => action(item.id, 'hold', { reason: 'Held from the Task page', expectedRevision: item.revision }) };
   // Stuck or waiting: one sentence why, one on what happens next. Moving work reads the same two lines as where it is now.
   const stuck = !closed && group !== 'shipped' && (!!state.held || badgeGroup !== 'moving' || held.overdue || trialFailed || plain.tone === 'stuck');
   // A waiting or stuck task's why names a failed trial by its counts, also once the Lead has sent the task back on it — unless something else holds the task now; the output itself is under Checks, shown once.
@@ -336,7 +336,7 @@ export default function WorkDetails({ item, work, status, board, token, observed
         <div className="task-title-row"><TaskKey itemKey={item.key}/><h1 data-title>{item.title}</h1></div>
         <div className="page-actions">
           {item.candidate && <CandidatePr repository={status?.repository} candidate={item.candidate} workKey={item.key} observation={item.observation}/>}
-          {act && <button type="button" disabled={busy} onClick={act.run}>{act.label}</button>}
+          {act && <button type="button" disabled={busy} title={act.title} onClick={act.run}>{act.label}</button>}
         </div>
       </div>
       <div className="item-meta">
@@ -383,7 +383,7 @@ export default function WorkDetails({ item, work, status, board, token, observed
     {panel('Details', <>
       {whatChanged && <p className="what-changed" data-what-changed><strong>What changed:</strong> {whatChanged}</p>}
       {item.simplest && <p className="item-title-full muted" data-simplest><strong>Simplest:</strong> {item.simplest}</p>}
-      <div className="item-meta"><small className="mono muted" data-task-ids>{item.key}{item.candidate ? ` · ${item.candidate.sha.slice(0, 8)}` : ''}</small>{model && <span data-model={model.differs ? 'differs' : 'same'} className={model.differs ? 'amber' : undefined}>Model <span className="mono">{model.model}</span>{model.differs ? ` ▲ not the account's ${model.accountModel}` : ''}</span>}{item.owner && <span>Owner · {item.owner}</span>}<span>{item.type.replace(/^./, c => c.toUpperCase())}</span><Priority item={item} disabled={busy} onChange={mayChangePriority(status?.actor) ? priority => { void action(item.id, 'priority', { priority, source: 'dashboard' }); } : undefined}/><span className="mono">{item.id}</span></div>
+      <div className="item-meta"><small className="mono muted" data-task-ids>{item.key}{item.candidate ? ` · ${item.candidate.sha.slice(0, 8)}` : ''}</small>{model && <span data-model={model.differs ? 'differs' : 'same'} className={model.differs ? 'amber' : undefined}>Model <span className="mono">{model.model}</span>{model.differs ? ` ▲ not the account's ${model.accountModel}` : ''}</span>}{item.owner && <span>Owner · {item.owner}</span>}<span>{item.type.replace(/^./, c => c.toUpperCase())}</span><Priority item={item} disabled={busy} onChange={mayChangePriority(status?.actor) ? priority => { void action(item.id, 'priority', { priority, source: 'dashboard' }); } : undefined}/></div>
     {/* GY-4955: requirements, review with gates, and deployment history read in this tab, two clicks from the item's Work row; the rest stays under Technical details. */}
     <section className="panel item-details-fold" aria-label="Description and criteria">
       <details className="item-description-fold"><summary>Description</summary>{item.description ? <p className="item-description">{item.description}</p> : <p className="muted">No description.</p>}</details>

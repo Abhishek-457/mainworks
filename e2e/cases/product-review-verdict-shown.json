@@ -116,7 +116,7 @@
       "kind": "browser",
       "action": "click",
       "role": "button",
-      "text": "Open control plane",
+      "text": "Open Mainworks",
       "exact": false
     },
     { "kind": "browser", "name": "find the item by searching Work, then open it", "action": "fill", "label": "Search work", "value": "E2E case {{case}} run {{run}}" },

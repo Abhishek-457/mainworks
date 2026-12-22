@@ -1,9 +1,16 @@
 import { useState } from 'react';
+import { formatDuration } from '../src/model/duration';
 import { Agent } from './fun';
 
 type Answer = { ownerSaid?: string; by: string; text?: string; note?: string };
 type Event = { seq: number; kind: string; actor: string; created_at: string; payload?: { details?: { oldPriority?: number; newPriority?: number; reason?: string; request?: { answer?: Answer }; answer?: Answer; question?: string; summary?: string; evidence?: string[]; failure?: string } } };
 const titles: Record<string, string> = { priority: 'Priority changed', 'investigator.answered': 'Investigator answered', 'investigator.failed': 'Investigator gave no answer' };
+/** An event's time as the other pages write it, with the exact time on hover. */
+function ago(iso: string) {
+  const at = Date.parse(iso), minutes = (Date.now() - at) / 60_000;
+  const words = Number.isFinite(minutes) && minutes >= 0 ? `${formatDuration(minutes)} ago` : new Date(iso).toLocaleString();
+  return <time dateTime={iso} title={new Date(iso).toLocaleString()}>{words}</time>;
+}
 export default function History({ events }: { events: Event[] }) {
   const [limit, setLimit] = useState(20);
   const [groupObservations, setGroupObservations] = useState(true);
@@ -20,7 +27,7 @@ export default function History({ events }: { events: Event[] }) {
     <label className="history-option"><input type="checkbox" checked={groupObservations} onChange={e => { setGroupObservations(e.target.checked); setLimit(20); }}/>Group consecutive GitHub observations</label>
     <div className="history-scroll" role="region" aria-label="History entries" tabIndex={0}>
       <div className="timeline">{groups.slice(0, limit).map(({ newest, oldest, count }) => <div key={newest.seq}>
-        <span>{new Date(newest.created_at).toLocaleString()}{count > 1 && <> back to {new Date(oldest.created_at).toLocaleString()}</>}</span>
+        <span>{ago(newest.created_at)}{count > 1 && <> back to {ago(oldest.created_at)}</>}</span>
         <strong>{titles[newest.kind] ?? newest.kind}{count > 1 && ` × ${count}`}</strong><small><Agent id={newest.actor}/></small>{newest.kind === 'priority' && <p>P{newest.payload?.details?.oldPriority} → P{newest.payload?.details?.newPriority} · {newest.payload?.details?.reason}</p>}
         {newest.kind.startsWith('investigator.') && <InvestigatorNote details={newest.payload?.details}/>}
         {(newest.kind === 'human.answered' || newest.kind === 'human-proof.answered') && <AnswerHistory answer={newest.payload?.details?.request?.answer ?? newest.payload?.details?.answer}/>}

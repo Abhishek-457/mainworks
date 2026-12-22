@@ -144,7 +144,7 @@ test('unit:login-verify-states verifying shows progress and resolves as pending,
     assert.equal(text(alert), 'That token was not accepted');
     const input = all(page).find(host => host.type === 'input' && host.props.type === 'password')!;
     assert.equal(input.props.autoFocus, true, 'the token input takes focus');
-    assert.deepEqual(buttons(page).map(text), ['Open control plane ↗']);
+    assert.deepEqual(buttons(page).map(text), ['Open Mainworks']);
   }
   // Accepted: the status reply is handed on and the timer is cleared.
   {

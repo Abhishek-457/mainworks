@@ -141,8 +141,8 @@ export const historyPage = 300;
  */
 export function historyLabel(loaded: number): string {
   return loaded < historyPage
-    ? `History (${loaded} events; routine GitHub checks and heartbeats left out)`
-    : `Latest ${loaded} events — older history and routine GitHub checks and heartbeats are not loaded here`;
+    ? `History · ${loaded} event${loaded === 1 ? '' : 's'}`
+    : `Latest ${loaded} events · older history not loaded`;
 }
 
 /**

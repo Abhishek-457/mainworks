@@ -77,7 +77,7 @@ export function FlowLine({ flow }: { flow?: FlowReport | null }) {
   if (!day) return null;
   const cap = (text: string) => text[0].toUpperCase() + text.slice(1);
   return <details className="flow-details" data-flow-details><summary>Flow details</summary><div className="flow-fold">
-    <p className="flow-line">Last 24 hours: <span data-flow-attempts>{day.attemptsPerHour.toFixed(1)} attempts an hour</span> · <span data-flow-yield>{percent(day.firstPassYield)} first pass</span> · <span className="muted" data-flow-age>as of {flow!.ageSeconds} s ago</span></p>
+    <p className="flow-line">Last 24 hours: <span data-flow-attempts>{day.attemptsPerHour.toFixed(1)} changes started an hour</span> · <span data-flow-yield>{percent(day.firstPassYield)} passed first try</span> · <span className="muted" data-flow-age>as of {flow!.ageSeconds} s ago</span></p>
     {flow?.attention && <p className="flow-line flow-attention" data-flow-attention>{flow.attention.text}</p>}
     <table className="sessions-table compact-table flow-table" aria-label="Wait at each station, last 24 hours">
       <thead><tr><th scope="col">Station</th><th scope="col">Median</th><th scope="col">Slowest tenth</th><th scope="col">Oldest</th></tr></thead>
@@ -250,10 +250,10 @@ export function WorkList({ work, counts: totals, board, status, query, setQuery,
 
   const admin = status?.actor?.role === 'admin';
   const empty = work.length === 0 && !(totals?.delivered || totals?.closed)
-    ? <EmptyState title="The yard is quiet. File a milestone and wake the crew." action={admin && <button type="button" onClick={() => setCreating(true)}>Create the first task</button>}>Create a task, say what must be true when it is done, and an agent will pick it up.</EmptyState>
+    ? <EmptyState title="The yard is quiet. File a milestone and wake the crew." action={admin && <button type="button" onClick={() => setCreating(true)}>Create the first task</button>}>A Builder picks up each task once it is released.</EmptyState>
     : <p className="muted">{needle ? 'No task matches.' : 'Nothing here right now; clear a filter to see other tasks.'}</p>;
   return <div className="work-console">
-    <div className="page-heading"><div><h1>Work</h1><p className="page-fact" data-work-header>{board ? header : 'Reading the board…'}</p><BuildLine/></div>
+    <div className="page-heading"><div><h1>Work</h1><p className="page-fact" data-work-header>{board ? header : 'Reading the board…'}</p></div>
       <div className="page-actions"><button type="button" className="compact-btn" disabled={!admin} title={admin ? undefined : 'Only the owner can create work'} onClick={() => setCreating(true)}>＋ New work item</button></div></div>
     <div className="work-toolbar">
       <div role="group" aria-label="Filter work" className="work-filters">{workFilters.map(name => <button type="button" key={name} className={filter === name ? 'chip active' : 'chip'} aria-pressed={filter === name} data-filter={name} onClick={() => setFilter(filter === name ? null : name)}>
@@ -267,5 +267,6 @@ export function WorkList({ work, counts: totals, board, status, query, setQuery,
     <Flow api={api}/>
     <button type="button" className="row work-link" data-human-requests onClick={() => setView('needs-you')}><span>Human requests</span><span>{needs.length ? `${needs.length} waiting` : 'Inbox and history'} ›</span></button>
     {caretaker.length > 0 && <ul className="caretaker-lines" aria-label="The caretaker needs you" data-caretaker>{caretaker.map(line => <li key={line}>{line}</li>)}</ul>}
+    <BuildLine/>
   </div>;
 }

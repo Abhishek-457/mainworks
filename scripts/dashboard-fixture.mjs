@@ -172,7 +172,7 @@ async function main() {
   };
   await page.goto(`${origin}#work`);
   await page.getByLabel('Access token').fill('fixture');
-  await page.getByRole('button', { name: 'Open control plane' }).click();
+  await page.getByRole('button', { name: 'Open Mainworks' }).click();
   await page.getByRole('heading', { name: 'Work', level: 1 }).waitFor();
   await shot('01-home');
   await page.getByRole('link', { name: /Rate-limit the login endpoint/ }).click();
