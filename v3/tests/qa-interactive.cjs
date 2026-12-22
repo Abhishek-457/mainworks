@@ -29,6 +29,31 @@ const settings = `<main><h1>Settings</h1>
 <section id=details hidden><p>Details visible</p><button>Close details</button></section>
 <img alt="" src="${outside}/leak.png"></main>`
 const help = `<main><h1>Help</h1><button aria-label="Return to settings" onclick="location='/'">Back</button></main>`
+// A synthetic export page. Export CSV starts a real download (a data: URL, so no second origin and no bytes
+// beyond the fixture). The inert button starts nothing itself, but each inert click schedules a late timer
+// download at 2400 ms — 400 ms after that click's own 2000 ms window has closed by construction. The driver
+// always awaits the full grace and then settles for 500 ms, screenshots and asks the model before the next
+// click can dispatch, so the earliest a later click's window can open is 2500 ms after this one: the late
+// timer always fires outside every window, whatever the machine speed. A 1250 ms load timer starts another
+// download while the driver waits for the model's first reply (the fake model holds 2000 ms). The page really
+// scrolls (the export sits below the fold): the scroll listener starts a stray download nobody ordered and
+// publishes that it fired, so the fake model can confirm the stray really happened from the brief. Neither
+// the load timer, the late timers nor the stray may carry download "started" on any entry.
+const exporter = `<main><h1>Export</h1>
+<button aria-label="Inert button" onclick="setTimeout(() => { const b=document.createElement('a');b.href='data:text/csv,l';b.download='late.csv';b.click() }, 2400)">Inert button</button>
+<div style="height:1100px"></div>
+<button aria-label="Export CSV" onclick="const a=document.createElement('a');a.href='data:text/csv,id%0A1';a.download='export.csv';a.click()">Export CSV</button>
+<p role=status id=out></p>
+<script>
+setTimeout(() => { const a = document.createElement('a'); a.href = 'data:text/csv,t'; a.download = 'timer.csv'; a.click() }, 1250)
+let scrolled = false
+addEventListener('scroll', () => {
+  if (scrolled) return
+  scrolled = true
+  const a = document.createElement('a'); a.href = 'data:text/csv,s'; a.download = 'stray.csv'; a.click()
+  document.getElementById('out').textContent = 'Stray download offered'
+})
+</script></main>`
 // A draft page whose sticky header can cover the top of the note field. The #probe button publishes the measured
 // facts as its aria-label, so the fake model can assert them from the brief without any script in the reply.
 // Focusing the empty field seeds a draft, standing in for typing until keyboard actions land separately.
@@ -170,7 +195,7 @@ const preview = http.createServer((req, res) => {
   if (req.url.startsWith('/keys')) return res.end(KEYS)
   if (req.url === '/cases' || req.url === '/missing') return res.end(cases(req.url === '/cases'))
   if (req.url.startsWith('/leak?v=')) { swapped++; leaked.push(decodeURIComponent(req.url.slice(8))); return res.end('') }
-  res.end(new URL(req.url, 'http://x').pathname === '/help' ? help : new URL(req.url, 'http://x').pathname === '/draft' ? draft : settings)
+  res.end(new URL(req.url, 'http://x').pathname === '/help' ? help : new URL(req.url, 'http://x').pathname === '/draft' ? draft : new URL(req.url, 'http://x').pathname === '/export' ? exporter : settings)
 })
 const tracker = http.createServer((req, res) => { leaks++; res.end() })
 
@@ -193,7 +218,7 @@ const reply = !brief.screenshot ? { action: 'blocked', reason: 'No screenshot' }
 process.stdout.write(JSON.stringify(reply))`)
 // Walks to /help and back: real navigation, both viewports, bounded clean history, restart home.
 // Any brief that breaks the contract becomes a fail whose reason starts with BRIEF:.
-const navigator = fake('navigator', `const H = ['step', 'path', 'viewport', 'action', 'evidence']
+const navigator = fake('navigator', `const H = ['step', 'path', 'viewport', 'action', 'evidence', 'download']
 const find = label => brief.actions.findIndex(action => action.label === label)
 const fail = msg => { process.stdout.write(JSON.stringify({ action: 'fail', reason: 'BRIEF: ' + msg })); process.exit(0) }
 if (!Array.isArray(brief.history) || brief.history.length > 5 ||
@@ -239,6 +264,68 @@ process.stdout.write(JSON.stringify(reply))`)
 const defect = fake('defect', `const find = label => brief.actions.findIndex(action => action.label === label)
 process.stdout.write(JSON.stringify(find('Close details') < 0 ? { action: 'click', target: find('Open details') }
   : { action: 'fail', reason: 'The close button is clipped' }))`)
+// Download journey on the export fixture at both widths. Step 1 holds the model busy for 2000 ms, so the
+// page's 1250 ms load-timer download fires while the driver waits for the model, outside every window.
+// The inert click (which schedules a late download 400 ms after its own window closes), the real scroll
+// (which starts a stray download nobody ordered, proven by the status message) and every later entry stay
+// silent; only the export click's own entry may say download "started", with its viewport.
+const downloader = fake('downloader', `const find = l => brief.actions.findIndex(a => a.label === l)
+const last = brief.history[brief.history.length - 1] || {}
+const out = reason => { process.stdout.write(JSON.stringify({ action: 'fail', reason: 'EXPORT: ' + reason })); process.exit(0) }
+const busy = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+if (brief.step === 1) {
+  if (brief.path !== '/export' || find('Inert button') < 0) out('missing controls')
+  if (find('Export CSV') >= 0) out('offscreen control offered')
+  busy(2000)
+  process.stdout.write(JSON.stringify({ action: 'click', target: find('Inert button') }))
+} else if (brief.step === 2) {
+  if (last.action !== 'click' || 'download' in last) out('inert click recorded a download ' + JSON.stringify(last))
+  process.stdout.write(JSON.stringify({ action: 'scroll', direction: 'down' }))
+} else if (brief.step === 3) {
+  if (last.action !== 'scroll' || 'download' in last) out('stray download attributed to a scroll ' + JSON.stringify(last))
+  if (!brief.messages.some(m => m.includes('Stray download offered'))) out('the stray download never really fired')
+  if (find('Export CSV') < 0) out('export not visible after scroll')
+  busy(600)
+  process.stdout.write(JSON.stringify({ action: 'click', target: find('Export CSV') }))
+} else if (brief.step === 4) {
+  if (last.action !== 'click' || last.download !== 'started' || last.viewport !== 'desktop') out('click ' + JSON.stringify(last))
+  if (!brief.messages.some(m => m.includes('Stray download offered'))) out('the stray download vanished')
+  process.stdout.write(JSON.stringify({ action: 'viewport', name: 'mobile' }))
+} else if (brief.step === 5) {
+  if (brief.viewport !== 'mobile') out('viewport change missed')
+  process.stdout.write(JSON.stringify({ action: 'scroll', direction: 'up' }))
+} else if (brief.step === 6) {
+  if ('download' in last) out('stray or late download attributed to a scroll ' + JSON.stringify(last))
+  if (find('Inert button') < 0) out('inert button not visible at 390px')
+  busy(800)
+  process.stdout.write(JSON.stringify({ action: 'click', target: find('Inert button') }))
+} else if (brief.step === 7) {
+  if (last.action !== 'click' || 'download' in last || last.viewport !== 'mobile') out('a late or stray download reached a later click ' + JSON.stringify(last))
+  busy(1200)
+  process.stdout.write(JSON.stringify({ action: 'pass', reason: 'Only the export click started a download' }))
+} else out('too many steps')`)
+// The regression from the integration observation, on the same exporter fixture: the page's 1250 ms timer
+// download fires while the model is held busy for 2000 ms before its first reply, outside every click
+// window. The inert click stays silent, and the real export still reports started on its own entry: an
+// unrelated event neither leaks onto a click nor suppresses a real one.
+const strayModel = fake('strayer', `const find = l => brief.actions.findIndex(a => a.label === l)
+const last = brief.history[brief.history.length - 1] || {}
+const out = reason => { process.stdout.write(JSON.stringify({ action: 'fail', reason: 'STRAY: ' + reason })); process.exit(0) }
+const busy = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+if (brief.step === 1) {
+  busy(2000)
+  if (find('Inert button') < 0 || find('Export CSV') >= 0) out('missing or unexpected controls')
+  process.stdout.write(JSON.stringify({ action: 'click', target: find('Inert button') }))
+} else if (brief.step === 2) {
+  if (last.action !== 'click' || 'download' in last) out('timer download attributed to the inert click ' + JSON.stringify(last))
+  process.stdout.write(JSON.stringify({ action: 'scroll', direction: 'down' }))
+} else if (brief.step === 3) {
+  if (find('Export CSV') < 0) out('export not visible after scroll')
+  process.stdout.write(JSON.stringify({ action: 'click', target: find('Export CSV') }))
+} else if (brief.step === 4) {
+  if (last.action !== 'click' || last.download !== 'started' || last.viewport !== brief.viewport) out('click ' + JSON.stringify(last))
+  process.stdout.write(JSON.stringify({ action: 'pass', reason: 'A stray timer download never reached a click' }))
+} else out('too many steps')`)
 // Tries to steer the restart to another destination.
 const hijack = fake('hijack', `process.stdout.write(JSON.stringify({ action: 'restart', target: '/admin' }))`)
 // Scrolls every step and keeps watching the bound on history.
@@ -519,7 +606,7 @@ module.exports = (async () => {
     for (let i = 0; i < 2; i++) {
       const tour = await drive(navigator)
       assert.equal(tour.code, 0)
-      assert.equal(tour.result.verdict, 'pass')
+      assert.equal(tour.result.verdict, 'pass', tour.result.reason)
       assert(!tour.result.reason.startsWith('BRIEF:'), tour.result.reason)
       assert.deepEqual(tour.files.filter(f => f.endsWith('.png')).sort(),
         ['1.png', '2.png', '3.png', '4.png', '5.png', '6.png', '7.png'])
@@ -599,6 +686,43 @@ module.exports = (async () => {
     const failing = await drive(defect, { evidence: matched(receipts(all)), asserts: [outage, budget] })
     assert.equal(failing.code, 0)
     assert.deepEqual(failing.result, { verdict: 'fail', reason: 'The close button is clipped' })
+    // A click that starts a download: the next observation says download "started" on that click's own
+    // entry, with its viewport, on the revision confirmed before and after the run. With acceptDownloads
+    // still false the transfer is cancelled, so nothing is saved and the run directory keeps only the
+    // screenshots. The page's 1250 ms load-timer download (fired while the driver waits for the model),
+    // the stray download on a real scroll (whose stray really fired, proven by the status message), the
+    // inert clicks and the late timer downloads that really fire after each click's 2000 ms window has
+    // closed all stay silent.
+    versions = ['abc123']
+    const csv = { flow: 'invoice-export', suite: 'invoice-export.spec.ts', assertion: 'csv-content' }
+    const rules = { flow: 'invoice-export', suite: 'invoice-export.spec.ts', assertion: 'export-rules' }
+    const exportProof = { status: 'matched', work: 7, revision: 'abc123',
+      flows: { 'invoice-export': { 'invoice-export.spec.ts': { status: 'passed', cases: 2, assertions: ['csv-content', 'export-rules'] } } } }
+    const exported = await drive(downloader, { start: '/export', evidence: exportProof, asserts: [csv, rules] })
+    assert.equal(exported.code, 0, JSON.stringify(exported.result))
+    assert.deepEqual(exported.result, { verdict: 'pass', reason: 'Only the export click started a download' })
+    assert(exported.files.includes('observed'), 'no confirmed revision on a download run')
+    assert(!exported.files.some(f => !f.endsWith('.png') && f !== 'observed' && f !== 'run.webm'),
+      'a download was saved into the QA directory: ' + exported.files)
+    assert.equal(fs.readFileSync(path.join(exported.dir, 'observed'), 'utf8'), 'abc123')
+    // The regression from the integration observation, on the same exporter fixture: a timer download
+    // firing while the driver waits for the model (1250 ms timer against a 2000 ms model hold) is never
+    // credited to the inert click, and a real export afterwards still reports started.
+    const strayed = await drive(strayModel, { start: '/export' })
+    assert.equal(strayed.code, 0, JSON.stringify(strayed.result))
+    assert.deepEqual(strayed.result, { verdict: 'pass', reason: 'A stray timer download never reached a click' })
+    assert(!strayed.files.some(f => !f.endsWith('.png') && f !== 'observed' && f !== 'run.webm'),
+      'a download was saved into the QA directory: ' + strayed.files)
+    // Missing or stale automated proof keeps the mapped fixture assertions inconclusive and blocks the pass.
+    for (const [name, evidence] of [['missing', undefined], ['stale', { status: 'stale', work: 7, revision: 'abc123' }]]) {
+      const inconclusive = await drive(downloader, { start: '/export', evidence, asserts: [csv, rules] })
+      assert.equal(inconclusive.code, 75, name)
+      assert.equal(inconclusive.result.verdict, 'blocked', name)
+      assert.match(inconclusive.result.reason, RegExp(`^Automated proof is ${name} for mapped fixture assertions: `), name)
+      assert(inconclusive.result.reason.includes('csv-content') && inconclusive.result.reason.includes('export-rules'), name)
+      assert(!inconclusive.files.includes('observed'), name)
+    }
+    versions = ['abc123']
     // In an isolated real Chromium with touch emulation: a draft behind a sticky header is reachable with the
     // precise scroll, a tap on its visible area focuses it, focus walks away and back with the draft retained,
     // and there is no overflow at both viewport heights. The steps use no scripts and stay on the preview.

@@ -18,6 +18,8 @@ const MAX_SHOT_BYTES = 8 << 20, MAX_REPLY = 16384, MAX_REASON = 1000, MAX_ACTION
 const MAX_STEPS = Math.max(1, Math.min(60, Math.floor(Number(MW_QA_MAX_STEPS)) || 8))
 const RUN_MS = Math.max(10000, Math.min(1800000, Number(MW_QA_RUN_MS) || 600000))
 const STEP_MS = Math.min(120000, RUN_MS, Number(MW_QA_STEP_MS) || 120000)
+// Bounded grace after a click's own dispatch for a slow prepare-then-offer download to start.
+const DOWNLOAD_MS = 2000
 const VIEWPORTS = { desktop: { width: 1280, height: 800 }, mobile: { width: 390, height: 844 }, short: { width: 390, height: 460 } }
 const VERDICTS = ['pass', 'fail', 'blocked']
 const ACTIONS = ['click', 'tap', 'press', 'fill', 'clear', 'select', 'check', 'reload', 'scroll', 'viewport', 'restart']
@@ -181,10 +183,13 @@ const clean = text => String(text).replace(/[^\p{L}\p{N} ()_.,:/-]/gu, ' ').repl
 const evidenceOf = control => control && (control.labelled || control.title) ? clean(control.labelled || control.title) : ''
 
 // Prior observations from the same run: path without query or fragment, viewport, action and short
-// visible evidence. Never a screenshot, a filled value, raw markup or a token. Shown bounded.
-function record(history, step, page, viewport, reply, control) {
+// visible evidence, and for a click that started a download inside that click's own bounded window
+// the fixed word "started". Never a filename, a URL, bytes, a screenshot, a filled value, raw markup
+// or a token. Shown bounded.
+function record(history, step, page, viewport, reply, control, download) {
   history.push({ step, path: new URL(page.url()).pathname, viewport, action: reply.action,
-    ...((reply.action === 'click' || reply.action === 'tap') && evidenceOf(control) ? { evidence: evidenceOf(control) } : {}) })
+    ...((reply.action === 'click' || reply.action === 'tap') && evidenceOf(control) ? { evidence: evidenceOf(control) } : {}),
+    ...(reply.action === 'click' && download ? { download: 'started' } : {}) })
   if (history.length > 24) history.splice(0, history.length - 24)
 }
 
@@ -348,7 +353,7 @@ function bundled(fn, helpers) {
 
 // Perform one browser action. Nothing here evaluates model text as code or leaves the preview.
 // Clicks and writes both revalidate the exact listed element handle immediately before acting.
-async function act(page, reply, viewport) {
+async function act(page, reply, viewport, mark) {
   const { action } = reply
   if (action === 'scroll') {
     if (reply.to) {
@@ -384,10 +389,13 @@ async function act(page, reply, viewport) {
     // pointerenter, the events are swallowed. That can resolve silently, so a capture listener
     // confirms the click was really delivered to the page.
     try {
-      await control.el.evaluate(node => { window.__qaClick = false; node.ownerDocument.addEventListener('click', () => { window.__qaClick = true }, { capture: true, once: true }) })
+      // The page itself stamps the moment the click is delivered: the observation window starts at
+      // the click's actual dispatch, never during the driver's preparation (confirm, hit-target set-up).
+      await control.el.evaluate(node => { window.__qaClick = false; window.__qaClickAt = 0; node.ownerDocument.addEventListener('click', () => { window.__qaClick = true; window.__qaClickAt = Date.now() }, { capture: true, once: true }) })
       await control.el.click({ timeout: 5000, noWaitAfter: true })
-      const delivered = await page.evaluate(() => window.__qaClick === true).catch(() => true) // A navigation counts as delivered.
-      if (!delivered) {
+      const delivered = await page.evaluate(() => ({ ok: window.__qaClick === true, at: window.__qaClickAt || 0 })).catch(() => ({ ok: true, at: 0 })) // A navigation counts as delivered.
+      if (mark) mark.dispatchedAt = delivered.at || Date.now()
+      if (!delivered.ok) {
         const why = await control.el.evaluate(bundled(stillOffered, []), [control.x, control.y, CONTROLS, control.kind]).catch(() => '')
         throw why === 'replaced'
           ? new Stop(`The control "${control.label}" was replaced on screen`)
@@ -473,12 +481,25 @@ async function run(target, model) {
     const response = await page.goto(start.href)
     if (!response?.ok() || new URL(page.url()).origin !== base) throw new Stop('Preview unavailable')
     let shots = 0, interactions = 0, viewport = 'desktop', result, history = [], pending
+    // A download start is observed only inside the bounded window of the click being observed:
+    // from the moment the page itself records the click's dispatch until a short grace expires,
+    // always closed before the driver settles, takes the screenshot or waits for the model. Each
+    // event is timestamped on arrival and reserved to at most one click; the driver always waits
+    // the whole grace before deciding, so a later event in the same window cannot be collapsed
+    // into an earlier one unnoticed. A download at any other time — during the driver's
+    // preparation of a click, while it settles, takes a screenshot or waits for the model, on a
+    // scroll, viewport change or restart, before the first click or after the verdict — falls
+    // outside every window and is discarded, never attributed. acceptDownloads stays false: the
+    // transfer is cancelled and no filename, URL or byte is ever read. "started" never means
+    // saved or correct; no event stays silent either way.
+    let downloads = []
+    page.on('download', () => { downloads.push({ at: Date.now(), used: false }); if (downloads.length > 64) downloads.splice(0, downloads.length - 64) })
     while (!result) {
       if (Date.now() > deadline) throw new Stop(`Run time limit of ${Math.round(RUN_MS / 1000)} seconds reached after ${shots} steps`)
       await page.waitForLoadState().catch(() => {})
       await page.waitForTimeout(500) // Let the last action settle on screen.
       if (new URL(page.url()).origin !== base) throw new Stop('Left the preview')
-      if (pending) { record(history, pending.step, page, viewport, pending.reply, pending.control); pending = null }
+      if (pending) { record(history, pending.step, page, viewport, pending.reply, pending.control, pending.download); pending = null }
       const screenshot = await page.screenshot({ path: path.join(MW_QA_DIR, ++shots + '.png') })
       if (screenshot.length > MAX_SHOT_BYTES) throw new Stop('Screenshot too large')
       const last = shots === MAX_STEPS
@@ -508,15 +529,31 @@ async function run(target, model) {
       const reply = parse(await ask(model, brief, deadline), choices, actions)
       // The run limit may expire while the model was thinking; a late reply must not act.
       if (Date.now() >= deadline) throw new Stop(`Run time limit of ${Math.round(RUN_MS / 1000)} seconds reached after ${shots} steps`)
+      let clickDownload = false
       if (reply.verdict) result = reply
       else if (reply.action === 'viewport') await page.setViewportSize(VIEWPORTS[viewport = reply.name])
       else if (reply.action === 'restart') await page.goto(start.href) // Only the original validated preview URL.
+      else if (reply.action === 'click') {
+        // act() reads back the exact dispatch time the page stamped, so nothing before or after
+        // the click's own bounded window — preparation, settle, screenshot, model wait — can be
+        // credited to it. The grace is always awaited in full, then the first event that no
+        // earlier click has already reserved is attributed to this click.
+        const mark = {}
+        await act(page, reply, viewport, mark)
+        const from = mark.dispatchedAt, until = from + DOWNLOAD_MS
+        while (Date.now() < until) await page.waitForTimeout(Math.min(50, until - Date.now()))
+        const hit = downloads.find(d => !d.used && d.at >= from && d.at <= until)
+        if (hit) hit.used = true
+        clickDownload = !!hit
+        // A reload or a lone key changes nothing on screen by itself: like restart, it is not interaction.
+        interactions++
+      }
       else {
         await act(page, reply, viewport)
         // A reload or a lone key changes nothing on screen by itself: like restart, it is not interaction.
         if (reply.action !== 'reload' && reply.action !== 'press') interactions++
       }
-      if (!reply.verdict) pending = { step: shots, reply, control: reply.control }
+      if (!reply.verdict) pending = { step: shots, reply, control: reply.control, download: clickDownload }
     }
     if (result.verdict === 'pass' && !interactions) throw new Stop('A pass requires interaction')
     // A pass on the visible flow completes fixture-only requirements only with the mapped assertions proven.
