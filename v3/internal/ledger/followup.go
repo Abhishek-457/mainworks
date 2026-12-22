@@ -37,6 +37,7 @@ type LeadPlan struct {
 	Regression string `json:"regression"`
 	Revision   string `json:"revision"`
 	Failure    string `json:"failure"`
+	Signature  string `json:"signature,omitempty"`
 	Epoch      int64  `json:"epoch"`
 }
 
@@ -119,10 +120,20 @@ func leadPlanFor(w Work, a FollowUpAnswer) (LeadPlan, string) {
 		return LeadPlan{}, "The plan does not name the current failed revision."
 	}
 	key := FailureKey(w)
-	if w.LeadPlan != nil && w.LeadPlan.Failure == key {
+	signature := FailureSignature(w.Reason)
+	// The stable signature decides. The generic FailureKey is only a
+	// fallback for a reason that holds no signature evidence.
+	if signature == "" {
+		if w.LeadPlan != nil && w.LeadPlan.Failure == key {
+			return LeadPlan{}, "The same failure already received a plan."
+		}
+	} else if slices.Contains(w.LeadSeen, signature) || w.LeadPlan != nil && w.LeadPlan.Signature == signature {
 		return LeadPlan{}, "The same failure already received a plan."
 	}
-	return LeadPlan{Diagnosis: diagnosis, Correction: correction, Regression: regression, Revision: w.Head, Failure: key}, ""
+	if w.LeadPlan != nil && w.LeadPlan.Correction == correction && w.LeadPlan.Regression == regression {
+		return LeadPlan{}, "The plan repeats the earlier plan unchanged."
+	}
+	return LeadPlan{Diagnosis: diagnosis, Correction: correction, Regression: regression, Revision: w.Head, Failure: key, Signature: signature}, ""
 }
 
 // grantLeadRetry grants the one extra attempt: each counter drops below the
@@ -157,9 +168,30 @@ func (s *Store) leadDecide(ctx context.Context, seen Work, decide func(*Work) (s
 		if w.Epoch != seen.Epoch || !w.NeedsLead() {
 			return ErrStale
 		}
+		// A reopening after an accepted plan also needs recorded evidence of
+		// a materially different failure. Same evidence never decides again.
+		var older string
+		if w.LeadReviewed {
+			var ready bool
+			if older, ready, err = s.leadEvidence(ctx, tx, w); err != nil {
+				return err
+			} else if !ready {
+				return ErrStale
+			}
+		}
+		signature, decisions := FailureSignature(w.Reason), w.leadInterventions()
 		w.LeadReviewed = true
 		var detail string
 		action, detail = decide(&w)
+		w.LeadInterventions = decisions + 1
+		for _, sig := range []string{older, signature} {
+			if sig != "" && !slices.Contains(w.LeadSeen, sig) {
+				w.LeadSeen = append(w.LeadSeen, sig)
+			}
+		}
+		if action == "escalated" {
+			w.LeadEscalated = true
+		}
 		w.Epoch++
 		if err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&w.Updated); err != nil {
 			return err
@@ -189,10 +221,14 @@ func (s *Store) LeadFollowUp(ctx context.Context, seen Work, a FollowUpAnswer) (
 				return "escalated", w.Stage + "\nThe Lead plan was refused. " + refused + " The item stays parked for an operator."
 			}
 			plan.Epoch = w.Epoch + 1
+			reopened := ""
+			if w.LeadPlan != nil {
+				reopened = "\nReopened for a new failure after the plan for revision " + w.LeadPlan.Revision + "."
+			}
 			grantLeadRetry(w)
 			w.LeadPlan = &plan
-			return "retry-authorized", fmt.Sprintf("%s\nLead plan for revision %s\nDiagnosis: %s\nCorrection: %s\nRegression check: %s\nThe next Builder receives this plan beside the original failure.",
-				w.Stage, plan.Revision, plan.Diagnosis, plan.Correction, plan.Regression)
+			return "retry-authorized", fmt.Sprintf("%s\nLead plan for revision %s\nDiagnosis: %s\nCorrection: %s\nRegression check: %s\nThe next Builder receives this plan beside the original failure.%s",
+				w.Stage, plan.Revision, plan.Diagnosis, plan.Correction, plan.Regression, reopened)
 		}
 		return "escalated", w.Stage + "\nThe Lead follow-up answer was refused. Answer one JSON object with action retry or escalate. The item stays parked for an operator."
 	})

@@ -510,7 +510,7 @@ A `LeadFollowUp` executable can answer with a concrete repair plan instead of a 
 
 **Rules.**
 
-- The Lead is asked once per item, and the one extra attempt limit is unchanged. If the repair stalls again the item stays parked and the Lead is not asked again.
+- The Lead decides each failure once, and each accepted plan grants one extra attempt. If the repair stalls again on the same failure the item stays parked and the Lead is not asked again. A materially different failure on a new revision can reopen it, see [Reopen after a Lead repair](#reopen-after-a-lead-repair).
 - A plan is accepted only for Builder rework parked by failed checks, `plannable` true, with a diagnosis, a concrete correction and a regression check of at most 2000 bytes each, naming the current `revision`, while the item's epoch is unchanged. A plan for a failure that already received one is refused.
 - Retries, recoveries, conflicts, account and capacity waits, unresolved QA holds and every account, budget, permission or policy decision stay escalated. A plan for them is refused.
 - A refused plan, an unknown field, extra output or an unknown action records `escalated` with a fixed reason and keeps the item parked for `mw attention`. Output that is not JSON, a nonzero exit or a timeout records nothing and the next pass asks again, as before. An answer larger than 64 KiB is escalated whole, never truncated into a potentially valid prefix.
@@ -537,6 +537,22 @@ Rollback: restore the saved executable with `mv /opt/mainworks/lead/follow-up.pr
 Upgrades with an existing escalation: an item the previous executable already escalated has `LeadReviewed` set and stays parked. The upgrade grants no implicit retry and never resets that flag, and the new adapter is not asked about it. To send such an item back, review its failure evidence in `mw state` and `mw attention`, decide as the operator, then run `mw step ID` for that one item; a manual step on a parked item starts a fresh retry budget. Do not edit the ledger or flip `LeadReviewed` by hand.
 
 To test, run `MW_REQUIRE_DATABASE_TESTS=1 go test -count=1 -run 'TestLeadFollowUpPlan|TestDecodeFollowUp|TestLeadPlanRefusals|TestLeadFollowUpAdapter' -v ./internal/runner ./internal/ledger` in `v3`. It uses a real disposable PostgreSQL database, Git repository and fake Builder, Test Runner, Code Reviewer and local Lead with the shipped adapter. A count that reported 0 for a slow asynchronous result passes the tests three times and fails independent review three times. The Lead investigates and sends it back with a regression check that waits beyond the old timeout, and the Code Reviewer passes the repair. It also covers an invalid answer, a bare `retry` through the adapter, a plan for an infrastructure stall, a stale epoch, duplicate concurrent supervision and a second stall that stays parked.
+
+### Reopen after a Lead repair
+
+After an accepted structured plan, the follow-up can be asked once more about the same item when a later submission parks in Builder rework with a materially different failure. All of these must hold:
+
+- The latest Lead decision for the item was the accepted plan. Any escalation, including a refused answer, ends automatic reopening.
+- The item is parked by three failed checks, with no account, capacity or budget wait, no QA hold, no `held` stage and no conflict, retry or recovery limit.
+- The parked submission is a new revision, not the one the plan named.
+- Its stable failure signature differs from the plan's and from every failure the Lead already decided. The signature ignores the run header with actor, host, duration and revisions, and timestamps, durations, temporary paths, hex identifiers and numbers, so the same bug with new metadata is not a new failure. An A/B/A cycle stays parked.
+- The item has had fewer than three Lead decisions, the first one included.
+
+The input then carries `"reopened": true` and the earlier `lead_plan`. Only a structured plan that names the new `revision` and changes the correction or the regression check is accepted. A plain `retry`, an unchanged plan, a plan for another revision, malformed output or an escalation records `escalated` and keeps the item parked for `mw attention`; the Lead is never asked again on that evidence. An accepted plan records `retry-authorized`, grants one extra attempt and the next Builder receives it as before. The epoch lock, the event audit, independent review and every QA gate are unchanged. There are no new settings and no new adapter.
+
+Existing rows need no migration and keep their history. An item with an accepted plan from an earlier version counts as one decision, and its decided failure is read from the latest failed event before that decision. Items escalated by an earlier version stay parked, as described above.
+
+To test, run `MW_REQUIRE_DATABASE_TESTS=1 go test -count=1 -run 'TestLeadReopen|TestFailureSignature|TestLeadPlanRefusals|TestLeadFollowUpPlan' -v ./internal/ledger ./internal/runner` in `v3`. It uses a disposable PostgreSQL database and covers a different failure on a new revision, two loops on two stores and a restarted Coordinator deciding once, same-bug metadata churn, an A/B/A cycle, the decision limit, an unchanged plan, a stale revision, a malformed answer, a plain retry, waits, holds, conflicts and legacy rows.
 
 ## Talk to the project Lead
 

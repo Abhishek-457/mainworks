@@ -52,6 +52,13 @@ type Work struct {
 	// Builder receives it beside the original failure. It stays private.
 	LeadPlan *LeadPlan `json:"lead_plan,omitempty"`
 
+	// Reopening after an accepted plan. LeadInterventions counts the Lead
+	// decisions, LeadSeen keeps stable failure signatures already decided
+	// and LeadEscalated ends automatic reopening. All stay private.
+	LeadInterventions int      `json:"lead_interventions,omitempty"`
+	LeadSeen          []string `json:"lead_seen,omitempty"`
+	LeadEscalated     bool     `json:"lead_escalated,omitempty"`
+
 	// QA attention hold investigation. HoldSeen is the key of the hold the
 	// Lead last handled, HoldAt marks an undecided claim and HoldRepair links
 	// the commissioned repair. HoldIssue is a fixed reason the Lead could not
@@ -1032,7 +1039,7 @@ func (s *Store) snapshot(ctx context.Context, shared, compact bool, known string
 		}
 		rows, err := tx.Query(ctx, `SELECT CASE
  WHEN $3 AND body->>'stage'='live' THEN jsonb_build_object('id',id,'goal',body->>'goal','stage','live','title',body->>'title','feature',body->'feature','updated_at',body->'updated_at')
- WHEN $2 THEN body-'reason'-'builders'-'account'-'source_checks'-'hold_seen'-'hold_at'-'hold_repair'-'hold_issue'-'hold_failures'-'hold_retry_at'-'hold_note'-'lead_plan' ELSE body END, expires FROM mw3_work WHERE project=$1 ORDER BY (body->>'priority')::int,id`, s.project, shared, compact)
+ WHEN $2 THEN body-'reason'-'builders'-'account'-'source_checks'-'hold_seen'-'hold_at'-'hold_repair'-'hold_issue'-'hold_failures'-'hold_retry_at'-'hold_note'-'lead_plan'-'lead_seen'-'lead_interventions'-'lead_escalated' ELSE body END, expires FROM mw3_work WHERE project=$1 ORDER BY (body->>'priority')::int,id`, s.project, shared, compact)
 		if err != nil {
 			return err
 		}

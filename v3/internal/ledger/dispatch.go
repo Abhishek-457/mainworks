@@ -319,17 +319,27 @@ func (s *Store) LeadCandidates(ctx context.Context) ([]Work, error) {
 
 func (w Work) Parked() bool { return max(w.Failures, w.Retries, w.Recoveries, w.Conflicts) >= 3 }
 
-// A Lead can authorize one more attempt per item. A second stall stays
-// parked for inspection. Neither choice can approve work or change a gate.
+// A Lead can authorize one more attempt per item. After an accepted repair
+// plan, a materially different failure on a new revision can reopen it, see
+// LeadReopen. Neither choice can approve work or change a gate.
 func (w Work) NeedsLead() bool {
-	return !w.LeadReviewed && (w.Expires == nil || !time.Now().Before(*w.Expires)) &&
-		(w.Parked() || w.Waiting != "" && time.Since(w.Updated) >= 15*time.Minute)
+	if w.Expires != nil && time.Now().Before(*w.Expires) {
+		return false
+	}
+	if w.LeadReviewed {
+		return w.LeadReopen()
+	}
+	return w.Parked() || w.Waiting != "" && time.Since(w.Updated) >= 15*time.Minute
 }
 
 // LeadDecision records a plain retry or escalate answer. A plain retry
-// keeps its original meaning: one extra attempt for a parked item.
+// keeps its original meaning: one extra attempt for a parked item. It never
+// authorizes a repeat after a Lead repair plan.
 func (s *Store) LeadDecision(ctx context.Context, seen Work, retry bool) error {
 	_, err := s.leadDecide(ctx, seen, func(w *Work) (string, string) {
+		if retry && w.LeadPlan != nil {
+			return "escalated", w.Stage + "\nA plain retry cannot authorize another attempt after a Lead repair plan. The item stays parked for an operator."
+		}
 		if retry && w.Parked() {
 			grantLeadRetry(w)
 			return "retry-authorized", w.Stage

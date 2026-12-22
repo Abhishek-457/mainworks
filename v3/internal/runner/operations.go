@@ -224,6 +224,17 @@ func (p Project) followUp(ctx context.Context, s *ledger.Store, w ledger.Work) e
 	if current.Epoch != w.Epoch || !current.NeedsLead() {
 		return ledger.ErrStale
 	}
+	// A reopening after an accepted plan also needs recorded evidence of a
+	// different failure. Same evidence never reaches the Lead again.
+	if current.LeadReviewed {
+		ready, err := s.LeadReopenReady(ctx, current)
+		if err != nil {
+			return err
+		}
+		if !ready {
+			return ledger.ErrStale
+		}
+	}
 	attempts, err := s.LeadAttempts(ctx, current.ID)
 	if err != nil {
 		return err
@@ -232,7 +243,7 @@ func (p Project) followUp(ctx context.Context, s *ledger.Store, w ledger.Work) e
 	// the failed revision and earlier attempts, never the raw log.
 	data, err := json.Marshal(followUpBrief{Work: current, Reason: builderReason(current.Reason), Revision: current.Head,
 		Failure: ledger.FailureKey(current), Summary: diagnose.Summary(current.Reason, 1024), Plannable: current.Plannable(),
-		Attempts: attempts, Next: followUpContract})
+		Attempts: attempts, Next: followUpContract, Reopened: current.LeadReviewed})
 	if err != nil {
 		return err
 	}
@@ -280,6 +291,7 @@ type followUpBrief struct {
 	Plannable bool                 `json:"plannable"`
 	Attempts  []ledger.LeadAttempt `json:"attempts"`
 	Next      string               `json:"next"`
+	Reopened  bool                 `json:"reopened,omitempty"`
 }
 
 // LeadDecisionsFile is the shared Lead context beside the private conversation.
