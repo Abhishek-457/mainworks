@@ -235,6 +235,44 @@ func (s *Store) LeadHold(ctx context.Context, seen Work, d HoldDecision) error {
 	})
 }
 
+// LinkHoldRepair links an already commissioned repair to one more hold of a
+// shared incident under the same checks as LeadHold. It never commissions
+// work or approves anything: the hold rechecks only through RecheckHold
+// after the repair verified live.
+func (s *Store) LinkHoldRepair(ctx context.Context, seen Work, repair int64, diagnosis string) error {
+	diagnosis, err := holdNote(diagnosis)
+	if err != nil {
+		return err
+	}
+	if repair == 0 {
+		return fmt.Errorf("%w: linking needs an existing repair", ErrHoldAnswer)
+	}
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		w, principal, err := s.lockHeld(ctx, tx, seen.ID)
+		if err != nil {
+			return err
+		}
+		if principal != "" || !w.Held() || w.HoldAt == nil || w.Epoch != seen.Epoch || w.Candidate != seen.Candidate || w.Attention != seen.Attention || w.HoldSeen != seen.HoldKey() {
+			return ErrStale
+		}
+		var stage string
+		err = tx.QueryRow(ctx, "SELECT body->>'stage' FROM mw3_work WHERE project=$1 AND id=$2", s.project, repair).Scan(&stage)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("%w: the repair to link is missing", ErrHoldAnswer)
+		}
+		if err != nil {
+			return err
+		}
+		w.HoldAt, w.HoldRepair, w.HoldIssue = nil, repair, ""
+		w.HoldFailures, w.HoldRetryAt = 0, nil
+		if err = tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&w.Updated); err != nil {
+			return err
+		}
+		detail := fmt.Sprintf("%s\nShared repair #%d (%s) now covers this hold too. The held item rechecks only after the repair verifies live.", diagnosis, repair, stage)
+		return s.save(ctx, tx, w, "Lead", "hold-repair", detail, "", nil)
+	})
+}
+
 // holdRepair creates or finds the one repair linked to this hold. The goal
 // names the work and hold, so retries, restarts and concurrent loops never
 // commission duplicate repair work.

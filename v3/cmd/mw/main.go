@@ -31,7 +31,7 @@ func main() {
 	}
 }
 func run(args []string) error {
-	usage := errors.New("mw archive import|import-new|inspect|rollback ARG | archive export DIGEST NEW_FILE | adopt import|status|show|rollback DIGEST [KEY] | inspect DIGEST | add -title TITLE -criteria CRITERIA [-feature N -priority N] | goal DESCRIPTION | plan GOAL | flow-audit [-apply] | coverage [-apply] | pause | resume | drain | loop | step ID | run ID | agents | attention | state | serve|operator [-port N] | reconcile DIGEST | continuity DIGEST BARE_REPO | handoff check | handoff compare | handoff switch DIGEST BARE_REPO [PROJECT.json] | handoff rollback DIGEST BARE_REPO | handoff revalidate DIGEST BARE_REPO OLD_POLICY | cutover DIGEST BARE_REPO [PLAN.json] | rehearsal-mirror SOURCE NEW_DIRECTORY | rehearse-item DIGEST PLAN.json KEY | resume-item DIGEST PLAN.json KEY|--all | migrate BACKUP NEW_DIR | extend-testlanes NEW_PROJECT.json | extend-follow-up NEW_PROJECT.json | extend-checks NEW_PROJECT.json | extend-reviewers NEW_PROJECT.json | qa-setup | lead-setup [-planner PLANNER -follow-up FOLLOWUP] | guidance | guide-apply DRAFT CHECKOUT [BASE_BLOB|-] | release-drift [-commission] VERIFIED_VERSION VERIFIED_REVISION PUBLISHED_VERSION PUBLISHED_REVISION | version")
+	usage := errors.New("mw archive import|import-new|inspect|rollback ARG | archive export DIGEST NEW_FILE | adopt import|status|show|rollback DIGEST [KEY] | inspect DIGEST | add -title TITLE -criteria CRITERIA [-feature N -priority N] | goal DESCRIPTION | plan GOAL | flow-audit [-apply] | coverage [-apply] | pause | resume | drain | loop | step ID | run ID | agents | attention | doctor [-workers N] [inspect] | doctor [-workers N] request ID | doctor resolve INCIDENT | state | serve|operator [-port N] | reconcile DIGEST | continuity DIGEST BARE_REPO | handoff check | handoff compare | handoff switch DIGEST BARE_REPO [PROJECT.json] | handoff rollback DIGEST BARE_REPO | handoff revalidate DIGEST BARE_REPO OLD_POLICY | cutover DIGEST BARE_REPO [PLAN.json] | rehearsal-mirror SOURCE NEW_DIRECTORY | rehearse-item DIGEST PLAN.json KEY | resume-item DIGEST PLAN.json KEY|--all | migrate BACKUP NEW_DIR | extend-testlanes NEW_PROJECT.json | extend-follow-up NEW_PROJECT.json | extend-checks NEW_PROJECT.json | extend-reviewers NEW_PROJECT.json | qa-setup | lead-setup [-planner PLANNER -follow-up FOLLOWUP] | guidance | guide-apply DRAFT CHECKOUT [BASE_BLOB|-] | release-drift [-commission] VERIFIED_VERSION VERIFIED_REVISION PUBLISHED_VERSION PUBLISHED_REVISION | version")
 	if len(args) == 0 {
 		return usage
 	}
@@ -124,6 +124,7 @@ func run(args []string) error {
 	// The private Lead conversation lives beside the project file. Its shared
 	// decisions reach the planner and the follow-up. It is not project policy.
 	p.LeadDir = leadHome(os.Getenv("MW_PROJECT"))
+	p.DoctorDir = runner.DoctorHome(os.Getenv("MW_PROJECT"))
 	db := os.Getenv("MW_DATABASE_URL")
 	if db == "" {
 		return errors.New("set MW_DATABASE_URL")
@@ -235,8 +236,10 @@ func run(args []string) error {
 					// Where a QA hold stands and what acts next. Private output.
 					switch {
 					case w.Attention == "":
-					case p.LeadQA == "":
+					case p.LeadQA == "" && p.Doctor == "":
 						w.HoldNote = fmt.Sprintf("Automatic Lead investigation is not configured. Missing setup: set LeadQA in the project file to an absolute Lead QA adapter path, see docs/qa.md, and restart mw loop. Next: fix the cause and run mw qa-retry %d %d 'what changed'.", w.ID, w.Epoch)
+					case p.LeadQA == "":
+						w.HoldNote = fmt.Sprintf("The Factory Doctor investigates this hold on the next mw loop pass; the reported block stays private and visible with mw doctor inspect. Next: run mw doctor request %d for an explicit diagnosis, or fix the cause and run mw qa-retry %d %d 'what changed'.", w.ID, w.ID, w.Epoch)
 					default:
 						w.HoldNote = s.NoteHold(ctx, w)
 					}
@@ -259,6 +262,8 @@ func run(args []string) error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(st)
+	case "doctor":
+		return doctorCommand(ctx, s, p, args[1:])
 	case "step", "run":
 		if len(args) != 2 {
 			return usage

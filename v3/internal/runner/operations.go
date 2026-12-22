@@ -192,6 +192,17 @@ func (p Project) Supervise(ctx context.Context, s *ledger.Store) error {
 	return err
 }
 
+// SuperviseIncidents runs one Factory Doctor pass beside the Lead
+// supervision above. It never replaces it: LeadQA and LeadFollowUp keep the
+// work they own, and without Doctor it does nothing, so upgraded projects
+// keep their behavior.
+func (p Project) SuperviseIncidents(ctx context.Context, s *ledger.Store) error {
+	if p.Doctor == "" {
+		return nil
+	}
+	return p.DoctorPass(ctx, s)
+}
+
 // SuperviseParked runs independently of both Builder slots and the QA hold loop.
 func (p Project) SuperviseParked(ctx context.Context, s *ledger.Store) error {
 	work, err := s.LeadCandidates(ctx)

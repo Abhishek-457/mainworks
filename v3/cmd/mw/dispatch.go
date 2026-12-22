@@ -50,6 +50,8 @@ func dispatch(ctx context.Context, s *ledger.Store, p runner.Project, args []str
 	if *workers < 1 || flags.NArg() != 0 {
 		return errors.New("expected a positive worker count")
 	}
+	// Worker occupancy is process state for the Factory Doctor, not policy.
+	p.Workers = *workers
 	var wg sync.WaitGroup
 	errorsCh := make(chan error, *workers)
 	// One refresher per loop process, independent of workers, so idle time
@@ -241,26 +243,59 @@ func superviseHolds(stop context.Context, p runner.Project, s *ledger.Store, eve
 	}
 }
 
-// superviseWhile runs the hold loop while run executes and stops it once run
-// returns, so mw drain still exits when its workers find no more work. With
-// final set, one last pass asks about holds the workers created.
+// superviseWhile runs the hold loop and the Factory Doctor loop while run
+// executes and stops both once run returns, so mw drain still exits. The
+// doctor loop probes independently of the Lead configuration. With final
+// set, one last pass covers holds and incidents the workers created.
 func superviseWhile(stop context.Context, p runner.Project, s *ledger.Store, every time.Duration, final bool, run func()) {
-	if p.LeadQA == "" {
+	if p.LeadQA == "" && p.Doctor == "" {
 		run()
 		return
 	}
-	holds, cancel := context.WithCancel(stop)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		superviseHolds(holds, p, s, every)
-	}()
+	bg, cancel := context.WithCancel(stop)
+	var loops sync.WaitGroup
+	if p.LeadQA != "" {
+		loops.Add(1)
+		go func() {
+			defer loops.Done()
+			superviseHolds(bg, p, s, every)
+		}()
+	}
+	if p.Doctor != "" {
+		loops.Add(1)
+		go func() {
+			defer loops.Done()
+			superviseDoctor(bg, p, s, time.Minute)
+		}()
+	}
 	run()
 	cancel()
-	<-done
+	loops.Wait()
 	if final && stop.Err() == nil {
-		if err := p.InvestigateHolds(stop, s); err != nil && stop.Err() == nil {
-			fmt.Fprintln(os.Stderr, "Lead QA investigation:", err)
+		if p.LeadQA != "" {
+			if err := p.InvestigateHolds(stop, s); err != nil && stop.Err() == nil {
+				fmt.Fprintln(os.Stderr, "Lead QA investigation:", err)
+			}
+		}
+		if p.Doctor != "" {
+			if err := p.SuperviseIncidents(stop, s); err != nil && stop.Err() == nil {
+				fmt.Fprintln(os.Stderr, "Factory Doctor:", err)
+			}
+		}
+	}
+}
+
+// superviseDoctor runs one Factory Doctor pass every interval until stop.
+// The shared history lock and the ledger marker deduplicate across loops.
+func superviseDoctor(stop context.Context, p runner.Project, s *ledger.Store, every time.Duration) {
+	for stop.Err() == nil {
+		if err := p.SuperviseIncidents(stop, s); err != nil && stop.Err() == nil {
+			fmt.Fprintln(os.Stderr, "Factory Doctor:", err)
+		}
+		select {
+		case <-stop.Done():
+			return
+		case <-time.After(every):
 		}
 	}
 }

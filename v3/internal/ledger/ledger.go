@@ -415,6 +415,9 @@ var steps = map[string]step{
 
 func ActiveStage(stage string) string { return steps[stage].active }
 
+// StageActor names the role that owns a stage.
+func StageActor(stage string) string { return steps[stage].actor }
+
 func (s *Store) Claim(ctx context.Context, id int64, ttl time.Duration) (Assignment, error) {
 	return s.claim(ctx, id, ttl, "", nil)
 }
@@ -1074,10 +1077,10 @@ func (s *Store) snapshot(ctx context.Context, shared, compact bool, known string
 			// The overview needs only the latest activity and the last verdict on each open item.
 			events = `WITH recent AS (
  SELECT e.id FROM mw3_events e JOIN mw3_work w ON e.work_id=w.id
- WHERE w.project=$1 ORDER BY e.id DESC LIMIT 8
+ WHERE w.project=$1 AND e.action NOT LIKE 'doctor %' ORDER BY e.id DESC LIMIT 8
  ), wanted AS (
  SELECT id FROM recent UNION
- SELECT (SELECT id FROM mw3_events WHERE work_id=w.id ORDER BY epoch DESC,id DESC LIMIT 1)
+ SELECT (SELECT id FROM mw3_events WHERE work_id=w.id AND action NOT LIKE 'doctor %' ORDER BY epoch DESC,id DESC LIMIT 1)
  FROM mw3_work w WHERE project=$1 AND body->>'stage'<>'live')
  SELECT e.id,work_id,at,actor,action,stage,CASE WHEN $2 AND action NOT IN ('failed','retry') THEN '' ELSE detail END, NULL::jsonb, ''::text, ''::text, ''::text,'{}'::jsonb,NULL::jsonb,e.agent,''::text
  FROM wanted JOIN mw3_events e USING(id) ORDER BY e.id`

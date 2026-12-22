@@ -104,6 +104,13 @@ type Project struct {
 	// LeadDir holds the private Lead conversation. mw sets it from the
 	// environment. It is never read from the project file and is not policy.
 	LeadDir string `json:"-"`
+
+	// Doctor is the operator-configured Factory Doctor executable. It is
+	// supervision like LeadQA, outside the policy key. DoctorDir and Workers
+	// come from the environment and process flags, never the project file.
+	Doctor    string `json:",omitempty"`
+	DoctorDir string `json:"-"`
+	Workers   int    `json:"-"`
 }
 
 func Load(path string) (Project, string, error) {
@@ -252,6 +259,9 @@ func Load(path string) (Project, string, error) {
 	}
 	if p.LeadQA != "" && (!filepath.IsAbs(p.LeadQA) || filepath.Clean(p.LeadQA) != p.LeadQA) {
 		return p, "", errors.New("LeadQA must be an absolute path to an operator-controlled executable")
+	}
+	if p.Doctor != "" && (!filepath.IsAbs(p.Doctor) || filepath.Clean(p.Doctor) != p.Doctor) {
+		return p, "", errors.New("Doctor must be an absolute path to an operator-controlled executable")
 	}
 	if p.AccountProbe != "" && p.Registry == "" {
 		return p, "", errors.New("AccountProbe requires Registry")
