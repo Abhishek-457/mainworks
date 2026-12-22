@@ -164,7 +164,7 @@ for (const width of [1280, 390]) {
     await expect(model).toContainText('not the account\'s claude-sonnet-5-5');
     await expect(details.locator('[data-task-ids]')).toHaveText(`GY-3588 · ${head.slice(0, 8)}`);
     await expect(details).toContainText('unit:remote-shards');
-    await expect(details).toContainText('w-3588');
+    await expect(details).not.toContainText(item.id);
     await expect(details).toContainText('assignment 3');
     // Nothing twice: the Lead's decisions are not listed again, and no fold here is called Details.
     await expect(details.locator('.activity-list')).toHaveCount(0);
@@ -207,7 +207,7 @@ test('e2e:task-shows-evidence — a run in progress on the head shows its test o
   // Twenty-one minutes since the merge writer took the head: nothing has failed, so the merge stage is current and still counting.
   const merge = task.locator('[data-stage="merge"]');
   await expect(merge).toHaveAttribute('data-state', 'current');
-  await expect(merge).toHaveText(/^Merged\s*21 min/);
+  await expect(merge).toHaveText(/^Merged\s*Now\s*21 min/);
   await expect(merge).toContainText('So far: tests 12/40');
   await expect(merge).toContainText('slowest: tests/shard-hosts.test.ts 4 min');
   expect(await noSideScroll(page)).toBe(true);
