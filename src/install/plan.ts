@@ -58,7 +58,7 @@ export function coreEnv(session: InstallSession): EnvValue[] {
       { name: 'MAINWORKS_DATABASE_MAX_BYTES', value: String(session.databaseBound.bytes), secret: false },
       { name: 'MAINWORKS_DATABASE_MAX_BYTES_REASON', value: session.databaseBound.reason, secret: false },
     ] : []),
-    ...(context.repoCheckout ? [{ name: 'MAINWORKS_REPOSITORY_ROOT', value: '/repo', secret: false }] : []),
+    ...(context.repoCheckout ? [{ name: 'MAINWORKS_REPOSITORY_ROOT', value: local ? context.repoCheckout : '/repo', secret: false }] : []),
   ];
 }
 

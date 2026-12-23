@@ -588,7 +588,10 @@ export async function fileOnboardingWork(filing: OnboardingFiling, fetcher: type
   const claim = live === null ? await call(`work/${id}/claim`, `claim-${Number(item?.epoch) || 0}`, {}) : null;
   const epoch = Number(live ?? claim?.lease?.epoch ?? claim?.epoch);
   if (!Number.isSafeInteger(epoch) || epoch <= 0) throw new Error(`claiming ${key} named no epoch`);
-  await call(`work/${id}/workspace`, `workspace-${epoch}`, { epoch, host: filing.host, path: filing.path, branch: onboardingBranch });
+  const retry = item?.workspaces?.some((w: any) => w.branch === onboardingBranch || w.path === filing.path);
+  const branch = retry ? `${onboardingBranch}-${epoch}` : onboardingBranch;
+  const path = retry ? `${filing.path}-${epoch}` : filing.path;
+  await call(`work/${id}/workspace`, `workspace-${epoch}`, { epoch, host: filing.host, path, branch });
   await call(`work/${id}/submit`, `submit-${epoch}`, { epoch, head: filing.commit });
   return { key, id };
 }

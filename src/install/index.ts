@@ -231,7 +231,7 @@ export async function prepareInstall(cwd: string, rawInputs: InstallRequest & Ob
   if (!detectedBase && existsSync(resolve(root, '.git'))) detectedBase = detectedBaseBranch(gitIn(root, 'branch', '-r')) ?? undefined;
   const pushAuth = rawInputs.pushAuth ?? (rawInputs.mergeToken ? undefined : record?.pushAuth);
   const inputs = { ...rawInputs, provider, baseBranch: detectedBase ?? 'main', ...(pushAuth ? { pushAuth } : {}) };
-  const { repoCheckout, repoGitDir } = provider === 'compose' ? composeCheckoutMounts(root) : { repoCheckout: null, repoGitDir: null };
+  const { repoCheckout, repoGitDir } = provider === 'compose' ? composeCheckoutMounts(root) : { repoCheckout: root, repoGitDir: null };
   const transport = dependencies.transport ?? localTransport();
   const wait = dependencies.wait ?? defaultWait;
   const passwordFile = provider === 'local' ? localPaths(directory).passwordFile : undefined;

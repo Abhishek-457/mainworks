@@ -140,6 +140,7 @@ export default function HomePage(dashboard: Dashboard) {
   // GY-5362: the page's heading comes first, then the velocity strip.
   return <div className="overview-console">
     <PageHeader title="Overview" fact=""/>
+    <div className="overview-hero">
     <button type="button" className="overview-velocity" data-velocity onClick={() => setView('milestones')}>
       {flow === 'loading' ? <span>Reading milestone merges…</span> : !held ? <span data-velocity-not-measured>Milestone merges not measured yet</span> : <>
         {speed && <span className="overview-velocity-figure" data-velocity-speed>
@@ -156,12 +157,15 @@ export default function HomePage(dashboard: Dashboard) {
     </button>
     {/* GY-5661: the four outcome numbers of the last 24 hours beside their limits on one line, any past its limit marked. */}
     {read?.outcomes && <OutcomeLine readings={read.outcomes}/>}
+    </div>
     {bottleneck && <div role="alert"><button type="button" className="overview-alert overview-row" data-overview-alert onClick={() => setDetail('Recovery')}><span>{bottleneckLine(bottleneck, now)}</span><span>{owner} · {bottleneck.count} affected ›</span></button></div>}
     <section className="overview-stations" aria-label="Changes by state">{states.map(state => <button type="button" key={state} aria-pressed={detail === state} onClick={() => setDetail(state)}><strong>{state === 'Awaiting release' ? waitingCount : lists[state].length}</strong> {state}</button>)}</section>
-    <section aria-label="Human decisions" className="overview-decisions">
-      {requests.length ? <>{requests.slice(0, 3).map(row => <button key={row.request.id} type="button" className="overview-row" onClick={() => setSelected(row.id)}><span>{humanAsk(row.request)}</span><span>Decision · {formatDuration(row.waitedMs / 60000)} ›</span></button>)}<button type="button" className="text-button" onClick={() => setView('needs-you')}>Open all requests ({requests.length})</button></> : <button type="button" className="overview-row" onClick={() => setView('needs-you')}><span>Human decisions</span><span>0 open ›</span></button>}
+    <div className="overview-columns">
+    <section aria-label="Active milestones" className="overview-goals panel"><h2>Active milestones</h2>{goals.length ? goals.slice(0, 3).map(({ goal, shipped, total, verifiedLive }) => <button type="button" className="overview-row" key={goal} data-goal={goal} onClick={() => setDetail(`goal:${goal}`)}><span>{goal}<span className="track" aria-hidden="true"><b style={{ width: `${total ? shipped / total * 100 : 0}%` }}/></span></span><span>{shipped} of {total} merged · {verifiedLive} live-verified ›</span></button>) : <p className="muted">No active milestones; delegate a milestone to start.</p>}{goals.length > 0 && goals.every(goal => !goal.shipped) && <p className="overview-hint">No merges yet — progress appears here as changes land.</p>}{goals.length > 3 && <button type="button" className="text-button" onClick={() => setView('milestones')}>Open all milestones ({goals.length})</button>}</section>
+    <section aria-label="Human decisions" className="overview-decisions panel">
+      {requests.length ? <>{requests.slice(0, 3).map(row => <button key={row.request.id} type="button" className="overview-row" onClick={() => setSelected(row.id)}><span>{humanAsk(row.request)}</span><span>Decision · {formatDuration(row.waitedMs / 60000)} ›</span></button>)}<button type="button" className="text-button" onClick={() => setView('needs-you')}>Open all requests ({requests.length})</button></> : <button type="button" className="overview-row" onClick={() => setView('needs-you')}><span>Nothing needs your decision</span><span>0 open ›</span></button>}
     </section>
-    <section aria-label="Active milestones" className="overview-goals"><h2>Active milestones</h2>{goals.length ? goals.slice(0, 3).map(({ goal, shipped, total, verifiedLive }) => <button type="button" className="overview-row" key={goal} data-goal={goal} onClick={() => setDetail(`goal:${goal}`)}><span>{goal}<span className="track" aria-hidden="true"><b style={{ width: `${total ? shipped / total * 100 : 0}%` }}/></span></span><span>{shipped} of {total} merged · {verifiedLive} live-verified ›</span></button>) : <p className="muted">No active milestones; delegate a milestone to start.</p>}{goals.length > 3 && <button type="button" className="text-button" onClick={() => setView('milestones')}>Open all milestones ({goals.length})</button>}</section>
+    </div>
     {/* GY-5362: the other views are one row of links, never a drawer; the chosen one shows beneath them. */}
     <div className="panel overview-more"><div className="overview-detail-links">
       {['Diagnostics', 'Activity', 'Work'].map(name => <button type="button" key={name} aria-pressed={detail === name} onClick={() => setDetail(name)}>{name === 'Diagnostics' ? 'Incidents and health' : name === 'Activity' ? 'Activity since last visit' : 'Work lists'}</button>)}

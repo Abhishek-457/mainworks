@@ -10,9 +10,9 @@ import { controlPlaneWeight } from '../session-share.js';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, openSync, readFileSync } from 'node:fs';
-import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, readFile, rename, symlink, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { emptyObservation, httpHealth, PORT_CANDIDATES, publishedSourceImages, tool, variableMarker, type AdapterContext, type ProviderAdapter } from './adapters.js';
 import { clusterExists, localDatabaseUrl, localPaths, postgresBinaries, postgresPackage, readLocalEnvironment, type LocalPaths } from './local-runtime.js';
@@ -263,6 +263,13 @@ export const localAdapter: ProviderAdapter = {
     log('Provisioning trial AppArmor profile');
     await provisionTrialAppArmor(ctx);
     const { paths } = settings(ctx);
+    // Serve the built dashboard from the CLI checkout's dist (the runtime's working directory is the install directory).
+    const dist = join(paths.directory, 'dist'), built = resolve(ctx.sourceRoot, 'dist');
+    const existing = await lstat(dist).catch(() => null);
+    if (!existing || existing.isSymbolicLink()) {
+      if (existing) await unlink(dist);
+      await symlink(built, dist).catch(() => {});
+    }
     await mkdir(paths.postgres, { recursive: true, mode: 0o700 });
     await chmod(paths.postgres, 0o700);
     // The password file is the install's own database credential, minted before provision (0600).
